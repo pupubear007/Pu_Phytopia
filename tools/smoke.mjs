@@ -1,0 +1,95 @@
+// Smoke test without a browser: runs the game module in Node with stand-ins for the page, the canvas and WebGL,
+// starts an unsaved block world and runs some frames. It catches start-up errors (a name used before it exists,
+// a missing function) and errors in the farm and disease code. It cannot show what the game looks like.
+// Usage: node tools/smoke.mjs <folder holding node_modules/three>
+import fs from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';
+const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),work=path.resolve(process.argv[2]||'/tmp/hhtest');
+let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
+const end=src.lastIndexOf('}');
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+// a stand-in that accepts anything
+const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
+ apply(){return U},construct(){return U},set(){return true},has(){return true}});
+globalThis.U_=function(){return U};
+const store=new Map();
+const doc={createElement:()=>U,getElementById:()=>U,querySelector:()=>U,querySelectorAll:()=>[],addEventListener(){},removeEventListener(){},body:U,documentElement:U,pointerLockElement:null,fonts:U,
+ exitPointerLock(){},hidden:false,visibilityState:'visible',createElementNS:()=>U,head:U,activeElement:null};
+let raf=null;
+const docP=new Proxy(doc,{get:(t,k)=>k in t?t[k]:U});
+Object.assign(globalThis,{document:docP,window:globalThis,localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k),key:()=>null,length:0},
+ requestAnimationFrame:f=>{raf=f;return 1},cancelAnimationFrame(){},innerWidth:1280,innerHeight:720,devicePixelRatio:1,addEventListener(){},removeEventListener(){},
+ matchMedia:()=>({matches:false,addEventListener(){},addListener(){}}),location:{search:'',hash:'',href:'http://localhost/',protocol:'http:'},
+ Image:class{set src(v){}},ImageData:class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4)}},ResizeObserver:class{observe(){}disconnect(){}},MutationObserver:class{observe(){}},indexedDB:U,fetch:()=>Promise.reject(new Error('no network in the smoke test')),
+ HW_ASSETS:{girl:'assets/girl.glb',wand:'assets/wand.glb',anims:'assets/anims.json',bin:'assets/anims.b64.txt'},getComputedStyle:()=>U,alert(){},confirm:()=>true,prompt:()=>null,
+ AudioContext:undefined,webkitAudioContext:undefined,Worker:undefined,setTimeout:(f,ms)=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){}});
+Object.defineProperty(globalThis,'navigator',{value:{userAgent:'node smoke test',getGamepads:()=>[],maxTouchPoints:0,language:'en',languages:['en'],hardwareConcurrency:4},configurable:true});
+const errs=[];process.on('unhandledRejection',e=>errs.push('rejection: '+(e&&e.message)));
+await import(pathToFileURL(path.join(work,'main.test.mjs')).href);
+const T=globalThis.__T;console.log('module loaded; state',T.S.state);
+let now=1000;const step=n=>{for(let i=0;i<n;i++){now+=1000/30;const f=raf;raf=null;if(f)f(now)}};
+step(5);
+T.startBlockWorld(null);T.S.state='play';console.log('block world on:',T.BW.on,'mode',T.INV.mode,'player at',T.player.pos.toArray().map(v=>+v.toFixed(1)).join(','));
+step(30);
+// the teaching farm: count each plot
+const Y=[];for(let y=-40;y<90;y++)Y.push(y);
+const box=(x0,x1,z0,z1,f)=>{for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)for(const y of Y)f(T.vget(x,y,z),x,y,z)};
+const plots={A:[5,13,3,13,232,237],B:[16,24,3,13,49,52],C:[5,13,17,27,53,56],D:[17,24,17,27,138,141],E:[-6,2,3,13,142,145]};
+const SICK={A:[236,237],B:[239],C:[240,243],D:[241,243],E:[242]};
+const census=()=>{const out={};for(const [k,[x0,x1,z0,z1,lo,hi]] of Object.entries(plots)){const mid=k==='D'?20:(x0+x1)>>1;let wh=0,ws=0,eh=0,es=0;
+  box(x0,x1,z0,z1,(b,x)=>{const east=x>mid;if(b>=lo&&b<=hi&&!(k==='A'&&b>=236)){east?eh++:wh++}else if(SICK[k].includes(b)){east?es++:ws++}});out[k]=`west ${wh} healthy/${ws} sick, east ${eh}/${es}`}return out};
+let scl=0,bench=0;box(5,13,3,13,b=>{if(b===230||b===231)scl++});box(14,14,15,15,b=>{if(b===238)bench++});
+console.log('farm at start:',JSON.stringify(census()));console.log('sclerotia soil',scl,'lab bench',bench,'pack: lens',T.invCount('lens'),'brush',T.invCount('brush'),'wheat_lr',T.invCount('wheat_lr'),'infections',T.HH.inf.size,'genotypes',T.HH.geno.size);
+T.player.pos.set(9.5,T.player.pos.y,15.5);
+const sickN=()=>[...T.HH.inf.values()].filter(v=>v.ph===1).length,latN=()=>[...T.HH.inf.values()].filter(v=>v.ph===0).length;
+if(process.env.SMOKE_LONG){const t0=Date.now(),secs=+process.env.SMOKE_LONG;
+ for(let t=1;t<=secs;t++){step(30);if(t%60===0)console.log('t='+t+'s','rain '+(+T.WX.w.rain).toFixed(1),'night '+(+T.W.night).toFixed(1),JSON.stringify(census()),'latent',latN(),'sick',sickN())}
+ console.log('real time',((Date.now()-t0)/1000).toFixed(0)+'s; notes:',[...T.HH.seen].join(' '));console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');process.exit(0)}
+// 300 s of rain at night (white mold, rust, blight, soft rot), then 200 s of dry days (curly top)
+for(let s=0;s<500;s++){const wet=s<300;T.WX.front=wet?'wet':'clear';T.WX.k=1;T.WX.w.rain=wet?1:0;T.W.night=wet?.8:0;
+ if(s===20)box(5,13,3,13,(b,x,y,z)=>{if(b===233)T.vset(x,y,z,234)});
+ T.hhTick(1.01);if(s===99||s===199||s===299)console.log('after '+(s+1)+' s wet:',JSON.stringify(census()))}
+console.log('after 200 s dry:',JSON.stringify(census()),'latent',latN(),'sick',sickN());
+console.log('notes so far:',[...T.HH.seen].join(' '));
+step(60);
+// tools
+const at=(x,z,want)=>{for(const y of Y)if(want(T.vget(x,y,z)))return {x,y,z,b:T.vget(x,y,z)};return null};
+T.INV.s[T.BWS.slot]={id:'lens',n:1};for(let i=0;i<5;i++)T.hhTick(.5);
+for(const [x,z] of [[6,6],[17,5],[11,20],[18,20],[-5,6],[0,20]]){const a=at(x,z,b=>b>0&&b!==2&&b!==1&&(T.CROPS[b]||b===230||b===48));if(a){T.BWS.placeT=0;T.hhUse({id:'lens',n:1},a)}}
+T.BWS.placeT=0;T.hhUse({id:'spray',n:1},null);
+const cov=at(-1,8,b=>!!T.CROPS[b]);T.BWS.placeT=0;if(cov)T.hhUse({id:'cover',n:1},cov);
+T.BWS.placeT=0;T.hhUse({id:'sanitizer',n:1},null);
+const bio=at(6,6,b=>b===230||b===48);T.BWS.placeT=0;if(bio)T.hhUse({id:'biocon',n:1},bio);
+for(let i=0;i<30;i++)T.hhTick(1.01);console.log('exams',T.HH.exam,'used',[...T.HH.used].join(','),'spray zones',T.HH.spray.length,'cover zones',T.HH.cover.length,'biocontrol patches',T.HH.bio.size);
+// breeding in the field: make two flowering wheat plants on the breeding plot, cross them, tag one, ripen and harvest
+const y0=at(-5,20,b=>b===48).y;T.vset(-5,y0+1,20,51);T.vset(-4,y0+1,20,51);
+T.HH.geno.set(T.hk(-5,y0+1,20),{g:'00000000111111',crop:'wheat',gen:'P',line:'wheat_seed',env:1});T.HH.geno.set(T.hk(-4,y0+1,20),{g:'11001100110000',crop:'wheat',gen:'P',line:'wheat_lr',env:1});
+T.BWS.placeT=0;T.hhUse({id:'brush',n:1},{x:-4,y:y0+1,z:20,b:51});T.BWS.placeT=0;T.hhUse({id:'brush',n:1},{x:-5,y:y0+1,z:20,b:51});
+T.BWS.placeT=0;T.hhUse({id:'tag',n:1},{x:-4,y:y0+1,z:20,b:51});
+T.vset(-5,y0+1,20,52);T.vset(-4,y0+1,20,52);
+for(const x of [-5,-4]){T.BWS.aim={x,y:y0+1,z:20,b:52};T.bwCropHarvest(52);T.vset(x,y0+1,20,0)}
+console.log('lines after harvest:',T.HH.lines.map(L=>`ln${L.n} ${L.gen} ${L.how} x${T.invCount('ln'+L.n)} "${T.BITEM['ln'+L.n][0]}"`).join(' | '),'stats',JSON.stringify(T.HH.bst));
+// plant the F1 line, tag it, harvest: an F2 line
+const f1=T.HH.lines.find(L=>L.gen==='F1');T.INV.s[T.BWS.slot]={id:'ln'+f1.n,n:3};
+const ok=T.bwPlant({id:'ln'+f1.n,n:3},{x:-3,y:y0,z:20,b:48,face:[0,1,0]});const kk=T.hk(-3,y0+1,20);console.log('planted F1:',ok,'block',T.vget(-3,y0+1,20),'genes',T.HH.geno.get(kk)&&T.HH.geno.get(kk).g);
+T.HH.tags.add(kk);T.vset(-3,y0+1,20,52);T.BWS.aim={x:-3,y:y0+1,z:20,b:52};T.bwCropHarvest(52);
+console.log('lines now:',T.HH.lines.map(L=>'ln'+L.n+' '+L.gen).join(', '));
+// the bench: lab tests, Koch's postulates, making, crossing, tests, release (creative skips materials)
+T.INV.mode='creative';
+for(const d of T.DISEASE_ORDER)for(const t of ['scope','plate','ooze','strip'])T.hhLab(d,t);console.log('identified',[...T.HH.ided].join(','));
+for(const d of ['wm','ctv'])for(let i=0;i<4;i++)T.hhKoch(d,i);console.log('koch',JSON.stringify(T.HH.koch));
+for(let j=0;j<6;j++)T.hhMake(j);
+T.hhBenchCross('potato_wild','potato_cert');const pl=T.HH.lines[T.HH.lines.length-1];console.log('bench cross:',pl.gen,pl.parents);
+T.hhLineTest('ln'+pl.n,'marker');T.hhLineTest('ln'+pl.n,'screen');
+T.hhRelease('ln'+pl.n);
+// a clone line from a potato that has Rpi and high yield, then release it
+pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});T.hhRelease('ln'+cl);
+console.log('released',T.HH.bst.released,T.HH.lines.filter(L=>L.rel).map(L=>L.rel).join(','),'ranks',[...T.HH.ranks].join(','));
+for(let i=0;i<4;i++)T.hhTick(1.01);console.log('ranks after check',[...T.HH.ranks].join(','));
+for(const tab of ['clinic','breed','career']){T.INV.tab=tab;T.drawBwInv()}
+// save and load
+const sv=JSON.parse(JSON.stringify({hh:T.hhSave()}));const n0=T.HH.inf.size,l0=T.HH.lines.length;T.hhLoad(sv);
+console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.lines.length,'item for line 1:',T.BITEM.ln1&&T.BITEM.ln1[0]);
+T.bwSave();console.log('saved (unsaved visit has no key, expected)');
+console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');
