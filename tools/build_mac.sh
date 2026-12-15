@@ -101,16 +101,19 @@ PYSHARED
 PY="${PYTHON:-}"
 if [[ -z "$PY" ]]; then
   # python.org and Homebrew first; a conda python on PATH cannot be bundled.
-  for cand in "/Library/Frameworks/Python.framework/Versions/$WANT_PY/bin/python$WANT_PY" \
-              "/opt/homebrew/bin/python$WANT_PY" "/opt/homebrew/opt/python@$WANT_PY/bin/python$WANT_PY" \
-              "$(command -v python$WANT_PY 2>/dev/null || true)"; do
-    if [[ -n "$cand" && -x "$cand" ]]; then
-      if py_can_bundle "$cand"; then PY="$cand"; break; fi
-      info "skipping $cand (conda/static Python: no libpython for PyInstaller)"
-    fi
+  # Newest first: 3.14 is preferred, but any 3.10 or newer from python.org or Homebrew works.
+  for v in 3.14 3.13 3.12 3.11 3.10; do
+    for cand in "/Library/Frameworks/Python.framework/Versions/$v/bin/python$v" \
+                "/opt/homebrew/bin/python$v" "/opt/homebrew/opt/python@$v/bin/python$v" \
+                "/usr/local/bin/python$v"; do
+      if [[ -x "$cand" ]]; then
+        if py_can_bundle "$cand"; then PY="$cand"; break 2; fi
+        info "skipping $cand (conda/static Python: no libpython for PyInstaller)"
+      fi
+    done
   done
 fi
-[[ -n "$PY" && -x "$PY" ]] || die "No usable Python $WANT_PY found. Install it with the macOS installer from
+[[ -n "$PY" && -x "$PY" ]] || die "No usable Python 3.10 or newer found (outside conda). Install Python $WANT_PY with the macOS installer from
        https://www.python.org/downloads/  (or: brew install python@$WANT_PY), then run this again.
        (A conda/Anaconda Python cannot be used: it has no libpython for PyInstaller.)
        To build with another Python anyway: PYTHON=/path/to/python3 $0"
@@ -124,7 +127,7 @@ info "$PY  (Python $("$PY" -c 'import platform; print(platform.python_version())
 "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
   || die "Python $PY_VER is too old; Phytopia needs 3.10 or newer (the app is built with $WANT_PY)."
 if [[ "$PY_VER" != "$WANT_PY" ]]; then
-  warn "Building with Python $PY_VER instead of $WANT_PY (PYTHON=... was set)."
+  info "Building with Python $PY_VER ($WANT_PY is preferred, but $PY_VER works)."
 fi
 [[ "$PY_ARCH" == "arm64" ]] || die "This Python runs as $PY_ARCH, not arm64. Use an arm64 or universal2 Python (PYTHON=...)."
 
