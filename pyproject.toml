@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phytopia"
+version = "0.1.0"
+description = "Phytopia: a block-world farm where you learn plant diseases and plant breeding, as a Mac app or in the browser"
+readme = "README.md"
+requires-python = ">=3.10"  # the macOS app is built with Python 3.14 (tools/build_mac.sh)
+dependencies = ["pywebview>=5.3"]
+classifiers = ["Programming Language :: Python :: 3.14", "Operating System :: MacOS :: MacOS X"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.10"]
+
+[project.scripts]
+phytopia = "phytopia.__main__:run"
+
+[tool.setuptools.packages.find]
+where = ["app"]

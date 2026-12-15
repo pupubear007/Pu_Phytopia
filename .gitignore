@@ -2,3 +2,9 @@
 node_modules/
 .work/
 _to_delete/
+vendor/
+build/
+dist/
+.venv-build/
+__pycache__/
+*.egg-info/

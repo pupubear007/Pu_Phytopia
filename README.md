@@ -9,9 +9,18 @@ farm, keep animals and visit villages, but the fighting game, the Nether and the
 
 ## Play it
 
-On a Mac: `./tools/build_mac.sh` starts a local web server and opens the game. On any computer with Python 3:
-`python3 -m http.server 8123` in this folder, then open http://localhost:8123/. The game loads three.js from a public
-CDN (cdn.jsdelivr.net), so the first start needs the internet.
+**As a Mac app** (Apple Silicon): `./tools/build_mac.sh` builds `dist/Phytopia.app` and
+`dist/Phytopia-0.1.0-arm64.dmg`. Open the .dmg and drag Phytopia onto Applications. The build needs Python 3.14 from
+python.org or Homebrew (not conda) and Node.js (npm copies three.js into the app, so the app works offline). The first
+build downloads about 60 MB into `.venv-build/`. `CLEAN=1`, `SKIP_DMG=1` and `SKIP_SELFTEST=1` work as in pu_vrmeditor.
+The app keeps its log in `~/Library/Logs/Phytopia/`, and your saved farms stay between runs.
+
+The app window is a Safari web view. If mouse look does not grab the pointer there, the game switches to edge-of-screen
+turning; **Play > Open in Browser** in the menu bar opens the same game in your browser.
+
+**In the browser**, without building: `./tools/serve.sh` checks the code, serves the game on this computer only at
+http://localhost:8790/ and opens it. It uses `vendor/three/` if `tools/fetch_three.sh` has copied three.js there,
+and otherwise loads three.js from cdn.jsdelivr.net. The browser keeps saved farms per address, so keep the same port.
 
 ## The teaching farm
 
@@ -55,8 +64,14 @@ Plant clinic tab.
 - `src/patho.js`: the five diseases, the weather each one likes, lab test results and Koch's postulates.
 - `src/breed.js`: the genetics: seed lines, crosses, selfing, marker test, disease screen and release goals.
 - `src/careers.js`: the two career paths, in English and Chinese.
-- `assets/`: character animations. Put your own `girl.glb` and `wand.glb` here to use your character model; without
-  them the game draws a wizard.
+- `assets/`: character animations. Put your own `girl.glb` and `wand.glb` here (before building the app) to use your
+  character model; without them the game draws a wizard.
+- `app/phytopia/`: the Mac app: a small web server on 127.0.0.1 that serves only the game files, shown in a native
+  window with pywebview. `python3 -m phytopia --help` (with `PYTHONPATH=app`) lists the options.
+- `packaging/`: the PyInstaller spec, its entry script and the app icon (`phytopia_icon.png`).
+- `pyproject.toml`: version number and the app's one dependency (pywebview).
+- `tools/build_mac.sh`: builds the app and the .dmg. `tools/serve.sh`: plays in the browser. `tools/fetch_three.sh`:
+  copies three.js 0.170.0 into `vendor/three/`.
 - `tools/check.sh`: syntax check and lint (needs Node and ESLint).
 - `tools/smoke.mjs`: runs the game in Node with stand-ins for the browser, starts a world, runs every disease and the
   breeding steps, and saves and loads, to catch errors without a browser. `SMOKE_LONG=300 node tools/smoke.mjs <folder
