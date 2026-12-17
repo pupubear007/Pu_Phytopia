@@ -6204,6 +6204,63 @@ function hhLoad(sv){const d=sv&&sv.hh;Object.assign(HH,hhFresh());
  for(const [id,n] of [['lens',1],['tag',1],['brush',1],['spray',4],['cover',3],['sanitizer',3],['biocon',2],['pda',6],['strip',3],['soybean',8],['soy_tol',8],['wheat_seed',8],['wheat_lr',8],
   ['potato_cert',6],['potato_wild',4],['beet_seed',8],['beet_res',8],['carrot',8],['bottle',4],[238,1]])invAdd(id,n);
  setTimeout(()=>{if(BW.on)hhNote('welcome')},3400);setTimeout(()=>{if(BW.on)hhNote('triangle')},40000)}
+// -- the next goal on screen: the career ranks in teaching order, with how to reach each one
+const HH_GOAL_ORDER=['scout','diag','saver','ext','crosser','res','selector','release'];
+function hhNextGoal(){const T=hhT,kochDone=Object.values(HH.koch).filter(n=>n>=4).length;
+ for(const id of HH_GOAL_ORDER){if(HH.ranks.has(id))continue;switch(id){
+  case 'scout':return HH.exam<10?T(`Next: hold the hand lens and right-click plants in the plots (${HH.exam} of 10 looked at)`,`下一步：拿著放大鏡，對田裡的植物按右鍵檢查（已看 ${HH.exam} 株，共 10 株）`)
+   :T('Next: find a sick plant. Look for wilted, spotted, orange or curled leaves','下一步：找一株病株。看看有沒有萎凋、有斑點、橘色或捲曲的葉子');
+  case 'diag':return T(`Next: dig a sick plant for a sample, then test it at the lab bench (E, Plant clinic) · ${HH.ided.size} of 3 identified`,`下一步：挖一株病株取樣，再到實驗桌檢驗（按 E，植物診所）· 已鑑定 ${HH.ided.size} 種，共 3 種`);
+  case 'saver':return T("Next: right-click a plant with the breeder's tag, then harvest it for its own seed line","下一步：用育種標籤對一株植物按右鍵，再收成它，得到它自己的品系種子");
+  case 'ext':return T(`Next: try 3 kinds of management: spray, row cover, clean seed, sanitizer, biocontrol or rotation (${HH.used.size} of 3)`,`下一步：試 3 種防治方法：噴藥、防蟲網、乾淨種子、消毒、生物防治或輪作（已用 ${HH.used.size} 種，共 3 種）`);
+  case 'crosser':return T('Next: with the pollen brush, right-click one flowering plant, then another of the same crop, and harvest it for F1 seed','下一步：拿授粉刷對一株開花植物按右鍵，再對同一種作物的另一株按右鍵，收成後得到 F1 種子');
+  case 'res':return T(`Next: prove what causes a disease with Koch's postulates (Plant clinic) · ${kochDone} of 2 proven`,`下一步：在植物診所用柯霍氏法則證明病因 · 已證實 ${kochDone} 種，共 2 種`);
+  case 'selector':return T('Next: plant your F1 seed, tag an F2 plant, and test a line with the DNA marker or a disease screen (Breeding)','下一步：種下 F1 種子，標記一株 F2，再用 DNA 標記或抗病篩選檢測一個品系（育種）');
+  case 'release':return T('Next: release a line that breeds true, resists disease and yields well, at the lab bench (Breeding)','下一步：在實驗桌發表一個純系、抗病又高產的品系（育種）')}}
+ return T('Every rank reached. Try for a cleaner season: more healthy harvests with fewer sprays','所有階級都達成了。挑戰更乾淨的一季：用更少的藥收成更多健康植株')}
+{const _g=bwGuide;bwGuide=function(){if(!BW.on)return _g();if(INV.mode!=='creative'&&(W.food??80)<25)return _g();
+  const f=hhForecastLine();return f||hhNextGoal()}}
+
+// -- the weather forecast: the next front is decided ahead of time, so growers (and you) can act before it arrives
+{const _wp=wxPick;wxPick=function(){const nx=WX.next;_wp();if(nx){WX.front=nx;WX.storm=nx==='wet'&&Math.random()<.4}WX.next=Math.random()<.5?'clear':'wet'}}
+WX.next=Math.random()<.5?'clear':'wet';
+const HH_RISK=[[.3,'Low','低'],[.6,'Moderate','中'],[2,'High','高']];
+function hhRisk(v){const r=HH_RISK.find(([m])=>v<m);return {v,en:r[1],zh:r[2],lvl:HH_RISK.indexOf(r)}}
+function hhRiskFor(d,rain,night,wetSoil){return hhRisk(FAVOUR[DISEASES[d].favour]({rain,night,wetSoil}))}
+function hhForecast(){const night=W.night||0,rainNow=WX.w.rain||0,wetNext=WX.next==='wet',soon=Math.max(0,Math.round(WX.t));
+ // the rain a front brings once it has fully arrived (deserts and snowfields get little)
+ const [dd,sn]=biomeW(player.pos.x,player.pos.z),rainFull=Math.max(0,1-Math.min(1,dd+sn));
+ const rainNext=wetNext?rainFull:0;
+ return {night,rainNow,rainNext,soon,frontNow:WX.front,frontNext:WX.next,
+  rows:DISEASE_ORDER.map(d=>({d,now:[hhRiskFor(d,rainNow,night,false),hhRiskFor(d,rainNow,night,true)],next:[hhRiskFor(d,rainNext,night,false),hhRiskFor(d,rainNext,night,true)]}))}}
+function hhForecastLine(){if(WX.front!=='clear'||WX.next!=='wet'||WX.t>25||!(invCount('spray')>0||invCount('cover')>0))return '';
+ const s=Math.max(1,Math.round(WX.t));hhNote('forecast');
+ return hhT(`Rain in about ${s} s: white mold and late blight weather. Spraying before it starts protects the plants`,`大約 ${s} 秒後下雨：白黴病和晚疫病的天氣。開始下雨前噴藥才能保護植物`)}
+HH_NOTES.forecast=['Disease forecasts','病害預報','Rain is coming. Protectant fungicides only stop spores that land after the spray, so growers watch the forecast and spray before a wet spell, not after the leaves are already sick. Real forecast tools count hours of cool, wet weather: BLITECAST for potato late blight and Sporecaster for soybean white mold are two of them. Open the Plant clinic (E) to see the risk for each disease.',
+ '要下雨了。保護性殺菌劑只能擋住噴藥之後落下的孢子，所以農民會看天氣預報，在下雨前噴藥，而不是等葉子已經生病才噴。真正的預報工具會計算涼爽潮濕的時數：馬鈴薯晚疫病的 BLITECAST 和黃豆白黴病的 Sporecaster 就是兩個例子。打開植物診所（按 E）可以看每種病害的風險。'];
+HH_NOTE_ORDER.splice(HH_NOTE_ORDER.indexOf('spray'),0,'forecast');
+function drawForecast(box,mk,T){const F=hhForecast(),h=t=>box.append(mk('h4',null,t)),p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e};
+ h(T('Weather and disease risk','天氣與病害風險'));
+ const sky=(front,rain)=>front==='wet'?(rain>.15?T('rain','下雨'):T('wet front, little rain here','濕的鋒面，這裡雨很少')):T('dry','乾燥');
+ p(T('Now: ','現在：')+sky(F.frontNow,F.rainNow)+(F.night>.5?T(', night (dew forms)','，夜晚（會結露）'):T(', day','，白天'))+T(' · Next change in about ',' · 大約 ')+F.soon+T(' s: ',' 秒後轉為：')+(F.frontNext==='wet'?T('wet','潮濕'):T('dry','乾燥')),'bwiGuide');
+ const tbl=mk('table','hhRisk');const tr=(cells,tag='td')=>{const r=mk('tr',null);for(const c of cells){const e=mk(tag,null);if(c&&c.lvl!=null){e.textContent=T(c.en,c.zh);e.className='hhR'+c.lvl}else e.textContent=c;r.append(e)}tbl.append(r)};
+ tr([T('Disease','病害'),T('Now','現在'),T('Next','之後')],'th');
+ for(const r of F.rows){const D=DISEASES[r.d],soil=D.favour==='coolWet'||D.favour==='warmWetSoil';
+  // where the soil matters, show the wetter spot (by water), which is where the trouble starts
+  tr([T(D.en,D.zh)+' · '+T(D.hostEn,D.hostZh)+(soil?T(' (wet soil)','（濕土）'):''),r.now[soil?1:0],r.next[soil?1:0]])}
+ box.append(tbl);
+ p(T('Cool, wet weather favours white mold and late blight; dew favours rust; warm, waterlogged soil favours soft rot; warm, dry days bring out the leafhoppers that carry curly top. Protectant sprays and row covers work best before the risk rises.','涼爽潮濕有利白黴病和晚疫病；露水有利鏽病；溫暖積水的土有利軟腐病；溫暖乾燥的白天，傳播捲頂病的葉蟬最活躍。保護性噴藥和防蟲網要在風險升高前使用最有效。'))}
+{const _dc=drawClinicTab;drawClinicTab=function(right,mk,T,zh,cr){_dc(right,mk,T,zh,cr);const box=[...right.querySelectorAll('.hhClinic')].pop()||right;
+  const top=mk('div',null);const g=mk('p','bwiGuide',hhNextGoal());top.append(g);drawForecast(top,mk,T);box.prepend(top)}}
+
+// -- saving more often: every 30 seconds of play, and whenever the window is hidden or loses focus
+setInterval(()=>{if(BW.on&&S.state==='play')bwSave()},30000);
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&BW.on)bwSave()});
+addEventListener('blur',()=>{if(BW.on)bwSave()});
+window.__phytopiaSave=()=>{if(BW.on)bwSave();return true};
+// the goal line under the hotbar counts up as you go
+setInterval(()=>{const g=BW.on&&document.getElementById('bwGuide');if(g&&!g.classList.contains('hide'))g.textContent=bwGuide()},1000);
+
 let last=performance.now();const PERF={acc:0,n:0,fps:0,slow:0,hinted:/[?&]nohint/.test(location.search)};
 let FPSON=false;try{FPSON=localStorage.getItem('hw-fps')==='1'}catch(e){}
 function fpsShow(on){FPSON=on;try{localStorage.setItem('hw-fps',on?'1':'0')}catch(e){}$('#fps').classList.toggle('hide',!on)}

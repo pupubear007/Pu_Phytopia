@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER};\n'+src.slice(end);
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
 fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
@@ -88,6 +88,13 @@ pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',h
 console.log('released',T.HH.bst.released,T.HH.lines.filter(L=>L.rel).map(L=>L.rel).join(','),'ranks',[...T.HH.ranks].join(','));
 for(let i=0;i<4;i++)T.hhTick(1.01);console.log('ranks after check',[...T.HH.ranks].join(','));
 for(const tab of ['clinic','breed','career']){T.INV.tab=tab;T.drawBwInv()}
+// the goal line, the forecast and the front decided ahead of time
+console.log('goal now:',T.hhNextGoal());
+{const nx=T.WX.next;T.wxPick();console.log('front follows the forecast:',T.WX.front===nx?'yes':'NO ('+nx+' -> '+T.WX.front+')','next:',T.WX.next);
+ T.WX.front='clear';T.WX.next='wet';T.WX.t=10;console.log('warning line:',T.hhForecastLine()||'(none)');
+ const F=T.hhForecast();console.log('risk next (wet):',F.rows.map(r=>r.d+' '+r.next[1].en).join(', '));
+ T.WX.w.rain=0;T.W.night=0;const F2=T.hhForecast();console.log('risk now (dry day):',F2.rows.map(r=>r.d+' '+r.now[1].en).join(', '));
+ console.log('guide line:',T.bwGuide())}
 // save and load
 const sv=JSON.parse(JSON.stringify({hh:T.hhSave()}));const n0=T.HH.inf.size,l0=T.HH.lines.length;T.hhLoad(sv);
 console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.lines.length,'item for line 1:',T.BITEM.ln1&&T.BITEM.ln1[0]);

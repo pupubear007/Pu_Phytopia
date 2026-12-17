@@ -43,15 +43,22 @@ Every new world starts beside a farm of six plots, with a lab bench at the cross
    agar plate, the bacterial ooze test or a virus test strip. Each group of pathogens shows up in a different test.
 3. **Prove the cause**: Koch's postulates for each disease, with the modified versions used for rust fungi and viruses,
    which cannot be grown on their own.
-4. **Manage it**: crop rotation, wider rows, fungicide spray (does nothing to bacteria or viruses), row cover against
+4. **Watch the weather**: the Plant clinic tab shows the weather now, the next change and a risk level (low, moderate,
+   high) for each disease, like the real forecast tools growers use (BLITECAST for late blight, Sporecaster for white
+   mold). Protectant sprays and row covers work best before the risk rises, and the goal line warns you when rain is
+   about to start.
+5. **Manage it**: crop rotation, wider rows, fungicide spray (does nothing to bacteria or viruses), row cover against
    leafhoppers, certified seed, hand and tool sanitizer, and a biocontrol fungus that eats sclerotia.
-5. **Breed**: cross two flowering plants with the pollen brush (or two seed lines at the bench) for F1 seed, tag the best
+6. **Breed**: cross two flowering plants with the pollen brush (or two seed lines at the bench) for F1 seed, tag the best
    plants with the breeder's tag to save their seed as new lines, and watch the F2 split. Check lines with a DNA marker
    test or a greenhouse disease screen, then release a variety that breeds true, resists disease and yields well.
    Genetics: one dominant resistance gene (R), partial resistance and yield that add up over several genes, and an
    environment effect. Potatoes are planted as tubers, so their lines are clones.
-6. **Careers**: the Careers tab shows two paths, plant pathologist and plant breeder, with ranks you earn in the game and
+7. **Careers**: the Careers tab shows two paths, plant pathologist and plant breeder, with ranks you earn in the game and
    the real steps (degrees, jobs, societies) to get there.
+
+The line under the hotbar always shows your next goal (the next career rank and how to reach it), with a count as you go.
+The game saves every 30 seconds while you play, and whenever you switch away from it.
 
 Field notes pop up the first time each thing happens (turn them off in the pack's Preferences tab) and stay readable in the
 Plant clinic tab.
