@@ -50,11 +50,21 @@ Every new world starts beside a farm of six plots, with a lab bench at the cross
 5. **Manage it**: crop rotation, wider rows, fungicide spray (does nothing to bacteria or viruses), row cover against
    leafhoppers, certified seed, hand and tool sanitizer, and a biocontrol fungus that eats sclerotia.
 6. **Breed**: cross two flowering plants with the pollen brush (or two seed lines at the bench) for F1 seed, tag the best
-   plants with the breeder's tag to save their seed as new lines, and watch the F2 split. Check lines with a DNA marker
-   test or a greenhouse disease screen, then release a variety that breeds true, resists disease and yields well.
+   plants with the breeder's tag to save their seed as new lines, and watch the F2 split. Then release a variety that
+   breeds true, resists disease and yields well.
    Genetics: one dominant resistance gene (R), partial resistance and yield that add up over several genes, and an
    environment effect. Potatoes are planted as tubers, so their lines are clones.
-7. **Careers**: the Careers tab shows two paths, plant pathologist and plant breeder, with ranks you earn in the game and
+7. **Screen and measure** (Breeding tab, at the lab bench): each line can get
+   - the **disease assay**: the standard test for its crop's disease, with its real rating scale, on 10 plants beside a
+     resistant check and a susceptible check (cut-petiole assay for white mold, seedling infection type for leaf rust,
+     detached-leaflet assay for late blight, root-slice maceration for soft rot, leafhopper transmission for curly top);
+   - the **quality lab test**: protein and oil (soybean), grain protein (wheat), dry matter by specific gravity (potato),
+     sucrose (sugar beet) or carotenoids (carrot), with the lab method, a market grade and one yield component;
+   - the **DNA marker** for R genes.
+   Every ripe plant you harvest is weighed, and the **yield trial** table shows each line's yield per plant (mean ±
+   standard deviation), percent of the check variety, how many plants were sick and its lab results.
+   The **Screening guide** at the bottom of the tab explains each assay and method. See `docs/screening.md`.
+8. **Careers**: the Careers tab shows two paths, plant pathologist and plant breeder, with ranks you earn in the game and
    the real steps (degrees, jobs, societies) to get there.
 
 The line under the hotbar always shows your next goal (the next career rank and how to reach it), with a count as you go.
@@ -70,6 +80,8 @@ Plant clinic tab.
   "Phytopia: plant pathology and plant breeding".
 - `src/patho.js`: the five diseases, the weather each one likes, lab test results and Koch's postulates.
 - `src/breed.js`: the genetics: seed lines, crosses, selfing, marker test, disease screen and release goals.
+- `src/screening.js`: the disease assays with their rating scales and checks, yield per plant, the quality lab tests
+  and the yield trial summary.
 - `src/careers.js`: the two career paths, in English and Chinese.
 - `assets/`: character animations. Put your own `girl.glb` and `wand.glb` here (before building the app) to use your
   character model; without them the game draws a wizard.

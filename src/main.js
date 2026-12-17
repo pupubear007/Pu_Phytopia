@@ -13,6 +13,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialChance,protection,spreadChance,latentSeconds,LAB_TESTS,labResult,kochSteps,seasonGrade} from './patho.js';
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
+import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
 {
 /* ---------- dev error overlay ----------
@@ -5848,7 +5849,7 @@ const HH_SICKOF={236:'wm',237:'wm',239:'rust',240:'blight',241:'rot',242:'ctv'};
 const HH_MAIN={soy:'soybean',wheat:'wheat',potato:'potato',carrot:'carrot',beet:'beetroot'};
 function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Map(),tags:new Set(),crossed:new Map(),pollen:null,spray:[],cover:[],seen:new Set(),koch:{},ided:new Set(),
  exam:0,foundSick:false,used:new Set(),lines:[],bst:{saved:0,f1:0,selF2:0,tested:0,released:0},ranks:new Set(),st:{healthy:0,sick:0,sprays:0},clock:0,dirty:0,lab:null,
- t:0,lensT:0,cardT:0,lensOn:false}}
+ t:0,lensT:0,cardT:0,lensOn:false,trial:{},res:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
 const hhT=(en,zh)=>LANG==='zh'?zh:en,hhL=o=>o?(LANG==='zh'?o.zh:o.en):'';
 function hhCropAt(x,y,z){const c=CROPS[vget(x,y,z)];return c?c:null}
@@ -6260,6 +6261,93 @@ addEventListener('blur',()=>{if(BW.on)bwSave()});
 window.__phytopiaSave=()=>{if(BW.on)bwSave();return true};
 // the goal line under the hotbar counts up as you go
 setInterval(()=>{const g=BW.on&&document.getElementById('bwGuide');if(g&&!g.classList.contains('hide'))g.textContent=bwGuide()},1000);
+
+/* ---------- Phytopia round 3: screening assays, quality lab tests and yield trials ----------
+   The disease screen becomes each disease's standard assay with its real rating scale and two check varieties;
+   a quality lab test measures protein, oil, dry matter, sugar or carotene with the methods real labs use;
+   every ripe plant you harvest is weighed, so the Breeding tab can show a yield trial table against the check. */
+HH_NOTES.screen=['Disease assay','抗病檢定','Each disease has its own standard test with its own rating scale. Programs always run a resistant check and a susceptible check beside the new lines, so a reading can be judged against known varieties.','每種病害都有自己的標準測試和評分量表。育種計畫一定會把抗病對照和感病對照跟新品系一起測，讀數才能和已知品種比較。'];
+HH_NOTES.quality=['Quality lab test','品質實驗室檢測','Yield is not everything: buyers pay for protein, oil, dry matter, sugar or vitamins. Genes for high yield often dilute these a little, so breeders measure both and look for lines that do well at once.','產量不是一切：買家付錢買的是蛋白質、油脂、乾物質、糖分或維生素。高產基因常常會稀釋這些成分，所以育種家兩者都量，找兩樣都好的品系。'];
+HH_NOTES.trial=['Yield trial','產量試驗','Every ripe plant you harvest is weighed and written in the yield trial table in the Breeding tab. A line is judged as a percent of the check variety grown in the same field, from several plants (at least 5), because single plants vary.','你收成的每株成熟植株都會秤重，記在育種分頁的產量試驗表裡。品系是用同一塊田裡對照品種的百分比來評估，要看好幾株（至少 5 株），因為單株差異很大。'];
+HH_NOTE_ORDER.splice(HH_NOTE_ORDER.indexOf('screen')+1,0,'quality','trial');
+
+// -- harvest records: weigh every ripe plant of a known line (sick plants count, and weigh less)
+{const _ch=bwCropHarvest;bwCropHarvest=function(b,x,y,z){const c=CROPS[b];
+ if(c){const a=x!=null?{x,y,z}:BWS.aim,k=a?hk(a.x,a.y,a.z):null,g=k&&HH.geno.get(k),sick=!!HH_SICKOF[b]||b===243;
+  if(g&&g.line&&YIELD[g.crop]&&(sick||(hhKind(c)&&c[1]===3))){const r=HH.trial[g.line]||(HH.trial[g.line]={crop:g.crop,w:[],sick:0});
+   r.w.push(+plantYield(g.crop,g.g,g.env,sick).toFixed(g.crop==='wheat'?2:1));if(sick)r.sick++;if(r.w.length>80){r.w.shift()}hhNote('trial')}}
+ return _ch(b,x,y,z)}}
+
+// -- bench tests on a seed line: the standard disease assay (2 seeds) and the quality lab test (1 seed)
+{const _t=hhLineTest;hhLineTest=function(id,kind){if(kind==='screen')kind='assay';if(kind!=='assay'&&kind!=='quality')return _t(id,kind);
+ const L=hhLineOf(id);if(!L)return;const need=[[id,kind==='assay'?2:1]];if(!hhHas(need)||!hhAtBench())return;hhTake(need);
+ const r=kind==='assay'?assayReport(L.crop,L):qualityReport(L.crop,L);if(!r)return;
+ const res=HH.res[id]||(HH.res[id]={});res[kind]=kind==='assay'?{s:r.short,c:r.label}:{s:r.short};
+ if(L.n&&L.notes&&kind==='assay')delete L.notes.screen;
+ HH.bst.tested++;hhCard(bwName(id)+' · '+(kind==='assay'?hhL(ASSAYS[assayFor(L.crop)]):hhL(QUALITY[L.crop])),hhL(r),true);hhNote(kind==='assay'?'screen':'quality');
+ sfx('fizz',player.pos,.4);drawBwInv();bwHud(true)}}
+
+// -- the yield trial table: lines of one crop beside their check, as percent of check
+function hhTrialRows(){const out=[];
+ for(const crop of Object.keys(YIELD)){const recs=Object.entries(HH.trial).filter(([,r])=>r.crop===crop&&r.w.length);if(!recs.length)continue;
+  const ckId=YIELD_CHECK[crop].find(id=>HH.trial[id]&&HH.trial[id].w.length>=3),ck=ckId?HH.trial[ckId]:null;
+  recs.sort(([a],[b])=>(a===ckId?-1:b===ckId?1:0));for(const [id,r] of recs)out.push({id,crop,isCheck:id===ckId,row:trialRow(crop,r,ck)})}
+ return out}
+function drawTrial(box,mk,T){const rows=hhTrialRows(),h=t=>box.append(mk('h4',null,t)),p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e};
+ h(T('Yield trial','產量試驗'));
+ if(!rows.length){p(T('No harvest records yet. Every ripe plant you harvest is weighed here. The teaching farm plots already have the check varieties (the common soybean, wheat, potato, beet and carrot), so plant your lines next to them.','還沒有收成紀錄。你收成的每株成熟植株都會在這裡秤重。教學農場的田區已經種了對照品種（一般的黃豆、小麥、馬鈴薯、甜菜和胡蘿蔔），把你的品系種在旁邊。'));return}
+ const tbl=mk('table','hhRisk hhTrial'),tr=(cells,tag='td',cls)=>{const r=mk('tr',cls);for(const c of cells)r.append(mk(tag,null,c));tbl.append(r)};
+ tr([T('Line','品系'),T('Plants','株數'),T('Yield per plant (mean ± standard deviation)','單株產量（平均 ± 標準差）'),T('% of check','對照百分比'),T('Sick','罹病'),T('Lab results','實驗結果')],'th');
+ for(const {id,crop,isCheck,row} of rows){const d=crop==='wheat'?2:0,res=HH.res[id]||{},lab=[res.assay&&res.assay.s+' · '+hhL(res.assay.c),res.quality&&res.quality.s].filter(Boolean).join(' · ');
+  tr([bwName(id)+(isCheck?T(' (check)','（對照）'):''),String(row.n)+(row.enough?'':T(' (too few)','（太少）')),row.mean.toFixed(d)+' ± '+row.sd.toFixed(d)+' '+T('g','克'),
+   isCheck?'100':row.pctCheck!=null?row.pctCheck.toFixed(0):T('no check yet','還沒有對照'),Math.round(row.sickPct)+'%',lab||'—'],'td',isCheck?'hhCk':null)}
+ box.append(tbl);
+ p(T('Read it like a breeder: a line is only judged against the check grown in the same field, from at least 5 plants. Above 100% means it out-yields the check. Real programs use replicated plots at several locations for two or three years and report bushels per acre or tonnes per hectare.','像育種家一樣讀表：品系只和同一塊田的對照比較，至少要 5 株。超過 100% 表示比對照高產。真正的育種計畫會在好幾個地點設重複小區、試驗兩三年，用每英畝蒲式耳或每公頃公噸報告產量。'))}
+
+// -- the Breeding tab, rebuilt: lines with the three tests, check varieties, the yield trial and a screening guide
+drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic');right.append(box);
+ const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e},h=t=>box.append(mk('h4',null,t));
+ h(T('How breeding works here','這裡的育種方法'));
+ p(T("1. Cross: hold the pollen brush, right-click a flowering plant to take its pollen, then right-click a flowering plant of the same crop. Harvest that plant for F1 seed. (Or cross two seed lines at the bench below.)","1. 雜交：拿著授粉刷，對一株開花的植物按右鍵取花粉，再對同一種作物的另一株開花植物按右鍵。收成那一株就有 F1 種子。（也可以在下面的實驗桌雜交兩個品系。）"));
+ p(T("2. Select: tag the best plants with the breeder's tag. A tagged plant gives a seed packet of its own line.","2. 選拔：用育種標籤標記最好的植株。被標記的植株會給你一包它自己的品系種子。"));
+ p(T('3. Screen: at the lab bench, run the disease assay (the standard test for that disease, with a resistant and a susceptible check), the quality lab test, and the DNA marker for R genes.','3. 篩選：在實驗桌做抗病檢定（這種病害的標準測試，附抗病和感病對照）、品質實驗室檢測，以及 R 基因的 DNA 標記。'));
+ p(T('4. Trial and release: grow lines beside the check variety and harvest them; the yield trial table compares them. Release a line that breeds true, resists disease and yields well.','4. 試驗和發表：把品系種在對照品種旁邊再收成，產量試驗表會比較它們。發表一個純系、抗病又高產的品系。'));
+ p(T('Genetics: a dominant resistance gene (R) works with one copy; partial resistance and yield add up over many genes; what you see is genes plus the growing spot.','遺傳：顯性抗病基因（R）有一份就有效；部分抗性和產量是很多基因加起來的；你看到的是基因加上生長環境。'),'bwiGuide');
+ if(HH.pollen)p(T('Pollen on your brush: ','授粉刷上的花粉：')+bwName(HH.pollen.from),'bwiGuide');
+ p(near?T('A lab bench is nearby.','實驗桌在旁邊。'):T('Stand within 4 m of a lab bench to cross, test or release lines.','要站在實驗桌旁邊（4 公尺內）才能雜交、檢測或發表品系。'));
+ const ids=hhLineIds();
+ h(T('Cross two seed lines','雜交兩個品系'));
+ if(ids.length<2)p(T('You need seeds of two lines of the same crop.','需要同一種作物兩個品系的種子。'));
+ else{const row=mk('div','bwiRec');row.style.gridTemplateColumns='1fr 1fr auto';const sa=mk('select',null),sb=mk('select',null);
+  for(const s of [sa,sb])for(const id of ids){const o=mk('option',null,bwName(id)+(cr?'':' ×'+invCount(id)));o.value=id;s.append(o)}sb.selectedIndex=1;
+  const b=mk('button','bwiBtn',T('Cross','雜交'));b.disabled=!near;b.onclick=()=>hhBenchCross(sa.value,sb.value);row.append(sa,sb,b);box.append(row)}
+ const tests=(id,C)=>[[T('DNA marker','DNA 標記'),near&&C.rGene&&hhHas([[id,1]]),()=>hhLineTest(id,'marker')],[T('Disease assay','抗病檢定'),near&&hhHas([[id,2]]),()=>hhLineTest(id,'assay')],[T('Quality test','品質檢測'),near&&hhHas([[id,1]]),()=>hhLineTest(id,'quality')]];
+ const resTxt=id=>{const r=HH.res[id]||{};return [r.assay&&T('assay ','檢定 ')+r.assay.s+' ('+hhL(r.assay.c)+')',r.quality&&T('quality ','品質 ')+r.quality.s].filter(Boolean).join(' · ')};
+ h(T('Your seed lines','你的品系'));
+ const lines=ids.filter(id=>id.startsWith('ln'));
+ if(!lines.length)p(T('No lines yet. Tag a plant or make a cross.','還沒有品系。標記一株植物或做一次雜交。'));
+ for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),notes=L.notes?Object.entries(L.notes).filter(([k])=>k!=='assay'&&k!=='quality'&&k!=='screen').map(([,v])=>v).join(' '):'',rt=resTxt(id);
+  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety. ','已發表的品種。'):'')+(rt?rt+'. ':'')+notes,
+   [...tests(id,C),...(L.rel?[]:[[T('Release','發表'),near&&rel.ok,()=>hhRelease(id)]])])}
+ const checks=ids.filter(id=>BASE_SEEDS[id]&&id!=='potato_bl');
+ if(checks.length){h(T('Check varieties','對照品種'));
+  p(T('Known varieties to test beside your lines. In each assay the program also runs both checks for you.','和你的品系一起測的已知品種。每次檢定都會自動附上兩個對照。'));
+  for(const id of checks){const B=BASE_SEEDS[id],C=CROP_INFO[B.crop],ck=CHECKS[B.crop]||{},role=ck.r===id?T('resistant check','抗病對照'):ck.s===id||YIELD_CHECK[B.crop].includes(id)?T('susceptible and yield check','感病和產量對照'):'';
+   hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),[role,resTxt(id)].filter(Boolean).join(' · '),tests(id,C).slice(C.rGene?0:1))}}
+ drawTrial(box,mk,T);
+ p(T('Release goals: wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do).','發表目標：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。'));
+ // the screening guide
+ h(T('Screening guide','篩選指南'));
+ const dt=(title,paras)=>{const d=mk('details',null);d.append(mk('summary',null,title));for(const t of paras)d.append(mk('p','bwiTip',t));box.append(d)};
+ dt(T('Why these five diseases','為什麼選這五種病害'),[T('Together they cover the main kinds of plant pathogen (a fungus, a rust fungus, a water mold, a bacterium and a virus carried by an insect), and each has a standard screen that real programs use.','這五種病害涵蓋了主要的植物病原種類（真菌、鏽菌、水黴、細菌和昆蟲傳播的病毒），而且每種都有真正育種計畫在用的標準篩選方法。'),...WHY.map(w=>hhL(w))]);
+ for(const d of DISEASE_ORDER){const A=ASSAYS[d],D=DISEASES[d];if(!A)continue;dt(T(D.en,D.zh)+' · '+hhL(A),[T('How: ','做法：')+hhL(A.how),T('Scale: ','量表：')+hhL(A.scale)])}
+ dt(T('How yield is measured','產量怎麼量'),[T('Each harvested plant is weighed: grams of seed, grain, tubers or root per plant. A line is summarised as the mean ± standard deviation of its plants and as a percent of the check variety from the same field. Sick plants are counted, because disease costs yield.','每株收成的植株都秤重：每株種子、穀粒、塊莖或根的克數。品系用各株的平均 ± 標準差，以及同一塊田對照品種的百分比來表示。罹病株也算進去，因為病害會讓產量下降。'),
+  T('Yield components show where yield comes from: seed size (100-seed or thousand-kernel weight), tubers per plant, root weight or length. The quality test reports one for each crop.','產量構成告訴你產量從哪裡來：種子大小（百粒重或千粒重）、每株塊莖數、根重或根長。品質檢測會為每種作物報一項。')]);
+ dt(T('How quality (nutrient content) is measured','品質（營養成分）怎麼量'),Object.entries(QUALITY).map(([c,Q])=>T(CROP_INFO[c].en,CROP_INFO[c].zh)+' · '+hhL(Q)+T(': ','：')+hhL(Q.method)))}
+
+// -- save and load the trial records and lab results with the world (older saves simply start with none)
+{const _s=hhSave;hhSave=function(){const o=_s();o.trial=HH.trial;o.res=HH.res;return o}}
+{const _l=hhLoad;hhLoad=function(sv){_l(sv);const d=sv&&sv.hh;HH.trial=d&&d.trial&&typeof d.trial==='object'?d.trial:{};HH.res=d&&d.res&&typeof d.res==='object'?d.res:{}}}
 
 let last=performance.now();const PERF={acc:0,n:0,fps:0,slow:0,hinted:/[?&]nohint/.test(location.search)};
 let FPSON=false;try{FPSON=localStorage.getItem('hw-fps')==='1'}catch(e){}
