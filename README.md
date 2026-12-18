@@ -63,6 +63,12 @@ Every new world starts beside a farm of six plots, with a lab bench at the cross
    - the **DNA marker** for R genes.
    Every ripe plant you harvest is weighed, and the **yield trial** table shows each line's yield per plant (mean ±
    standard deviation), percent of the check variety, how many plants were sick and its lab results.
+   **Field trials** then grow your best lines with the checks at several locations over several years (a preliminary
+   yield trial, an advanced yield trial and an elite multi-location trial), in randomized complete blocks. Yield and
+   disease change with the place and the weather (genotype by environment interaction, and sometimes a new rust or
+   late blight race that an R gene no longer stops). The report gives yield in tonnes per hectare with the United
+   States unit, percent of check, the least significant difference, heritability, a stability slope and a call:
+   advance, test again or drop.
    The **Screening guide** at the bottom of the tab explains each assay and method. See `docs/screening.md`.
 8. **Careers**: the Careers tab shows two paths, plant pathologist and plant breeder, with ranks you earn in the game and
    the real steps (degrees, jobs, societies) to get there.
@@ -82,6 +88,8 @@ Plant clinic tab.
 - `src/breed.js`: the genetics: seed lines, crosses, selfing, marker test, disease screen and release goals.
 - `src/screening.js`: the disease assays with their rating scales and checks, yield per plant, the quality lab tests
   and the yield trial summary.
+- `src/fieldtrial.js`: field trials at several locations and years: the locations, the stages, where a plot's yield
+  comes from, and the analysis (least significant difference, heritability, stability).
 - `src/careers.js`: the two career paths, in English and Chinese.
 - `assets/`: character animations. Put your own `girl.glb` and `wand.glb` here (before building the app) to use your
   character model; without them the game draws a wizard.
@@ -95,6 +103,9 @@ Plant clinic tab.
 - `tools/smoke.mjs`: runs the game in Node with stand-ins for the browser, starts a world, runs every disease and the
   breeding steps, and saves and loads, to catch errors without a browser. `SMOKE_LONG=300 node tools/smoke.mjs <folder
   with node_modules/three>` runs five minutes of ordinary game time instead.
+- `tools/fieldtrial_test.mjs`: runs hundreds of field trials of every crop and stage and checks that the check's yield,
+  the coefficient of variation and the least significant difference land in realistic ranges (`node tools/fieldtrial_test.mjs`).
 - `tools/REMOVED.md`: what was taken out of Hedge Wizards.
 
-The numbers in `src/patho.js` and `src/breed.js` are game settings chosen for pace, not measured values.
+The numbers in `src/patho.js`, `src/breed.js`, `src/screening.js` and `src/fieldtrial.js` are game settings chosen for pace
+and realism, not measured values; `docs/screening.md` lists the field trial numbers with their reasons.

@@ -35,8 +35,110 @@ counted and weigh about a third as much. The Breeding tab's yield trial table sh
 - percent of plants that were sick,
 - its disease assay and quality results.
 
-Real programs use replicated plots at several locations over 2 to 3 years and report bushels per acre or tonnes per
-hectare; the game keeps one field and single plants so the idea is easy to see.
+This table is one field and single plants, so the idea is easy to see. The field trials below grow replicated plots at
+several locations over several years, the way real programs do.
+
+
+## Field trials (several locations and years)
+
+The Breeding tab's **Field trials** section, at the lab bench, sends your lines to trials in the field. This is how real
+programs decide which lines move on: a line that looks good in one field may not hold up elsewhere, so it is grown at
+several locations for several years, in blocks with the check varieties, and judged on its mean across all of them.
+The model is in `src/fieldtrial.js`; `node tools/fieldtrial_test.mjs` runs hundreds of trials and checks the numbers.
+
+### Stages
+
+| Stage | Locations | Years | Replications (reps) per location | Seed packets per line |
+|---|---|---|---|---|
+| Preliminary yield trial | 2 | 1 | 2 | 1 |
+| Advanced yield trial | 4 | 2 | 3 | 2 |
+| Elite multi-location trial | 6 | 3 | 4 | 3 |
+
+Each stage has more environments and reps than the one before, as in real programs (real elite trials often have 10 to
+30 locations; the game stops at 6 so the table fits). Up to 8 of your lines go in one trial. The yield check (the common
+variety) and, where the crop has one, the resistant check are planted for you in every block. One seed packet stands
+for a whole seed lot, so the cost stays playable.
+
+At each location the entries are planted in a **randomized complete block design**: every block holds one plot of every
+entry, so soil differences fall between blocks and not between entries.
+
+### The locations
+
+They are made up; each stands for a kind of place real programs test in. Productivity is relative to an average
+location; disease liking runs from 0 (never seen) to 1 (always a hot spot).
+
+| Location | What it is | Productivity | White mold | Leaf rust | Late blight | Soft rot | Curly top |
+|---|---|---|---|---|---|---|---|
+| Riverbend | wet lowland, heavy clay soil | 1.05 | 0.8 | 0.5 | 0.7 | 0.8 | 0.1 |
+| Prairie Ridge | dry upland, light soil, no irrigation | 0.88 | 0.2 | 0.4 | 0.2 | 0.2 | 0.8 |
+| North Pines | cool, short season | 0.92 | 0.6 | 0.3 | 0.8 | 0.4 | 0.1 |
+| South Valley | warm, long season; rust spores arrive here first | 1.10 | 0.3 | 0.9 | 0.3 | 0.5 | 0.5 |
+| Sandy Flats | irrigated sandy soil, potato country | 1.00 | 0.5 | 0.4 | 0.6 | 0.5 | 0.3 |
+| Lakeshore | humid and mild | 1.00 | 0.7 | 0.6 | 0.6 | 0.6 | 0.1 |
+
+The preliminary trial uses the first two (a wet site and a dry site), the advanced trial the first four, the elite trial
+all six. Productivity stays within ±15 to 20% of average, as real locations in one region do. The disease values are
+guesses from what each pathogen needs: white mold and late blight like cool, wet canopies; leaf rust spores blow in
+first where the season starts early; soft rot likes wet, warm, heavy soil; curly top needs dry, warm places where the
+beet leafhopper lives.
+
+### Where a plot's yield comes from
+
+plot yield = attainable yield × location productivity × year productivity (with drought and flooding)
+× genetic yield (relative to the check) × (1 − yield loss from disease)
+× (1 + entry-by-location effect + entry-by-location-by-year effect + block effect + plot error)
+
+Disease pressure at a location in a year = the location's disease value × (0.35 + 1.0 × weather), where weather is the
+year's wetness (0 is drought, 1 is very wet) for white mold, leaf rust, late blight and soft rot, and dryness for curly
+top (the leafhopper likes dry, warm years). Each plot's 12 sampled plants decide its genes, so a segregating line
+averages over them. Plot disease is rated on each disease's field scale (disease severity index for white mold,
+percent leaf area rusted on the modified Cobb scale, percent foliage blighted, percent roots rotted, curly top 0 to 9).
+
+### Every fixed number, why it has that value, and how it was checked
+
+| Number | Value | Why this value | Useful range | How it was checked |
+|---|---|---|---|---|
+| Attainable yield of the check, no disease (t/ha) | soybean 4.1, wheat 5.3, potato 62, sugar beet 80, carrot 48 | Chosen so the check, after the average disease loss in these trials, lands near a typical farm average (below) | about ±30% | Test: the check's mean over 300 trials is within 15% of the farm average (it lands at 92 to 104%) |
+| Typical farm average (t/ha) | soybean 3.2 (about 48 bu/acre), wheat 4.0 (about 60 bu/acre), potato 45 (about 400 cwt/acre), sugar beet 65 (about 29 tons/acre), carrot 38 (about 17 tons/acre) | From memory of United States Department of Agriculture statistics for Minnesota and the United States; not looked up for this | | Not checked against a source |
+| Plot error (coefficient of variation) | soybean 7%, wheat 8%, potato 11%, sugar beet 7%, carrot 12% | Real variety trials usually report 5 to 10% for soybean, wheat and sugar beet and 8 to 15% for potato and carrot | 0 to 20% (above 20% a trial is thrown out) | Test: the analysed CV comes out at about 6.5 to 12% |
+| Yield loss of a fully susceptible plant at full pressure | white mold 0.5, leaf rust 0.45, late blight 0.6, soft rot 0.35, curly top 0.6 | Guesses inside reported ranges (white mold can halve soybean yield in bad fields; leaf rust epidemics take up to 40 to 50%; unmanaged late blight can take most of a crop, but trial plots usually get some protection; soft rot does most damage in storage) | 0 to 0.9 | Test: lines with resistance and a yield score of 5 of 6 reach about 103 to 140% of the susceptible check on average, depending on crop |
+| Entry-by-location effect (standard deviation) | 4% | A line's lasting adaptation to a place; real effects are often a few percent. The same in every trial, so a line can really suit one place | 0 to 10% | Guess |
+| Entry-by-location-by-year effect | 3% | The part of genotype by environment interaction that does not repeat | 0 to 8% | Guess |
+| Block effect | 3% | Soil differences between blocks, removed by the design | 0 to 10% | Guess |
+| Disease rating error | 0.05 on the 0 to 1 scale | Scorer error when rating a plot | 0 to 0.1 | Guess |
+| Plants per plot | 12 | Enough for a segregating line to average out | 5 to 50 | |
+| Year productivity | 0.9 to 1.1 | A typical spread of state average yields between years | | Guess |
+| Drought loss at the driest location | up to 30% | Light, unirrigated soil in a drought year | 0 to 50% | Guess |
+| Flooding loss at the wettest location | up to 20% | Heavy soil in a very wet year | 0 to 40% | Guess |
+| Each location's wetness around the year's | ± 0.15 | Weather is regional but not identical | | Guess |
+| Disease pressure formula | 0.35 + 1.0 × weather | A hot-spot location reaches full pressure in a moderately wet year and a third of it in a dry one | | Guess |
+| New race that the R gene does not stop (chance per location per year) | leaf rust 0.3 at South Valley, 0.1 elsewhere; late blight 0.08 | Lr genes used alone have often been overcome within a few years; Rpi genes less often | 0 to 0.5 | Test: a new race in 13 to 15% of wheat environments and 8 to 9% of potato environments |
+| Stability words | b below 0.85 stable, above 1.15 responsive | A common rule of thumb, not a statistical test | | |
+| t values for the least significant difference | two-sided 5% table | Standard values; interpolated above 30 degrees of freedom | | Test prints t at 1, 10, 45 and 1000 degrees of freedom |
+
+Heritability, the coefficient of variation and the least significant difference are **not** set: they come out of the
+analysis of the simulated plots, as they do from real data. In the test runs, the least significant difference is about
+20 to 50% of the mean in a preliminary trial (too few environments to separate lines), about 9 to 15% in an advanced
+trial and about 5 to 9% in an elite trial. Heritability depends on how different your lines are: lines that differ a
+lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, as in real programs.
+
+### What the report shows
+
+- A table of entries by location (each location averaged over its years), the mean in t/ha with the United States unit,
+  percent of the yield check, rank, the field disease rating, the stability slope and the breeder's call.
+- The coefficient of variation; the **least significant difference** at 5% for entry means across environments, tested
+  against the entry-by-environment mean square with environments treated as random; and **heritability on an
+  entry-mean basis**, H² = genetic variance ÷ (genetic variance + entry-by-environment variance ÷ environments + plot
+  error ÷ (reps × environments)), on your lines alone when there are 3 or more.
+- The **Finlay–Wilkinson stability slope** b: each entry's yield regressed on the environment index (the environment's
+  mean minus the grand mean). Around 1 is average; below 1 the entry holds up in poor environments (often because it
+  resists the disease that made them poor); above 1 it needs good environments.
+- A table of environments: weather, disease pressure, mean, coefficient of variation and the best entry. When the best
+  entry changes from place to place, that is genotype by environment interaction.
+- The breeder's call: advance a line that beats the check by more than the least significant difference, drop one that
+  is clearly below it, test again when the difference is within the least significant difference.
+
+Trials are grown without fungicide so disease shows. The last 6 trials are kept with the saved world.
 
 ## Quality (nutrient content) and yield components
 

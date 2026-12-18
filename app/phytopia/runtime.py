@@ -31,7 +31,7 @@ def self_test(require_window: bool = True) -> int:
     from . import server
     problems, notes = [], []
     checks = [("/", 2_000), ("/src/main.js", 100_000), ("/src/patho.js", 1_000), ("/src/breed.js", 1_000),
-              ("/src/careers.js", 1_000), ("/assets/anims.json", 100), ("/assets/anims.b64.txt", 100)]
+              ("/src/careers.js", 1_000), ("/src/screening.js", 1_000), ("/src/fieldtrial.js", 1_000), ("/assets/anims.json", 100), ("/assets/anims.b64.txt", 100)]
     offline = server.three_is_local()
     if offline:
         checks += [("/vendor/three/build/three.module.min.js", 300_000),

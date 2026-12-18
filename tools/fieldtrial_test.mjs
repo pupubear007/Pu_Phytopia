@@ -1,0 +1,55 @@
+// Checks the field trial numbers without a browser: runs many trials of every crop and stage and prints what a breeder
+// would look at (check yield, coefficient of variation, least significant difference, heritability, how often the
+// ranking changes between environments, how often a new race appears), so they can be compared with real variety
+// trials. Exits with an error if a number lands outside its expected range.
+// Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, t05 } from '../src/fieldtrial.js';
+
+let seed = 12345;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const N = +process.argv[2] || 300;
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(p * (s.length - 1))]; };
+
+// test entries per crop, as pure lines: R gene (2), partial resistance (6), yield (6)
+const P = (r, q6, y6) => r + q6 + y6;
+const LINES = {
+  soy: [['partial 5, yield 5', P('00', '111110', '111110')], ['partial 2, yield 6', P('00', '110000', '111111')], ['partial 6, yield 3', P('00', '111111', '111000')]],
+  wheat: [['Lr, yield 5', P('11', '000000', '111110')], ['no Lr, partial 4, yield 6', P('00', '111100', '111111')], ['Lr, partial 4, yield 5', P('11', '111100', '111110')]],
+  potato: [['Rpi, yield 5', P('11', '000000', '111110')], ['no Rpi, partial 4, yield 5', P('00', '111100', '111110')]],
+  beet: [['partial 5, yield 5', P('00', '111110', '111110')], ['partial 1, yield 6', P('00', '100000', '111111')]],
+  carrot: [['yield 5', P('00', '000000', '111110')], ['yield 6', P('00', '000000', '111111')]],
+};
+// a segregating line: an F2-like population from a cross
+const SEG = { soy: { how: 'self', a: '01010101010101' } };   // selfed offspring of a plant heterozygous at every locus
+
+let bad = 0;
+const want = (name, v, lo, hi) => { const ok = v >= lo && v <= hi; if (!ok) bad++; return `${name} ${typeof v === 'number' ? v.toFixed(2) : v}${ok ? '' : ` (OUT OF RANGE ${lo} to ${hi})`}`; };
+
+console.log('t(0.05) check: df 1', t05(1), 'df 10', t05(10), 'df 45', t05(45).toFixed(3), 'df 1000', t05(1000).toFixed(3));
+for (const crop of Object.keys(FIELD)) {
+  for (const st of STAGE_ORDER) {
+    const entries = LINES[crop].map(([name, a], i) => ({ id: 'test' + i, line: { how: 'pure', a }, name }));
+    if (SEG[crop]) entries.push({ id: 'seg', line: SEG[crop] });
+    const res = []; for (let t = 0; t < N; t++) res.push(runFieldTrial(crop, st, entries, rnd));
+    const ck = res.map(r => r.entries[0].mean / FIELD[crop].farm);
+    const cv = res.map(r => r.cv).filter(v => v != null), h2 = res.map(r => r.h2).filter(v => v != null);
+    const lsdPct = res.map(r => r.lsd == null ? null : 100 * r.lsd / r.grand).filter(v => v != null);
+    // crossover: the top entry is not the same in every environment
+    const cross = res.filter(r => new Set(r.envs.map(e => e.win)).size > 1).length / N;
+    const race = mean(res.map(r => r.envs.filter(e => e.race).length / r.envs.length));
+    const S = STAGES[st];
+    const lines = [
+      want('check yield / typical farm average', mean(ck), 0.85, 1.15),
+      want('CV % median', q(cv, 0.5), 4, 15),
+      lsdPct.length ? want('LSD % of mean median', q(lsdPct, 0.5), 2, st === 'pyt' ? 400 : 30) : 'LSD n/a',
+      h2.length ? `heritability (on ${res[0].h2on === 'lines' ? 'the test lines' : 'all entries'}) median ${q(h2, 0.5).toFixed(2)} (10% to 90%: ${q(h2, 0.1).toFixed(2)} to ${q(h2, 0.9).toFixed(2)})` : 'heritability n/a',
+      `top entry changes between environments in ${(100 * cross).toFixed(0)}% of trials`,
+      race ? `new race in ${(100 * race).toFixed(0)}% of environments` : '',
+    ].filter(Boolean);
+    const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}`);
+    console.log(`\n${crop} · ${S.en} (${S.locs} locations × ${S.years} years × ${S.reps} reps)\n  ${lines.join('\n  ')}\n  mean % of check and stability slope: ${per.join(' | ')}`);
+  }
+}
+console.log(bad ? `\n${bad} number(s) out of range` : '\nall numbers in range');
+process.exit(bad ? 1 : 0);

@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhTrialRows,drawBreedTab,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -89,6 +89,11 @@ console.log('lab results:',JSON.stringify(T.HH.res));console.log('line notes:',J
   for(const z of [24,25]){const b=(x+z)%5===0?236:235;T.vset(x,yy+1,z,b);T.HH.geno.set(T.hk(x,yy+1,z),{g:T.BASE_SEEDS[id].g,crop:'soy',gen:'P',line:id,env:1});T.BWS.aim={x,y:yy+1,z,b};T.bwCropHarvest(b);T.vset(x,yy+1,z,0);n++}}
  console.log('harvested soy plants:',n,'trial table:',T.hhTrialRows().map(r=>`${r.id} n=${r.row.n} ${r.row.mean.toFixed(1)}g ${r.row.pctCheck==null?'-':r.row.pctCheck.toFixed(0)+'%'} sick ${r.row.sickPct.toFixed(0)}%${r.isCheck?' (check)':''}`).join(' | '))}
 T.hhRelease('ln'+pl.n);
+// field trials: a wheat line with the Lr gene alone, one with partial resistance, and the potato cross, at each stage
+{const a=T.HH.lines.length+1;T.HH.lines.push({n:a,crop:'wheat',how:'pure',a:'11000000111110',gen:'F6',parents:'test'},{n:a+1,crop:'wheat',how:'pure',a:'00111100111111',gen:'F6',parents:'test'},{n:a+2,crop:'wheat',how:'self',a:'11010100111101',gen:'F3',parents:'test'});
+ for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('wheat',st,['ln'+a,'ln'+(a+1),'ln'+(a+2)]);T.hhFieldTrial('potato','ayt',['ln'+pl.n]);
+ const r=T.HH.met[1];console.log('field trials:',T.HH.met.length,'latest',T.HH.met[0].crop,T.HH.met[0].stage,'| wheat elite:',r.entries.map(e=>`${e.id} ${e.mean}t/ha ${e.pct.toFixed(0)}% b=${e.b}`).join(' | '),'CV',r.cv,'LSD',r.lsd,'h2',r.h2,r.h2on,'races',r.envs.filter(v=>v.race).length);
+ T.FT.crop='wheat';T.INV.tab='breed';T.drawBwInv()}
 // a clone line from a potato that has Rpi and high yield, then release it
 pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});T.hhRelease('ln'+cl);
 console.log('released',T.HH.bst.released,T.HH.lines.filter(L=>L.rel).map(L=>L.rel).join(','),'ranks',[...T.HH.ranks].join(','));
@@ -102,7 +107,7 @@ console.log('goal now:',T.hhNextGoal());
  T.WX.w.rain=0;T.W.night=0;const F2=T.hhForecast();console.log('risk now (dry day):',F2.rows.map(r=>r.d+' '+r.now[1].en).join(', '));
  console.log('guide line:',T.bwGuide())}
 // save and load
-const sv=JSON.parse(JSON.stringify({hh:T.hhSave()}));const n0=T.HH.inf.size,l0=T.HH.lines.length,t0=Object.keys(T.HH.trial).length;T.hhLoad(sv);console.log('save/load trial lines',t0,'->',Object.keys(T.HH.trial).length,'lab results',Object.keys(T.HH.res).length);
+const sv=JSON.parse(JSON.stringify({hh:T.hhSave()}));const n0=T.HH.inf.size,l0=T.HH.lines.length,t0=Object.keys(T.HH.trial).length;T.hhLoad(sv);console.log('save/load trial lines',t0,'->',Object.keys(T.HH.trial).length,'field trials',sv.hh.met.length,'->',T.HH.met.length,'lab results',Object.keys(T.HH.res).length);
 console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.lines.length,'item for line 1:',T.BITEM.ln1&&T.BITEM.ln1[0]);
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');

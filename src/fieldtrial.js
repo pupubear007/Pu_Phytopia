@@ -1,0 +1,284 @@
+/* Phytopia: multi-location, multi-year field trials (multi-environment trials). Kept apart from the game so the
+   numbers can be read and tested on their own (tools/fieldtrial_test.mjs).
+
+   How real breeding programs do it: lines that pass the greenhouse screens move up through trial stages, each with
+   more locations, more years and more replications (reps): a preliminary yield trial, an advanced yield trial and
+   an elite (regional) trial. At every location the entries are planted in a randomized complete block design: each
+   block (rep) holds one plot of every entry, so differences in soil across the field fall between blocks, not between
+   entries. Known check varieties are planted in every block. The same line ranks differently from place to place and
+   year to year (genotype by environment interaction), so a line is only advanced when it beats the check on average
+   across many environments by more than the least significant difference.
+
+   Where the yield of one plot comes from in this game:
+     plot yield = attainable yield of the crop (t/ha, for the check with no disease)
+                  × the location's productivity × the year's productivity (with drought and flooding)
+                  × the entry's genetic yield (from breed.js, relative to the check)
+                  × (1 − yield loss from disease), with disease pressure set by the location and the year's weather
+                  × (1 + entry-by-location effect + entry-by-location-by-year effect + block effect + plot error)
+   Heritability, the coefficient of variation and the least significant difference are not set: they come out of the
+   analysis of the simulated plots, the way they do from real data.
+
+   Every number below is a game setting. Each one has a comment: what it is, why that value (or that it is a guess),
+   and the range where it makes sense. tools/fieldtrial_test.mjs runs hundreds of trials to check that the results land
+   in the ranges seen in real variety trials. */
+
+import { BASE_SEEDS, CROP_INFO, phenotype, sampleLine } from './breed.js';
+import { CHECKS, YIELD_CHECK, susceptibility } from './screening.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const gauss = rnd => { let s = 0; for (let i = 0; i < 12; i++) s += rnd(); return s - 6; };  // about normal, mean 0, standard deviation 1
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+
+/* Per crop.
+   mu: attainable yield of the check variety with no disease, in tonnes per hectare (t/ha). Chosen so that the check,
+       after the average disease loss in these trials, lands near farm: a typical Minnesota or United States farm
+       average, from memory of United States Department of Agriculture (USDA) statistics (not looked up for this).
+       tools/fieldtrial_test.mjs checks the check's average against farm. Useful range: about ±30%.
+   farm: that typical farm average in t/ha (soybean about 48 bushels per acre, spring wheat about 60, potato about 400
+       hundredweight per acre, sugar beet about 29 short tons per acre, carrot about 17).
+   cv: plot-to-plot error as a fraction of the mean (the residual coefficient of variation). Real variety trials
+       usually report 5 to 10% for soybean, wheat and sugar beet and 8 to 15% for potato and carrot, whose plots
+       vary more. Above about 0.2 a trial would be thrown out.
+   loss: the share of yield a fully susceptible plant loses at full disease pressure. Guesses inside reported ranges:
+       white mold can cut soybean yield by about half in bad fields; leaf rust epidemics take up to about 40 to 50% of
+       wheat yield; unmanaged late blight can destroy most of a potato crop, but trial plots usually get some
+       protection, so 0.6; bacterial soft rot does most of its damage in storage, so field loss is smaller; curly top
+       can kill young beets. Range 0 to 0.9.
+   us: how to turn t/ha into the unit United States growers use (1 t/ha = 892.2 lb/acre; a bushel of soybean or
+       wheat is 60 lb, a hundredweight is 100 lb, a short ton is 2000 lb). These are exact conversions. */
+export const FIELD = {
+  soy: { mu: 4.1, farm: 3.2, cv: 0.07, loss: 0.5, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
+  wheat: { mu: 5.3, farm: 4.0, cv: 0.08, loss: 0.45, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
+  potato: { mu: 62, farm: 45, cv: 0.11, loss: 0.6, us: { k: 8.922, en: 'cwt/acre', zh: '英擔/英畝' } },
+  beet: { mu: 80, farm: 65, cv: 0.07, loss: 0.6, us: { k: 0.4461, en: 'tons/acre', zh: '短噸/英畝' } },
+  carrot: { mu: 48, farm: 38, cv: 0.12, loss: 0.35, us: { k: 0.4461, en: 'tons/acre', zh: '短噸/英畝' } },
+};
+const DIS = { soy: 'wm', wheat: 'rust', potato: 'blight', carrot: 'rot', beet: 'ctv' };
+
+/* How disease is rated in the field plots (not the greenhouse assay). The game keeps a 0 to 1 severity and shows it
+   on each disease's usual field scale. */
+export const FIELD_SCALE = {
+  wm: { en: 'Disease severity index (0 to 100)', zh: '病害嚴重度指數（0 到 100）', k: 100, d: 0 },
+  rust: { en: 'Leaf area rusted, modified Cobb scale (%)', zh: '葉面積罹病率，修正 Cobb 量表（%）', k: 100, d: 0 },
+  blight: { en: 'Foliage blighted (%)', zh: '葉片枯死率（%）', k: 100, d: 0 },
+  rot: { en: 'Roots with soft rot at harvest (%)', zh: '收穫時軟腐根比例（%）', k: 100, d: 0 },
+  ctv: { en: 'Curly top rating (0 to 9)', zh: '捲頂病評分（0 到 9）', k: 9, d: 1 },
+};
+
+/* The trial locations. They are made up, each standing for a kind of place real programs test in.
+   prod: how much the place yields compared with an average location. Real locations in one region differ by about
+       ±15 to 20%; these stay inside that.
+   dry, wet: how much the place suffers in a dry year (light soil, no irrigation) or a very wet one (heavy soil,
+       flooding). 0 to 1, guesses.
+   dz: how much each disease likes the place, 0 (never seen) to 1 (always a hot spot). Guesses from what each
+       pathogen needs: white mold and late blight like cool, wet canopies; leaf rust spores blow in first where the
+       season starts early; soft rot likes wet, warm, heavy soil; curly top needs dry, warm places where the beet
+       leafhopper lives. */
+export const LOCATIONS = [
+  { id: 'river', en: 'Riverbend', zh: '河灣', what: { en: 'wet lowland, heavy clay soil', zh: '潮濕低地，黏重土壤' }, prod: 1.05, dry: 0.2, wet: 0.6, dz: { wm: 0.8, rust: 0.5, blight: 0.7, rot: 0.8, ctv: 0.1 } },
+  { id: 'ridge', en: 'Prairie Ridge', zh: '草原嶺', what: { en: 'dry upland, light soil, no irrigation', zh: '乾燥高地，輕質土壤，沒有灌溉' }, prod: 0.88, dry: 1, wet: 0, dz: { wm: 0.2, rust: 0.4, blight: 0.2, rot: 0.2, ctv: 0.8 } },
+  { id: 'north', en: 'North Pines', zh: '北松', what: { en: 'cool, short season', zh: '涼爽，生長季短' }, prod: 0.92, dry: 0.3, wet: 0.3, dz: { wm: 0.6, rust: 0.3, blight: 0.8, rot: 0.4, ctv: 0.1 } },
+  { id: 'south', en: 'South Valley', zh: '南谷', what: { en: 'warm, long season; rust spores arrive here first', zh: '溫暖，生長季長；鏽病孢子最先吹到這裡' }, prod: 1.1, dry: 0.4, wet: 0.2, dz: { wm: 0.3, rust: 0.9, blight: 0.3, rot: 0.5, ctv: 0.5 } },
+  { id: 'sand', en: 'Sandy Flats', zh: '沙洲', what: { en: 'irrigated sandy soil, potato country', zh: '有灌溉的沙質土，馬鈴薯產區' }, prod: 1.0, dry: 0, wet: 0.1, dz: { wm: 0.5, rust: 0.4, blight: 0.6, rot: 0.5, ctv: 0.3 } },
+  { id: 'lake', en: 'Lakeshore', zh: '湖岸', what: { en: 'humid and mild', zh: '潮濕溫和' }, prod: 1.0, dry: 0.2, wet: 0.3, dz: { wm: 0.7, rust: 0.6, blight: 0.6, rot: 0.6, ctv: 0.1 } },
+];
+
+/* The three stages. Sizes follow the usual pattern (each stage has more environments and reps than the one before);
+   real programs vary a lot, and the elite stage often has 10 to 30 locations. seed: how many seed packets of each entry
+   the trial uses (one packet stands for a whole seed lot); kept small so the game stays playable. maxEntries: real
+   preliminary trials hold hundreds of lines; 8 of yours keeps the table readable. */
+export const STAGES = {
+  pyt: { en: 'Preliminary yield trial', zh: '初級產量試驗', locs: 2, years: 1, reps: 2, seed: 1 },
+  ayt: { en: 'Advanced yield trial', zh: '高級產量試驗', locs: 4, years: 2, reps: 3, seed: 2 },
+  elite: { en: 'Elite multi-location trial', zh: '菁英多點試驗', locs: 6, years: 3, reps: 4, seed: 3 },
+};
+export const STAGE_ORDER = ['pyt', 'ayt', 'elite'];
+export const MAX_ENTRIES = 8;
+
+/* Effects that are drawn at random. All are standard deviations as a fraction of the plot's yield (guesses).
+   GL 0.04: an entry's lasting adaptation to a location (the same every year it is grown there), so a line can
+            really suit one place. Real entry-by-location effects are often a few percent; range 0 to 0.1.
+   GLY 0.03: the part of genotype by environment interaction that does not repeat from year to year. Range 0 to 0.08.
+   BLOCK 0.03: soil differences between blocks in one field, removed by the blocked design. Range 0 to 0.1.
+   RATE 0.05: the scorer's error when rating disease on a plot (on the 0 to 1 scale). Range 0 to 0.1.
+   PLANTS 12: plants sampled per plot to decide the plot's genes; a segregating line averages over them. */
+export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12 };
+
+/* A year's weather. wet runs from 0 (drought) to 1 (very wet); each location gets the region's value ± 0.15.
+   prod: the region's year-to-year swing, ±10% (a typical spread of state average yields between years).
+   Drought takes up to 30% at a dry location and a very wet year up to 20% at a wet one (guesses). */
+export function drawYear(rnd = Math.random) {
+  return { wet: rnd(), prod: 0.9 + 0.2 * rnd() };
+}
+const weatherWord = w => w < 0.3 ? ['dry year', '乾旱年'] : w > 0.7 ? ['wet year', '多雨年'] : ['average year', '一般年'];
+
+/* Disease pressure at one location in one year, 0 to 1. Wet years raise white mold, leaf rust, late blight and soft
+   rot; dry years raise curly top, because the leafhopper thrives in dry, warm weather. 0.35 + 1.0 × weather means a
+   hot-spot location (1.0) reaches full pressure in a moderately wet year and a third of it in a dry one (guess). */
+export function pressure(loc, d, wet) {
+  const f = d === 'ctv' ? 1 - wet : wet;
+  return clamp(loc.dz[d] * (0.35 + 1.0 * f), 0, 1);
+}
+
+/* New races: a race of the pathogen that the R gene no longer stops. Leaf rust races change fast; Lr genes used alone
+   have often been overcome within a few years. Chance per location per year, guesses: 0.3 where spores arrive first
+   (South Valley), 0.1 elsewhere; late blight Rpi genes 0.08. In such an environment an R gene does nothing and only
+   partial resistance helps, which is the lesson. */
+export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0.08, other: 0.08 } };
+
+/* A fixed random number per (entry, location), so an entry's local adaptation is the same in every trial. */
+function hashRnd(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1e6) / 1e6; };
+}
+
+/* t value for a two-sided 5% test, by degrees of freedom. */
+const TT = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045, 2.042];
+export function t05(df) {
+  if (df < 1) return Infinity;
+  if (df <= 30) return TT[Math.round(df)];
+  const pts = [[30, 2.042], [40, 2.021], [60, 2.0], [120, 1.98], [1e9, 1.96]];
+  for (let i = 1; i < pts.length; i++) if (df <= pts[i][0]) { const [a, ta] = pts[i - 1], [b, tb] = pts[i]; return ta + (tb - ta) * (df - a) / (b - a); }
+  return 1.96;
+}
+
+/* The checks in every field trial of a crop: the common high-yield variety (the yield check, 100%) and, where the crop
+   has one, the resistant variety. */
+export function fieldChecks(crop) {
+  const out = [], y = (YIELD_CHECK[crop] || [])[0], r = (CHECKS[crop] || {}).r;
+  if (y) out.push({ id: y, role: 'yield' });
+  if (r && r !== y) out.push({ id: r, role: 'resistant' });
+  return out;
+}
+
+/* Run a trial.
+   entries: [{id, line}] where line is {how, a, b} as in breed.js (the player's lines; checks are added here).
+   Returns the analysed result; the plots themselves are not kept. */
+export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
+  const F = FIELD[crop], S = STAGES[stage], d = DIS[crop], C = CROP_INFO[crop];
+  if (!F || !S) return null;
+  const all = [...fieldChecks(crop).map(c => ({ id: c.id, role: c.role, line: { how: 'pure', a: BASE_SEEDS[c.id].g } })),
+    ...entries.slice(0, MAX_ENTRIES).map(e => ({ id: e.id, role: null, line: e.line }))];
+  const g = all.length, locs = LOCATIONS.slice(0, S.locs), r = S.reps;
+  const checkMult = phenotype(crop, BASE_SEEDS[fieldChecks(crop)[0].id].g).yieldMult;
+  const years = Array.from({ length: S.years }, () => drawYear(rnd));
+  const envs = [];
+  for (let yi = 0; yi < years.length; yi++) for (const loc of locs) {
+    const Y = years[yi], wet = clamp(Y.wet + 0.3 * (rnd() - 0.5), 0, 1);
+    const prod = loc.prod * Y.prod * (1 - 0.3 * loc.dry * clamp((0.4 - wet) / 0.4, 0, 1)) * (1 - 0.2 * loc.wet * clamp((wet - 0.75) / 0.25, 0, 1));
+    const RS = RACE_SHIFT[d], race = !!(RS && C.rGene && rnd() < (loc.id === 'south' ? RS.south : RS.other));
+    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race });
+  }
+  // plots: y[i][e][k], disease rating s[i][e][k]
+  const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => []));
+  envs.forEach((E, e) => {
+    const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
+    all.forEach((A, i) => {
+      const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
+      for (let k = 0; k < r; k++) {
+        let gy = 0, sus = 0;
+        for (let p = 0; p < RANDOM.PLANTS; p++) {
+          const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
+          const s = E.race && ph.hasR ? 1 - ph.partial : susceptibility(crop, gg);
+          sus += s; gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s);
+        }
+        gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS;
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + F.cv * gauss(rnd))));
+        sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
+      }
+    });
+  });
+  return analyse(crop, stage, all, envs, y, sv, years);
+}
+
+/* The analysis a breeder would run: entry means per environment and overall, percent of check, the pooled
+   coefficient of variation (CV), the least significant difference (LSD) at 5% for entry means across environments
+   (tested against the entry-by-environment mean square, with environments treated as random), broad-sense
+   heritability on an entry-mean basis, and the Finlay–Wilkinson stability slope. */
+export function analyse(crop, stage, all, envs, y, sv, years) {
+  const g = all.length, E = envs.length, r = y[0][0].length;
+  const cell = y.map(row => row.map(mean)), dis = sv.map(row => row.map(mean));
+  const em = envs.map((_, e) => mean(cell.map(c => c[e])));            // environment means
+  const gm = mean(em), entryMean = cell.map(mean);
+  // pooled within-environment error (randomized complete block: entries × blocks residual)
+  let sse = 0, dfe = 0;
+  envs.forEach((_, e) => {
+    const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+    for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) sse += (y[i][e][k] - cell[i][e] - bm[k] + em[e]) ** 2;
+    dfe += (g - 1) * (r - 1);
+  });
+  const mse = dfe ? sse / dfe : null;
+  const envCv = envs.map((_, e) => {
+    if (r < 2) return null;
+    const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+    let s = 0; for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) s += (y[i][e][k] - cell[i][e] - bm[k] + em[e]) ** 2;
+    return 100 * Math.sqrt(s / ((g - 1) * (r - 1))) / em[e];
+  });
+  // heritability and its variance components: on the player's lines alone when there are 3 or more (checks are
+  // chosen to be different, so including them inflates it), otherwise on every entry
+  const lines = all.map((A, i) => i).filter(i => !all[i].role), set = lines.length >= 3 ? lines : all.map((A, i) => i);
+  const msOn = ids => {
+    const n = ids.length, sm = mean(ids.map(i => entryMean[i])), sem = envs.map((_, e) => mean(ids.map(i => cell[i][e])));
+    let sge = 0; for (const i of ids) for (let e = 0; e < E; e++) sge += (cell[i][e] - entryMean[i] - sem[e] + sm) ** 2;
+    const dge = (n - 1) * (E - 1);
+    return { ge: dge ? sge / dge : null, g: n > 1 ? E * ids.reduce((s, i) => s + (entryMean[i] - sm) ** 2, 0) / (n - 1) : null, dge };
+  };
+  const all3 = msOn(all.map((A, i) => i)), sub = msOn(set);
+  const msgeCell = all3.ge, dfge = all3.dge;
+  let lsd = null, h2 = null, vG = null, vGE = null;
+  const vE = mse != null ? mse : 0;
+  if (g >= 3 && E >= 2 && msgeCell != null) lsd = t05(dfge) * Math.sqrt(2 * msgeCell / E);
+  else if (g >= 3 && E === 1 && mse != null) lsd = t05(dfe) * Math.sqrt(2 * mse / r);   // one environment: tested against plot error
+  if (set.length >= 3 && sub.g != null) {
+    if (E >= 2 && sub.ge != null) {
+      // variance components on a plot basis: MS(G×E) per plot = r × MS on cell means, likewise for G
+      vGE = Math.max(0, (r * sub.ge - vE) / r);
+      vG = Math.max(0, (r * sub.g - r * sub.ge) / (r * E));
+      const den = vG + vGE / E + vE / (r * E); h2 = den > 0 ? vG / den : null;
+    } else if (mse != null) {
+      // one environment: G×E cannot be separated from G, so this heritability runs high
+      vG = Math.max(0, (r * sub.g - mse) / r);
+      const den = vG + mse / r; h2 = den > 0 ? vG / den : null;
+    }
+  }
+  // stability: regress each entry's cell means on the environment index (environment mean − grand mean)
+  const idx = em.map(m => m - gm), sxx = idx.reduce((s, v) => s + v * v, 0);
+  const slope = i => E >= 3 && sxx > 0 ? idx.reduce((s, v, e) => s + v * (cell[i][e] - entryMean[i]), 0) / sxx : null;
+  const ck = 0;   // the yield check is always entry 0
+  const order = entryMean.map((m, i) => [m, i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+  const rank = []; order.forEach((i, k) => { rank[i] = k + 1; });
+  const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  const winners = envs.map((_, e) => { let best = 0; for (let i = 1; i < g; i++) if (cell[i][e] > cell[best][e]) best = i; return best; });
+  const ckWins = envs.map((_, e) => cell[ck][e]);
+  return {
+    crop, stage, at: Date.now(),
+    years: years.map(Y => ({ wet: r2(Y.wet), prod: r3(Y.prod) })),
+    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e] })),
+    entries: all.map((A, i) => ({
+      id: A.id, role: A.role,
+      cell: cell[i].map(r2), dis: dis[i].map(r3),
+      mean: r2(entryMean[i]), pct: r2(100 * entryMean[i] / entryMean[ck]),
+      rank: rank[i], b: slope(i) == null ? null : r2(slope(i)),
+      dmean: r3(mean(dis[i])),
+      beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
+      envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
+    })),
+    grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
+    lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
+    vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
+  };
+}
+
+export const yearWord = weatherWord;
+export const locOf = id => LOCATIONS.find(L => L.id === id);
+export const disOf = crop => DIS[crop];
+/* Stability words for the slope b: around 1 is average; below 1 the entry holds up in poor environments
+   (often because it resists the disease that made them poor); above 1 it needs good environments.
+   The cut-offs 0.85 and 1.15 are a common rule of thumb, not a statistical test. */
+export function stabilityWord(b) {
+  if (b == null) return ['', ''];
+  if (b < 0.85) return ['stable: holds up in poor environments', '穩定：在差的環境也撐得住'];
+  if (b > 1.15) return ['responsive: shines in good environments, drops in poor ones', '敏感：好環境表現突出，差環境掉很多'];
+  return ['average stability', '一般穩定度'];
+}
