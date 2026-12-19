@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6362,6 +6362,7 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
   T('Coefficient of variation (CV): plot error as a percent of the mean. Real variety trials usually run 5 to 15%; above about 20% a trial is not trusted.','變異係數（CV）：小區誤差佔平均的百分比。真正的品種試驗通常是 5% 到 15%；超過約 20% 的試驗就不可信。'),
   T('Heritability on an entry-mean basis: the share of the differences among lines that is genetic, after removing the environment and plot error. Near 1, selecting on these means works well; near 0, the differences are mostly noise.','以品系平均計算的遺傳率：品系之間的差異，扣掉環境和小區誤差後，屬於遺傳的比例。接近 1，用這些平均來選拔很有效；接近 0，差異大多是雜訊。'),
   T('Stability (b, the Finlay–Wilkinson slope): each entry\'s yield regressed on the mean of all entries in each environment. Around 1 is average; below 1 the entry holds up in poor environments; above 1 it needs good ones.','穩定度（b，Finlay–Wilkinson 斜率）：把每個品系在各環境的產量，對該環境所有品系的平均做迴歸。接近 1 是一般；小於 1 表示在差的環境也撐得住；大於 1 表示需要好環境。'),
+  T('Disease nursery: a small inoculated planting beside the advanced and elite trials, ringed with spreader rows of a susceptible variety, scored for disease and never weighed. Every entry meets heavy disease there every year, so a line that looks clean in the trial only because disease never reached it shows its true level.','病害接種圃：在高級和菁英試驗旁邊的一小塊接種田，四周種感病品種當傳播行，只評病、不秤產量。每個參試品系每年都會在那裡遇到強的病害壓力，所以在試驗裡因為沒遇到病而看起來乾淨的品系，在這裡會現出原形。'),
   T('New races: rust and late blight populations change, and a single R gene can stop working. In some trial environments a new race appears that the Lr or Rpi gene does not stop, which is why breeders stack R genes with partial resistance.','新生理小種：鏽病和晚疫病的族群會變，單一 R 基因可能失效。有些試驗環境會出現 Lr 或 Rpi 基因擋不住的新生理小種，所以育種家會把 R 基因和部分抗性疊在一起。'),
   T('Units: yields are in tonnes per hectare (t/ha), with the United States unit beside it: bushels per acre for soybean and wheat, hundredweight (100 lb) per acre for potato, short tons per acre for sugar beet and carrot.','單位：產量用每公頃公噸（t/ha），旁邊附美國單位：黃豆和小麥用每英畝蒲式耳，馬鈴薯用每英畝英擔（100 磅），甜菜和胡蘿蔔用每英畝短噸。')])}
 
@@ -6433,6 +6434,19 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  p(ckN+T('.','。')+T(` Beat check: in how many of the ${nE} environments the entry out-yielded the yield check, so 12/${nE} means 12 of ${nE} (a head-to-head comparison, as seed companies report).`,` 勝過對照：在 ${nE} 個環境中，有幾個環境產量高於產量對照，12/${nE} 就是 ${nE} 個中的 12 個（逐一比較，種子公司常這樣報告）。`));
  for(const [k,v] of groups)p(k+T(': ','：')+v.join(T(', ','、'))+T('.','。'));
  p(T(`${sc.short.en}: ${sc.en.toLowerCase()}, averaged over all plots. Stability b is the Finlay–Wilkinson slope: about 1 is average, below 0.85 holds up in poor environments, above 1.15 shines only in good ones; erratic means the slope explains less than half of the entry's ups and downs (fit R² below 0.5), so its yield follows something else, usually disease`,`${sc.short.zh}：${sc.zh}，所有小區的平均。穩定度 b 是 Finlay–Wilkinson 斜率：約 1 是一般，低於 0.85 表示在差的環境也撐得住，高於 1.15 表示只在好環境突出；不規則表示斜率解釋不到一半的起伏（擬合 R² 低於 0.5），產量跟著別的因素走，通常是病害`)+(r.envs.length<3?T(' (it needs at least 3 environments, so this trial shows —)','（至少要 3 個環境，所以這個試驗顯示 —）'):'')+T('.','。'));
+ // the disease nursery, scored for disease only
+ if(r.nursery&&r.nursery.rate){const N=r.nursery,NL=ftLoc(N.loc),nd=Object.fromEntries(N.rate.map(x=>[x.id,x.dis]));
+  const ckE=r.entries.find(e=>e.role==='yield')||r.entries[0],rsE=r.entries.find(e=>e.role==='resistant');
+  const half=rsE&&nd[rsE.id]!=null&&nd[ckE.id]!=null?(nd[ckE.id]+nd[rsE.id])/2:null;
+  const fm=v=>v==null?'—':(v*sc.k).toFixed(sc.d);
+  box.append(mk('h5',null,T('Disease nursery (inoculated)','病害接種圃（人工接種）')));
+  mkT([T('Entry','參試品系'),T(sc.short.en+' in the nursery',sc.short.zh+'（接種圃）'),T(sc.short.en+' in the trial',sc.short.zh+'（試驗）'),...(half!=null?[T('Reads as','判讀')]:[])],
+   order.map(e=>[[name(e),fm(nd[e.id]),fm(e.dmean),...(half!=null?[nd[e.id]==null?'—':nd[e.id]<half?T('resistant','抗病'):T('susceptible','感病')]:[])],e.role?'hhCk':null]),'hhNurs');
+  p(T(`The nursery is a small planting at ${NL.en}, where this disease is most at home. It is inoculated and ringed with spreader rows of a susceptible variety, in ${N.reps} replications each year for ${N.years} year${N.years>1?'s':''}, so every entry meets heavy disease and none escapes by luck. It is scored for disease only, never weighed, so its plots stay out of the yield figures above.`,`接種圃是設在${NL.zh}的一小塊地，那裡這個病最容易發生。接種病原並在四周種感病品種當傳播行，每年 ${N.reps} 重複，共 ${N.years} 年，所以每個參試品系都會遇到強的病害壓力，不會僥倖逃過。接種圃只評病，不秤產量，所以它的小區不算進上面的產量。`));
+  if(N.races>0&&rsE)p(T(`A new race the ${r.crop==='wheat'?'Lr':'Rpi'} gene does not stop reached the nursery in ${N.races} of its ${N.years} year${N.years>1?'s':''}, so the resistant check's rating here covers years when its R gene did nothing. Partial resistance is what holds up in those years.`,`在接種圃的 ${N.years} 年中，有 ${N.races} 年出現了 ${r.crop==='wheat'?'Lr':'Rpi'} 基因擋不住的新生理小種，所以抗病對照在這裡的評分包含了 R 基因失效的年份。那些年份靠的是部分抗性。`));
+    const esc=order.filter(e=>!e.role&&nd[e.id]!=null&&half!=null&&nd[e.id]>=half&&e.dmean<half);
+  if(esc.length)p(T('Low in the trial but high in the nursery, so the disease simply never reached them where they grew: ','在試驗裡病很輕、在接種圃裡卻很重，表示它們只是在田間躲過了病害：')+esc.map(e=>bwName(e.id)).join(T(', ','、'))+T('. That is an escape, not resistance.','。這是逃避，不是抗病。'));
+  if(half!=null)p(T(`Reads as: below halfway between the two checks in the nursery counts as resistant, above it as susceptible. Halfway is a rule of thumb, not a test.`,`判讀：在接種圃裡低於兩個對照的中間點算抗病，高於算感病。中間點是經驗法則，不是檢定。`));}
  // maturity, lodging and quality: the agronomic and quality notes beside yield
  {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null,hasQ=ck.q!=null,QL=FT_QLAB[r.crop],beet=r.crop==='beet';
   const hd=r.matWord==='heading';   // reports saved before heading was used keep the word maturity
@@ -6481,6 +6495,9 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
   L.push(T(`${S.en}, ${C.en}`,`${S.zh}，${C.zh}`)+'\t'+locs.length+T(' locations × ',' 個地點 × ')+yrs+T(yrs>1?' years × ':' year × ',' 年 × ')+r.reps+T(' reps',' 重複'));
   L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),r.matWord==='heading'?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Lodging 1–9','倒伏 1–9'),T(FT_QLAB[r.crop].en,FT_QLAB[r.crop].zh),T('Call','決定')].join('\t'));
   for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'':e.envsAboveCheck+'/'+r.envs.length,e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),e.mat==null?'':e.mat.toFixed(0),e.lod==null?'':e.lod.toFixed(1),e.q==null?'':FT_QLAB[r.crop].f(e.q),c?c[0]:''].join('\t'))}
+  if(r.nursery&&r.nursery.rate){const nd=Object.fromEntries(r.nursery.rate.map(x=>[x.id,x.dis]));L.push('',T('Disease nursery at ','病害接種圃：')+T(ftLoc(r.nursery.loc).en,ftLoc(r.nursery.loc).zh)+T(`, ${r.nursery.reps} reps × ${r.nursery.years} years`,`，${r.nursery.reps} 重複 × ${r.nursery.years} 年`));
+   L.push([T('Entry','參試品系'),T(sc.short.en,sc.short.zh)].join('\t'));
+   for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank))L.push([e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id),nd[e.id]==null?'':(nd[e.id]*sc.k).toFixed(sc.d)].join('\t'));}
   L.push(T('CV %','變異係數 %')+'\t'+(r.cv==null?'':r.cv.toFixed(1)));L.push(T('LSD 5% t/ha','最小顯著差 5% t/ha')+'\t'+(r.lsd==null?'':r.lsd.toFixed(dp)));L.push(T('Heritability','遺傳率')+'\t'+(r.h2==null?'':r.h2.toFixed(2)));if(r.split)L.push(T('Interaction between locations %','交互作用 地點之間 %')+'\t'+r.split.pGl,T('Interaction between years %','交互作用 年份之間 %')+'\t'+r.split.pGy,T('Interaction place and year together %','交互作用 地點與年份一起 %')+'\t'+r.split.pRest);
   const ta=mk('textarea','hhCopy');ta.readOnly=true;ta.rows=Math.min(14,L.length+1);ta.value=L.join('\n');ta.onfocus=()=>ta.select();d.append(ta);box.append(d)}
  // one click sends the lines marked Advance on to the next stage
@@ -6495,7 +6512,7 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
  else{if(!crops.includes(FT.crop)){FT.crop=crops[0];FT.sel.clear()}
   const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto 1fr';const cs=mk('select',null),ss=mk('select',null);
   for(const c of crops){const o=mk('option',null,T(CROP_INFO[c].en,CROP_INFO[c].zh));o.value=c;if(c===FT.crop)o.selected=true;cs.append(o)}
-  for(const k of FT_STAGE_ORDER){const S=FT_STAGES[k],o=mk('option',null,T(`${S.en}: ${S.locs} locations × ${S.years} year${S.years>1?'s':''} × ${S.reps} reps, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：${S.locs} 個地點 × ${S.years} 年 × ${S.reps} 重複，每個品系 ${S.seed} 包種子`));o.value=k;if(k===FT.stage)o.selected=true;ss.append(o)}
+  for(const k of FT_STAGE_ORDER){const S=FT_STAGES[k],o=mk('option',null,T(`${S.en}: ${S.locs} locations × ${S.years} year${S.years>1?'s':''} × ${S.reps} reps${FT_NURSERY.stages.includes(k)?' + disease nursery':''}, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：${S.locs} 個地點 × ${S.years} 年 × ${S.reps} 重複${FT_NURSERY.stages.includes(k)?' ＋ 病害接種圃':''}，每個品系 ${S.seed} 包種子`));o.value=k;if(k===FT.stage)o.selected=true;ss.append(o)}
   cs.onchange=()=>ftKeep(()=>{FT.crop=cs.value;FT.sel.clear()});ss.onchange=()=>ftKeep(()=>{FT.stage=ss.value});row.append(cs,ss);box.append(row);
   const ids=ftLines(FT.crop);for(const id of [...FT.sel])if(!ids.includes(id))FT.sel.delete(id);
   const list=mk('div','hhFtPick');

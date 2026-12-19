@@ -59,6 +59,16 @@ Each stage has more environments and reps than the one before, as in real progra
 variety) and, where the crop has one, the resistant check are planted for you in every block. One seed packet stands
 for a whole seed lot, so the cost stays playable.
 
+An **inoculated disease nursery** is grown beside the advanced and the elite trial, as breeding programs run one (a
+rust nursery, a white mold nursery, a late blight nursery). It sits at the trial location where that disease is most
+at home, and it is inoculated and ringed with spreader rows of a susceptible variety, so every entry meets heavy
+disease every year and none looks clean just because disease never found it. It is scored for disease and never
+weighed, so its plots stay out of the yield figures, and it meets the same new races as its location does. Two
+numbers are set for it, both guesses: disease pressure 0.9 of the scale, put near the top because that is the point
+of inoculating, and 2 replications, since a nursery is scored rather than weighed and programs use fewer than a
+yield trial does. The check is the field trial test, where the susceptible yield check rates 0.45 to 1 in the
+nursery and 0.05 to 0.9 above its rating in the trial itself, for every crop and both stages.
+
 A line has to come up through the stages in order: it can only go into the advanced trial after a preliminary trial,
 and into the elite trial after an advanced one. That is how breeding programs work, and it stops a brand new line
 from being sent straight to the most expensive trial. The Breeding tab greys out a line that has not done the stage
@@ -202,6 +212,11 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   erratic: its yield follows something other than the environment average, usually disease pressure. 0.5 is a guess,
   a rule of thumb rather than a test; the field trial test shows the rust-susceptible wheat yield check reads erratic
   in about 55 to 65% of advanced and elite trials and most other entries in under 20%.
+- **The disease nursery**: each entry's rating there beside its rating in the trial, and, where the crop has a
+  resistant check, how it reads. Below halfway between the two checks counts as resistant and above it as
+  susceptible; halfway is a rule of thumb, not a test. A line rated low in the trial and high in the nursery
+  escaped: the disease never reached it where it grew. When a new race reached the nursery, the report says in how
+  many years, because the resistant check's rating then covers years when its R gene did nothing.
 - **Where the interaction lies**: the genotype by environment interaction split into a part between locations, a
   part between years and a part that needs both, with one line saying whether more locations or more years would
   sort the lines out faster. Comstock and Moll (1963) set the split out and programs use it to choose how many
