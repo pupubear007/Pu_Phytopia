@@ -177,6 +177,15 @@ export const NURSERY = { stages: ['ayt', 'elite'], P: 0.9, reps: 2 };
    none of them. */
 export const STD = { lodge: 1, matLate: 5 };
 
+/* How big a trial has to be. A new variety is usually expected to beat the check by about 5% before anyone will
+   grow it, so the game works out how many environments it would take to tell a 5% difference apart at the 5% level,
+   from this trial's own entry-by-environment and plot variances: environments = 2 t² (vGE + vE / reps) / (0.05 ×
+   mean)². The 5% target is a guess in the range breeders and seed companies use when they talk about a variety's
+   advantage; everything else in the sum comes from the trial. It is the standard way variety-testing programs
+   decide how many locations and years to run, and it shows why more environments beat more replications: the
+   entry-by-environment part does not shrink when you add reps. */
+export const TARGET = { pct: 0.05, reps: 6 };
+
 /* Maturity and lodging, the two agronomic notes every yield trial report carries beside yield.
    mat: the yield check's days from planting, by crop.
        soybean 125 days to maturity: North Dakota State University (NDSU) 2025 soybean variety trials, Gardner, report
@@ -470,6 +479,14 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       const den = vG + mse / r; h2 = den > 0 ? vG / den : null;
     }
   }
+  /* how many environments it would take to tell a TARGET.pct difference apart, at this trial's reps and at
+     TARGET.reps reps; uses the plot-basis components, so it needs them */
+  let need = null;
+  if (vGE != null && mse != null && gm > 0) {
+    const t = t05(dfge || dfe || 10), d = TARGET.pct * gm;
+    const envsAt = rr => Math.ceil(2 * t * t * (vGE + mse / rr) / (d * d));
+    need = { pct: TARGET.pct, reps: r, envs: envsAt(r), reps2: TARGET.reps, envs2: envsAt(TARGET.reps) };
+  }
   // stability: regress each entry's cell means on the environment index (environment mean − grand mean)
   const idx = em.map(m => m - gm), sxx = idx.reduce((s, v) => s + v * v, 0);
   const slope = i => E >= 3 && sxx > 0 ? idx.reduce((s, v, e) => s + v * (cell[i][e] - entryMean[i]), 0) / sxx : null;
@@ -559,6 +576,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
     split, fits,
+    need,
   };
 }
 

@@ -230,6 +230,14 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   susceptible; halfway is a rule of thumb, not a test. A line rated low in the trial and high in the nursery
   escaped: the disease never reached it where it grew. When a new race reached the nursery, the report says in how
   many years, because the resistant check's rating then covers years when its R gene did nothing.
+- **How big a trial has to be**: how many environments it would take to tell apart a 5% difference between two
+  lines, at this trial's replications and at 6, worked out from the trial's own entry-by-environment and plot
+  variances: environments = 2 t² (vGE + vE / reps) / (0.05 × mean)². This is the calculation variety-testing
+  programs use to decide how many locations and years to run. The 5% target is a guess, in the range breeders and
+  seed companies use when they talk about the advantage a new variety needs; everything else comes from the trial.
+  In the test runs a wheat elite trial of 18 environments would need about 17 to 22 for a 5% difference and a
+  potato one about 56, and going from 4 replications to 6 saves only a couple of environments, because the
+  entry-by-environment part of the error does not shrink when replications are added.
 - **Where the interaction lies**: the genotype by environment interaction split into a part between locations, a
   part between years and a part that needs both, with one line saying whether more locations or more years would
   sort the lines out faster. Comstock and Moll (1963) set the split out and programs use it to choose how many
