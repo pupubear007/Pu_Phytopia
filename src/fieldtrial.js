@@ -416,6 +416,56 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
   const order = entryMean.map((m, i) => [m, i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
   const rank = []; order.forEach((i, k) => { rank[i] = k + 1; });
   const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  /* Splitting the genotype-by-environment interaction into a part that lies between locations and a part that lies
+     between years. The part between locations repeats from year to year, so a line can be recommended for particular
+     places and the program gains more from testing in more places; the part between years does not repeat, so only
+     more years pin it down. Comstock and Moll (1963) set the split out, and programs use it to decide how many
+     locations and years to run. It needs a complete set of locations by years, so environments dropped from the
+     analysis are left out and the split is skipped unless at least 2 locations have every year. Computed on the same
+     entries as the heritability. */
+  let split = null, fits = {};
+  {
+    const locs = [...new Set(envs.map(E => E.loc))], yrs = [...new Set(envs.map(E => E.year))];
+    const at = (L, Y) => envs.findIndex(E => E.loc === L && E.year === Y);
+    const gl = locs.filter(L => yrs.every(Y => at(L, Y) >= 0)), nL = gl.length, nY = yrs.length;
+    if (nL >= 2 && nY >= 2) {
+      if (set.length >= 2) {
+        const n = set.length, m = set.map(i => gl.map(L => yrs.map(Y => cell[i][at(L, Y)])));
+        const G = mean(m.flat(2)), mi = m.map(a => mean(a.flat()));
+        const mj = gl.map((L, j) => mean(m.map(a => a[j]).flat()));
+        const mk = yrs.map((Y, k) => mean(m.map(a => a.map(b => b[k])).flat()));
+        const mij = m.map(a => a.map(b => mean(b))), mik = m.map(a => yrs.map((Y, k) => mean(a.map(b => b[k]))));
+        const mjk = gl.map((L, j) => yrs.map((Y, k) => mean(m.map(a => a[j][k]))));
+        let sGL = 0, sGY = 0, sGLY = 0;
+        for (let i = 0; i < n; i++) for (let j = 0; j < nL; j++) sGL += (mij[i][j] - mi[i] - mj[j] + G) ** 2;
+        for (let i = 0; i < n; i++) for (let k = 0; k < nY; k++) sGY += (mik[i][k] - mi[i] - mk[k] + G) ** 2;
+        for (let i = 0; i < n; i++) for (let j = 0; j < nL; j++) for (let k = 0; k < nY; k++)
+          sGLY += (m[i][j][k] - mij[i][j] - mik[i][k] - mjk[j][k] + mi[i] + mj[j] + mk[k] - G) ** 2;
+        const msGL = nY * sGL / ((n - 1) * (nL - 1)), msGY = nL * sGY / ((n - 1) * (nY - 1));
+        const dGLY = (n - 1) * (nL - 1) * (nY - 1), msGLY = dGLY ? sGLY / dGLY : 0;
+        const vGL = Math.max(0, (msGL - msGLY) / nY), vGY = Math.max(0, (msGY - msGLY) / nL);
+        const vGLY = Math.max(0, (r * msGLY - vE) / r), tot = vGL + vGY + vGLY;
+        /* Which to add more of: a part has to be half as big again as the other before the game says so (1.5 is a
+           guess, a rule of thumb; the components are estimates and a small difference between them means little). */
+        if (tot > 0) split = {
+          locs: nL, years: nY, on: set === lines ? 'lines' : 'all',
+          gl: r3(vGL), gy: r3(vGY), rest: r3(vGLY),
+          pGl: Math.round(100 * vGL / tot), pGy: Math.round(100 * vGY / tot),
+          pRest: Math.round(100 * vGLY / tot), add: vGL > 1.5 * vGY ? 'locations' : vGY > 1.5 * vGL ? 'years' : 'both',
+        };
+      }
+      // where each entry is furthest ahead of the yield check, counting only locations where it beat the check every year
+      for (let i = 0; i < g; i++) {
+        if (i === ck) continue;
+        let best = null;
+        for (const L of gl) {
+          const d = yrs.map(Y => cell[i][at(L, Y)] - cell[ck][at(L, Y)]);
+          if (d.every(v => v > 0)) { const mn = mean(d); if (!best || mn > best.d) best = { loc: L, d: mn }; }
+        }
+        if (best) fits[all[i].id] = { loc: best.loc, gain: r2(best.d), years: nY };
+      }
+    }
+  }
   const winners = envs.map((_, e) => { let best = 0; for (let i = 1; i < g; i++) if (cell[i][e] > cell[best][e]) best = i; return best; });
   const ckWins = envs.map((_, e) => cell[ck][e]);
   return {
@@ -437,6 +487,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
+    split, fits,
   };
 }
 
