@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6379,7 +6379,14 @@ const FT={crop:null,stage:'pyt',sel:new Set()};
 const ftKeep=fn=>{const st=BWI.scrollTop;fn();drawBwInv();BWI.scrollTop=st};
 const ftLines=crop=>hhLineIds().filter(id=>id.startsWith('ln')&&hhLineOf(id).crop===crop);
 const ftCrops=()=>Object.keys(FIELD).filter(c=>ftLines(c).length);
+/* Stage by stage, as breeding programs run: a line enters the advanced trial only after a preliminary one, and the
+   elite trial only after an advanced one. It may repeat a stage as often as you like. */
+function ftStageOk(id,stage){const i=FT_STAGE_ORDER.indexOf(stage);if(i<=0)return true;
+ return ((HH.fth||{})[id]||[]).some(x=>FT_STAGE_ORDER.indexOf(x.stage)>=i-1)}
 function hhFieldTrial(crop,stage,ids){const S=FT_STAGES[stage],T=hhT;if(!S||!ids.length)return;
+ const notYet=ids.filter(id=>!ftStageOk(id,stage));
+ if(notYet.length){const prev=FT_STAGES[FT_STAGE_ORDER[FT_STAGE_ORDER.indexOf(stage)-1]];
+  bwNote(T(`${notYet.map(id=>bwName(id)).join(', ')} must go through the ${prev.en.toLowerCase()} first`,`${notYet.map(id=>bwName(id)).join('、')} 要先做過${prev.zh}`));return}
  ids=ids.slice(0,FT_MAX);const need=ids.map(id=>[id,S.seed]);if(!hhHas(need)){bwNote(T(`Each line needs ${S.seed} seed packet${S.seed>1?'s':''} for this trial`,`這個試驗每個品系要 ${S.seed} 包種子`));return}if(!hhAtBench())return;hhTake(need);
  const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})));if(!r)return;
  HH.met.unshift(r);if(HH.met.length>6)HH.met.length=6;HH.bst.field=(HH.bst.field||0)+1;
@@ -6405,7 +6412,7 @@ const FT_QLAB={soy:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'n
 function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.crop],S=FT_STAGES[r.stage],d=ftDis(r.crop),sc=FT_SCALE[d],dp=r.crop==='wheat'||r.crop==='soy'?2:1;
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e};
  const locs=[...new Set(r.envs.map(v=>v.loc))].map(ftLoc),yrs=r.years.length;
- p(T(`${S.en}, ${C.en}: ${locs.length} locations × ${yrs} year${yrs>1?'s':''} × ${r.reps} reps in randomized complete blocks, ${r.entries.length} entries including the checks. Yield in tonnes per hectare (t/ha).`,`${S.zh}，${C.zh}：${locs.length} 個地點 × ${yrs} 年 × ${r.reps} 重複，逢機完全區集設計，${r.entries.length} 個參試品系（含對照）。產量單位是每公頃公噸（t/ha）。`),'bwiGuide');
+ p(T(`${S.en}, ${C.en}: ${locs.length} locations × ${yrs} year${yrs>1?'s':''} × ${r.reps} reps in randomized complete blocks, ${r.entries.length} entries including the checks, ${r.envs.length} environment${r.envs.length>1?'s':''} in the analysis. Yield in tonnes per hectare (t/ha).`,`${S.zh}，${C.zh}：${locs.length} 個地點 × ${yrs} 年 × ${r.reps} 重複，逢機完全區集設計，${r.entries.length} 個參試品系（含對照），分析用了 ${r.envs.length} 個環境。產量單位是每公頃公噸（t/ha）。`),'bwiGuide');
  p(r.years.map((Y,i)=>{const w=ftYearWord(Y.wet);return T(`Year ${i+1}: ${w[0]}`,`第 ${i+1} 年：${w[1]}`)}).join(T('; ','；'))+T('.','。'));
  const races=r.envs.filter(v=>v.race);if(races.length){const gene=r.crop==='wheat'?'Lr':'Rpi',dn=DISEASES[d];
   p(T(`A new ${dn.en.toLowerCase()} race that the ${gene} gene does not stop appeared at `,`出現了 ${gene} 基因擋不住的新${dn.zh}生理小種，在`)+races.map(v=>T(`${ftLoc(v.loc).en} in year ${v.year}`,`第 ${v.year} 年的${ftLoc(v.loc).zh}`)).join(T(', ','、'))+T('. There, only partial resistance helped.','。在那裡只有部分抗性有用。'),'bwiGuide')}
@@ -6461,6 +6468,7 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  for(const v of r.envs){const L=ftLoc(v.loc),w=ftYearWord(v.wet),lvl=v.P<.3?T('low','低'):v.P<.6?T('moderate','中'):T('high','高'),we=r.entries[v.win];
   tr2([T(L.en,L.zh)+T(` · year ${v.year} (${w[0].replace(' year','')})`,` · 第 ${v.year} 年（${w[1].replace('年','')}）`),lvl+' ('+v.P.toFixed(2)+')'+(v.race?T(', new race','，新生理小種'):''),v.mean.toFixed(dp),v.cv==null?'—':v.cv.toFixed(1)+'%',...(envL?[v.lod==null?'—':v.lod.toFixed(1)]:[]),...(envQ?[v.q==null?'—':QLe.f(v.q)]:[]),name(we)])}
  const w2=mk('div','hhScroll');w2.append(t2);box.append(w2);
+ if(r.dropped&&r.dropped.length)p(T(`Dropped before the analysis: `,`分析前剔除：`)+r.dropped.map(d=>{const L=ftLoc(d.loc),W=FT_DROP.reason[d.why]||{en:d.why,zh:d.why};return T(`${L.en} in year ${d.year} (${W.en})`,`第 ${d.year} 年的${L.zh}（${W.zh}）`)}).join(T(', ','、'))+T('. Real trials drop a location that is lost before harvest or comes out too variable to compare entries in, and the means above leave them out.','。真實的試驗也會剔除收穫前損失、或變異太大無法比較的地點，上面的平均沒有算進去。'));
  const wins=new Set(r.envs.map(v=>v.win));if(wins.size>1)p(T(`The best entry changed between environments (${wins.size} different winners): that is genotype by environment interaction. Look at the mean across all environments and at stability, not at one location.`,`最高產的品系在不同環境不一樣（${wins.size} 個不同的第一名）：這就是基因型與環境交互作用。要看所有環境的平均和穩定度，不要只看一個地點。`))
  // the whole report as tab-separated text, to paste into a spreadsheet
  {const d=mk('details',null);d.append(mk('summary',null,T('Copy the results as text (paste into a spreadsheet)','把結果複製成文字（可貼進試算表）')));
@@ -6483,12 +6491,12 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
   const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto 1fr';const cs=mk('select',null),ss=mk('select',null);
   for(const c of crops){const o=mk('option',null,T(CROP_INFO[c].en,CROP_INFO[c].zh));o.value=c;if(c===FT.crop)o.selected=true;cs.append(o)}
   for(const k of FT_STAGE_ORDER){const S=FT_STAGES[k],o=mk('option',null,T(`${S.en}: ${S.locs} locations × ${S.years} year${S.years>1?'s':''} × ${S.reps} reps, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：${S.locs} 個地點 × ${S.years} 年 × ${S.reps} 重複，每個品系 ${S.seed} 包種子`));o.value=k;if(k===FT.stage)o.selected=true;ss.append(o)}
-  cs.onchange=()=>ftKeep(()=>{FT.crop=cs.value;FT.sel.clear()});ss.onchange=()=>{FT.stage=ss.value};row.append(cs,ss);box.append(row);
+  cs.onchange=()=>ftKeep(()=>{FT.crop=cs.value;FT.sel.clear()});ss.onchange=()=>ftKeep(()=>{FT.stage=ss.value});row.append(cs,ss);box.append(row);
   const ids=ftLines(FT.crop);for(const id of [...FT.sel])if(!ids.includes(id))FT.sel.delete(id);
   const list=mk('div','hhFtPick');
-  for(const id of ids){const lab=mk('label',null),cb=mk('input');cb.type='checkbox';cb.checked=FT.sel.has(id);
+  for(const id of ids){const lab=mk('label',null),cb=mk('input');cb.type='checkbox';const ok=ftStageOk(id,FT.stage);cb.disabled=!ok;cb.checked=ok&&FT.sel.has(id);if(!ok)FT.sel.delete(id);
    cb.onchange=()=>{if(cb.checked){if(FT.sel.size>=FT_MAX){cb.checked=false;bwNote(T(`At most ${FT_MAX} lines per trial`,`每個試驗最多 ${FT_MAX} 個品系`));return}FT.sel.add(id)}else FT.sel.delete(id)};
-   lab.append(cb,document.createTextNode(' '+bwName(id)+(cr?'':' ×'+invCount(id))));list.append(lab)}box.append(list);
+   lab.append(cb,document.createTextNode(' '+bwName(id)+(cr?'':' ×'+invCount(id))+(ok?'':T(' (needs the earlier stage first)','（要先做前一個階段）'))));list.append(lab)}box.append(list);
   const ck=ftChecks(FT.crop).map(c=>bwName(c.id)).join(T(' and ','和'));
   p(T(`Checks planted for you: ${ck}. Up to ${FT_MAX} of your lines per trial.`,`會自動種的對照：${ck}。每個試驗最多 ${FT_MAX} 個你的品系。`));
   const b=mk('button','bwiBtn',T('Plant the trial','開始試驗'));b.disabled=!near;b.onclick=()=>{const sel=ids.filter(id=>FT.sel.has(id));if(!sel.length){bwNote(T('Tick at least one line','至少勾一個品系'));return}ftKeep(()=>hhFieldTrial(FT.crop,ss.value,sel))};
