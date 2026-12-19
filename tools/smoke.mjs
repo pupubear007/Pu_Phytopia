@@ -92,12 +92,13 @@ console.log('lab results:',JSON.stringify(T.HH.res));console.log('line notes:',J
 T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bst.released,'released (expected 0)');
 // field trials: a wheat line with the Lr gene alone, one with partial resistance, and the potato cross, at each stage
 {const a=T.HH.lines.length+1;T.HH.lines.push({n:a,crop:'wheat',how:'pure',a:'11000000111110',gen:'F6',parents:'test'},{n:a+1,crop:'wheat',how:'pure',a:'00111100111111',gen:'F6',parents:'test'},{n:a+2,crop:'wheat',how:'self',a:'11010100111101',gen:'F3',parents:'test'});
- for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('wheat',st,['ln'+a,'ln'+(a+1),'ln'+(a+2)]);T.hhFieldTrial('potato','ayt',['ln'+pl.n]);
+ T.hhFieldTrial('wheat','elite',['ln'+a]);console.log('elite before a preliminary trial:',(T.HH.fth['ln'+a]||[]).length,'trials on record (expected 0)');
+ for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('wheat',st,['ln'+a,'ln'+(a+1),'ln'+(a+2)]);T.hhFieldTrial('potato','pyt',['ln'+pl.n]);T.hhFieldTrial('potato','ayt',['ln'+pl.n]);
  const r=T.HH.met[1];console.log('field trials:',T.HH.met.length,'latest',T.HH.met[0].crop,T.HH.met[0].stage,'| wheat elite:',r.entries.map(e=>`${e.id} ${e.mean}t/ha ${e.pct.toFixed(0)}% b=${e.b}`).join(' | '),'CV',r.cv,'LSD',r.lsd,'h2',r.h2,r.h2on,'races',r.envs.filter(v=>v.race).length);
  T.FT.crop='wheat';T.INV.tab='breed';T.drawBwInv()}
 // a clone line from a potato that has Rpi and high yield, then release it
 pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});
-T.hhFieldTrial('potato','elite',['ln'+cl]);console.log('elite trial for the clone:',T.HH.fth['ln'+cl].map(x=>x.stage+' '+x.call+' '+x.pct.toFixed(0)+'%').join(', '));
+for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('potato',st,['ln'+cl]);console.log('elite trial for the clone:',T.HH.fth['ln'+cl].map(x=>x.stage+' '+x.call+' '+x.pct.toFixed(0)+'%').join(', '));
 T.hhRelease('ln'+cl);
 console.log('released',T.HH.bst.released,T.HH.lines.filter(L=>L.rel).map(L=>L.rel).join(','),'ranks',[...T.HH.ranks].join(','));
 for(let i=0;i<4;i++)T.hhTick(1.01);console.log('ranks after check',[...T.HH.ranks].join(','));

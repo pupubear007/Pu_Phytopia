@@ -59,6 +59,23 @@ Each stage has more environments and reps than the one before, as in real progra
 variety) and, where the crop has one, the resistant check are planted for you in every block. One seed packet stands
 for a whole seed lot, so the cost stays playable.
 
+A line has to come up through the stages in order: it can only go into the advanced trial after a preliminary trial,
+and into the elite trial after an advanced one. That is how breeding programs work, and it stops a brand new line
+from being sent straight to the most expensive trial. The Breeding tab greys out a line that has not done the stage
+before and says so beside its name. The check is the game run (`tools/smoke.mjs`), which asks for an elite trial with
+a line that has never been tested and shows no trial on that line's record.
+
+Some environments never make it into the analysis. Each one has an **8% chance of being lost before harvest** (hail,
+flood, or deer grazing the plots), and one whose coefficient of variation comes out **above 25%** is set aside as too
+variable to compare entries in. The last environment is never dropped, so a trial always has something to report. The
+8% is a guess in the range real reports show: the Michigan State University 2020 corn trial bulletin dropped locations
+for poor stands after heavy rain and for deer and raccoon damage, and a trial series of 18 environments losing one or
+two a year matches that. The 25% sits between the 5 to 15% a well-run trial shows (the game's own trials run about 8%)
+and the 50% at which Oklahoma State University withheld wheat trial locations in 2026, so it catches a bad location
+without throwing away ordinary ones; it applies to all crops and stages. The check is the field trial test
+(`tools/fieldtrial_test.mjs`), which keeps the coefficient of variation's median between 4 and 15%, and a run over 300
+elite trials that dropped 1.5 environments of 18 on average, with the three before-harvest reasons about equally often.
+
 At each location the entries are planted in a **randomized complete block design**: every block holds one plot of every
 entry, so soil differences fall between blocks and not between entries.
 
@@ -187,6 +204,8 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   in about 55 to 65% of advanced and elite trials and most other entries in under 20%.
 - A table of environments: weather, disease pressure, mean, coefficient of variation and the best entry. When the best
   entry changes from place to place, that is genotype by environment interaction.
+- Under it, the environments dropped before the analysis, each with its location, year and reason, and the heading of
+  the report says how many environments the numbers are based on.
 - The breeder's call: advance a line that beats the check by more than the least significant difference, drop one that
   is clearly below it, test again when the difference is within the least significant difference.
 - A box with the whole report as tab-separated text, to copy into a spreadsheet.

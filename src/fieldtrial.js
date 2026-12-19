@@ -111,6 +111,22 @@ export const MAX_ENTRIES = 8;
    PLANTS 12: plants sampled per plot to decide the plot's genes; a segregating line averages over them. */
 export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12 };
 
+/* Environments that are thrown out, as real trials throw them out.
+   lost: the chance an environment is lost before harvest (hail, a flooded-out stand, deer). Michigan State
+       University's 2020 corn trial bulletin dropped locations for "poor stands caused by heavy rains", "deer and
+       raccoon damage" and weather, a few of its dozen or so sites, so 0.08 per environment. Range of use 0 to 0.2.
+   badCv: an environment whose coefficient of variation is above this is dropped as too noisy to compare entries in.
+       Oklahoma State University withheld two 2026 wheat trials whose CV "exceeded 50%", saying they lacked the
+       precision for reliable comparisons; a good trial runs 5 to 15% (see FIELD above), so 25% sits between the two.
+       Range of use 15 to 50%.
+   A trial never drops its last environment: with nothing left there is nothing to report. */
+export const DROP = { lost: 0.08, badCv: 25, reason: {
+  hail: { en: 'hail flattened the plots', zh: '冰雹把小區打倒了' },
+  flood: { en: 'the stand drowned out', zh: '植株被水淹死了' },
+  deer: { en: 'deer grazed the plots', zh: '鹿把小區吃了' },
+  cv: { en: 'too variable to compare entries', zh: '變異太大，無法比較品系' },
+} };
+
 /* A year's weather. wet runs from 0 (drought) to 1 (very wet); each location gets the region's value ± 0.15.
    prod: the region's year-to-year swing, ±10% (a typical spread of state average yields between years).
    Drought takes up to 30% at a dry location and a very wet year up to 20% at a wet one (guesses). */
@@ -312,8 +328,25 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
+    // lost before harvest, or too noisy to use
+    const why = ['hail', 'flood', 'deer'];
+    if (rnd() < DROP.lost) E.drop = why[Math.floor(rnd() * why.length)];
+    else {
+      const cm = all.map((_, i) => mean(y[i][e])), bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      const gmE = mean(cm);
+      let sse = 0; for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) sse += (y[i][e][k] - cm[i] - bm[k] + gmE) ** 2;
+      const df = (g - 1) * (r - 1), cv = df > 0 && gmE > 0 ? 100 * Math.sqrt(sse / df) / gmE : 0;
+      if (cv > DROP.badCv) E.drop = 'cv';
+    }
   });
-  return analyse(crop, stage, all, envs, y, sv, years, { mt: hasMat ? mt : null, lg: lodges ? lg : null, qt: Q ? qt : null });
+  const kept = envs.map((E, e) => e).filter(e => !envs[e].drop);
+  if (!kept.length) { envs[0].drop = null; kept.push(0); }           // never drop the last one
+  const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
+  const pick = a => kept.map(e => a[e]);
+  const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null });
+  r2.dropped = dropped;
+  return r2;
 }
 
 /* The analysis a breeder would run: entry means per environment and overall, percent of check, the pooled
