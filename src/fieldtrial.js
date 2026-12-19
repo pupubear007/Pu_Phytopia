@@ -22,7 +22,7 @@
    and the range where it makes sense. tools/fieldtrial_test.mjs runs hundreds of trials to check that the results land
    in the ranges seen in real variety trials. */
 
-import { BASE_SEEDS, CROP_INFO, phenotype, sampleLine } from './breed.js';
+import { BASE_SEEDS, CROP_INFO, phenotype, sampleLine, yieldScore } from './breed.js';
 import { CHECKS, YIELD_CHECK, susceptibility } from './screening.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -53,7 +53,7 @@ const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
        wheat is 60 lb, a hundredweight is 100 lb, a short ton is 2000 lb). These are exact conversions. Carrot uses
        hundredweight per acre, the unit the USDA reports it in. */
 export const FIELD = {
-  soy: { mu: 4.5, farm: 3.5, cv: 0.07, loss: 0.5, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
+  soy: { mu: 4.6, farm: 3.5, cv: 0.07, loss: 0.5, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
   wheat: { mu: 4.6, farm: 3.5, cv: 0.08, loss: 0.45, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
   potato: { mu: 71, farm: 51, cv: 0.11, loss: 0.6, us: { k: 8.922, en: 'cwt/acre', zh: '英擔/英畝' } },
   beet: { mu: 90, farm: 73, cv: 0.07, loss: 0.6, us: { k: 0.4461, en: 'tons/acre', zh: '短噸/英畝' } },
@@ -133,6 +133,42 @@ export function pressure(loc, d, wet) {
    partial resistance helps, which is the lesson. */
 export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0.08, other: 0.08 } };
 
+/* Maturity and lodging, the two agronomic notes every yield trial report carries beside yield.
+   mat: days from planting to harvest maturity of the yield check, typical for Minnesota from memory, not looked up:
+       soybean about 120 (maturity group I to II), spring wheat about 98, a mid-season potato about 110, sugar beet
+       about 160 (harvest is set by the calendar, so this stands for the time to full sugar), carrot about 85.
+       Only the difference from the check is used, so these set the printed numbers, not the results.
+   perY: days later per yield allele. Later varieties fill longer and yield more; across adapted soybean lines about a
+       day of maturity goes with a few percent of yield. 1.5 days per allele (a yield allele here adds about 13%
+       yield) is a guess inside that; range 0 to 3. The check has 6 yield alleles, so a line with fewer is earlier.
+   spread: each genotype's own maturity, fixed by a hash of its genes, uniform within ±spread days. Adapted lines in a
+       real trial differ by a week or so; 3 is a guess, range 0 to 6.
+   noise: plot-to-plot error in the maturity note, standard deviation in days; notes are taken every few days, so 1.
+   Season (per location, see LOCATIONS): season.late is the yield change per day later than the check: −0.015 at
+       North Pines (cool, short season: a late line meets frost before it finishes; 1.5% per day is a guess, range
+       0.5 to 3%), +0.005 at South Valley (a long season rewards late lines a little; also a guess). Earlier than the
+       check costs nothing at North Pines and costs 0.5% per day at South Valley. Elsewhere the check's maturity fits.
+       This is a second source of genotype by environment interaction besides disease: a line later than the check
+       loses up north, and a much earlier line gives up a little in the south.
+   lodge: lodging (plants falling over), scored 1 (all upright) to 9 (all flat), for soybean and wheat only; root crops
+       do not lodge. A plant's tendency is base + perY × (yield alleles − 3) + its own fixed amount within ±own, then
+       scaled by the environment (0.3 + 0.9 × wetness × productivity: wet, lush fields lodge). base 0.25, perY 0.06,
+       own 0.12 are guesses chosen so the check scores about 3 to 4 in an average year and 5 to 6 in a wet one,
+       a common range in trial reports. noise 0.5 points.
+   lodgeLoss: yield lost per point above 3. Trial plots that lodge badly lose 5 to 20%, more if it happens early;
+       2% per point (12% at 9) is a guess inside that, range 1 to 4%. The field trial test checks that the check still
+       lands near the farm average with it. */
+export const AGRO = {
+  mat: { soy: 120, wheat: 98, potato: 110, beet: 160, carrot: 85 },
+  perY: 1.5, spread: 3, noise: 1,
+  lodge: { crops: ['soy', 'wheat'], base: 0.25, perY: 0.06, own: 0.12, noise: 0.5 },
+  lodgeLoss: 0.02,
+};
+export const SEASON = { north: { late: -0.015, early: 0 }, south: { late: 0.005, early: 0.005 } };
+const matOf = (crop, g, ckY) => AGRO.mat[crop] + AGRO.perY * (yieldScore(g) - ckY) + AGRO.spread * (2 * hashRnd('mat|' + g)() - 1);
+const lodgeOf = g => AGRO.lodge.base + AGRO.lodge.perY * (yieldScore(g) - 3) + AGRO.lodge.own * (2 * hashRnd('lod|' + g)() - 1);
+const seasonMult = (loc, days) => { const S = SEASON[loc]; if (!S) return 1; return days > 0 ? 1 + S.late * days : 1 + S.early * days; };
+
 /* A fixed random number per (entry, location), so an entry's local adaptation is the same in every trial. */
 function hashRnd(str) {
   let h = 2166136261;
@@ -168,7 +204,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
   const all = [...fieldChecks(crop).map(c => ({ id: c.id, role: c.role, line: { how: 'pure', a: BASE_SEEDS[c.id].g } })),
     ...entries.slice(0, MAX_ENTRIES).map(e => ({ id: e.id, role: null, line: e.line }))];
   const g = all.length, locs = LOCATIONS.slice(0, S.locs), r = S.reps;
-  const checkMult = phenotype(crop, BASE_SEEDS[fieldChecks(crop)[0].id].g).yieldMult;
+  const ckG = BASE_SEEDS[fieldChecks(crop)[0].id].g, checkMult = phenotype(crop, ckG).yieldMult, ckY = yieldScore(ckG), ckMat = matOf(crop, ckG, ckY);
+  const lodges = AGRO.lodge.crops.includes(crop);
   const years = Array.from({ length: S.years }, () => drawYear(rnd));
   const envs = [];
   for (let yi = 0; yi < years.length; yi++) for (const loc of locs) {
@@ -178,32 +215,37 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
     envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
-  const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => []));
+  const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => []));
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       for (let k = 0; k < r; k++) {
-        let gy = 0, sus = 0;
+        let gy = 0, sus = 0, md = 0, lt = 0;
+        const envL = 0.3 + 0.9 * E.wet * E.prod;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
           const s = E.race && ph.hasR ? 1 - ph.partial : susceptibility(crop, gg);
-          sus += s; gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s);
+          const m = matOf(crop, gg, ckY), l = lodges ? clamp(1 + 8 * lodgeOf(gg) * envL, 1, 9) : 1;
+          md += m; lt += l; sus += s;
+          gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s) * seasonMult(E.loc, m - ckMat) * (1 - AGRO.lodgeLoss * Math.max(0, l - 3));
         }
-        gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS;
+        gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS;
+        mt[i][e].push(md + AGRO.noise * gauss(rnd));
+        if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
         y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + F.cv * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
   });
-  return analyse(crop, stage, all, envs, y, sv, years);
+  return analyse(crop, stage, all, envs, y, sv, years, { mt, lg: lodges ? lg : null });
 }
 
 /* The analysis a breeder would run: entry means per environment and overall, percent of check, the pooled
    coefficient of variation (CV), the least significant difference (LSD) at 5% for entry means across environments
    (tested against the entry-by-environment mean square, with environments treated as random), broad-sense
    heritability on an entry-mean basis, and the Finlay–Wilkinson stability slope. */
-export function analyse(crop, stage, all, envs, y, sv, years) {
+export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
   const g = all.length, E = envs.length, r = y[0][0].length;
   const cell = y.map(row => row.map(mean)), dis = sv.map(row => row.map(mean));
   const em = envs.map((_, e) => mean(cell.map(c => c[e])));            // environment means
@@ -278,6 +320,8 @@ export function analyse(crop, stage, all, envs, y, sv, years) {
       mean: r2(entryMean[i]), pct: r2(100 * entryMean[i] / entryMean[ck]),
       rank: rank[i], b: slope(i) == null ? null : r2(slope(i)), fit: fit(i) == null ? null : r2(fit(i)),
       dmean: r3(mean(dis[i])),
+      mat: agro ? Math.round(10 * mean(agro.mt[i].flat())) / 10 : null,
+      lod: agro && agro.lg ? Math.round(10 * mean(agro.lg[i].flat())) / 10 : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
     })),

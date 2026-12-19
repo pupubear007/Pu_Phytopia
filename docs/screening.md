@@ -98,7 +98,7 @@ percent leaf area rusted on the modified Cobb scale, percent foliage blighted, p
 
 | Number | Value | Why this value | Useful range | How it was checked |
 |---|---|---|---|---|
-| Attainable yield of the check, no disease (t/ha) | soybean 4.5, wheat 4.6, potato 71, sugar beet 90, carrot 60 | Chosen so the check, after the average disease loss in these trials, lands near the farm average (below) | about ±30% | Test: the check's mean over 300 trials is within 15% of the farm average (it lands at 93 to 104%) |
+| Attainable yield of the check, no disease (t/ha) | soybean 4.6, wheat 4.6, potato 71, sugar beet 90, carrot 60 | Chosen so the check, after the average disease loss in these trials, lands near the farm average (below) | about ±30% | Test: the check's mean over 300 trials is within 15% of the farm average (it lands at 93 to 104%) |
 | United States farm average (t/ha) | soybean 3.5 (50.7 and 53.0 bu/acre), wheat 3.5 (51.2 and 53.3 bu/acre, all wheat), potato 51 (454 and 462 cwt/acre), sugar beet 73 (32.5 and 32.9 tons/acre), carrot 47 (408.5 and 437.7 cwt/acre, fresh and processing) | Average of 2024 and 2025 from United States Department of Agriculture National Agricultural Statistics Service reports (Crop Production 2025 Summary; Crop Production, November 2025; Potatoes 2025 Summary; Vegetables 2025 Summary), looked up on 2026-12-19 | | Looked up; Minnesota runs close to these for soybean, wheat, potato and sugar beet |
 | Plot error (coefficient of variation) | soybean 7%, wheat 8%, potato 11%, sugar beet 7%, carrot 12% | Real variety trials usually report 5 to 10% for soybean, wheat and sugar beet and 8 to 15% for potato and carrot | 0 to 20% (above 20% a trial is thrown out) | Test: the analysed CV comes out at about 6.5 to 12% |
 | Yield loss of a fully susceptible plant at full pressure | white mold 0.5, leaf rust 0.45, late blight 0.6, soft rot 0.35, curly top 0.6 | Guesses inside reported ranges (white mold can halve soybean yield in bad fields; leaf rust epidemics take up to 40 to 50%; unmanaged late blight can take most of a crop, but trial plots usually get some protection; soft rot does most damage in storage) | 0 to 0.9 | Test: lines with resistance and a yield score of 5 of 6 reach about 103 to 140% of the susceptible check on average, depending on crop |
@@ -115,6 +115,14 @@ percent leaf area rusted on the modified Cobb scale, percent foliage blighted, p
 | New race that the R gene does not stop (chance per location per year) | leaf rust 0.3 at South Valley, 0.1 elsewhere; late blight 0.08 | Lr genes used alone have often been overcome within a few years; Rpi genes less often | 0 to 0.5 | Test: a new race in 13 to 15% of wheat environments and 8 to 9% of potato environments |
 | Stability words | b below 0.85 stable, above 1.15 responsive | A common rule of thumb, not a statistical test | | |
 | t values for the least significant difference | two-sided 5% table | Standard values; interpolated above 30 degrees of freedom | | Test prints t at 1, 10, 45 and 1000 degrees of freedom |
+| Days to maturity of the yield check | soybean 120, wheat 98, potato 110, sugar beet 160, carrot 85 | Typical for Minnesota, from memory, not looked up; only the difference from the check changes results | | Test: the check's mean lands within 3.5 days of these |
+| Days later per yield allele | 1.5 | Later varieties fill longer and yield more; a yield allele adds about 13% yield here | 0 to 3 | Guess |
+| Each genotype's own maturity | within ±3 days, fixed by its genes | Adapted lines differ by about a week | 0 to 6 | Guess |
+| Maturity note error | 1 day (standard deviation) | Notes are taken every few days | | Guess |
+| Short season at North Pines | −1.5% yield per day later than the check; no change for earlier | A late line meets frost before it finishes | 0.5 to 3% | Guess |
+| Long season at South Valley | +0.5% per day later, −0.5% per day earlier | A long season rewards fuller maturity a little | 0 to 1% | Guess |
+| Lodging tendency (soybean and wheat only) | 0.25 + 0.06 × (yield alleles − 3) ± 0.12 for each genotype, times 0.3 + 0.9 × wetness × productivity, scored 1 + 8 × that | Wet, lush fields and high-yielding plants lodge more | | Test: the yield check scores about 4 on average (3.8 to 4.1) |
+| Yield lost to lodging | 2% per point above 3 (12% at 9) | Plots that lodge badly lose 5 to 20% | 1 to 4% | Guess |
 
 Heritability, the coefficient of variation and the least significant difference are **not** set: they come out of the
 analysis of the simulated plots, as they do from real data. In the test runs, the least significant difference is about
@@ -134,6 +142,10 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   environments (so a 2-environment preliminary trial counts 2 and an 18-environment elite trial counts 18), total head-
   to-head wins and the last call. Weighting by environments is the simple form of pooling years that programs use before
   a release; it is not a full combined analysis of variance across trials.
+- A maturity table: days to maturity from planting and days earlier or later than the yield check, and for soybean and
+  wheat a lodging score from 1 (all upright) to 9 (all flat). A line later than the check loses yield at North Pines
+  (short season), and a much earlier one gives up a little at South Valley (long season), so maturity is a second
+  source of genotype by environment interaction besides disease.
 - A second table of yield at each location (each location averaged over its years), with the location means.
 - The coefficient of variation; the **least significant difference** at 5% for entry means across environments, tested
   against the entry-by-environment mean square with environments treated as random; and **heritability on an
