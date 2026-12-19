@@ -54,7 +54,7 @@ const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
        hundredweight per acre, the unit the USDA reports it in. */
 export const FIELD = {
   soy: { mu: 4.6, farm: 3.5, cv: 0.07, loss: 0.5, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
-  wheat: { mu: 4.6, farm: 3.5, cv: 0.08, loss: 0.45, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
+  wheat: { mu: 4.8, farm: 3.5, cv: 0.08, loss: 0.45, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
   potato: { mu: 71, farm: 51, cv: 0.11, loss: 0.6, us: { k: 8.922, en: 'cwt/acre', zh: '英擔/英畝' } },
   beet: { mu: 90, farm: 73, cv: 0.07, loss: 0.6, us: { k: 0.4461, en: 'tons/acre', zh: '短噸/英畝' } },
   carrot: { mu: 60, farm: 47, cv: 0.12, loss: 0.35, us: { k: 8.922, en: 'cwt/acre', zh: '英擔/英畝' } },
@@ -134,40 +134,57 @@ export function pressure(loc, d, wet) {
 export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0.08, other: 0.08 } };
 
 /* Maturity and lodging, the two agronomic notes every yield trial report carries beside yield.
-   mat: days from planting to harvest maturity of the yield check, typical for Minnesota from memory, not looked up:
-       soybean about 120 (maturity group I to II), spring wheat about 98, a mid-season potato about 110, sugar beet
-       about 160 (harvest is set by the calendar, so this stands for the time to full sugar), carrot about 85.
-       Only the difference from the check is used, so these set the printed numbers, not the results.
-   perY: days later per yield allele. Later varieties fill longer and yield more; across adapted soybean lines about a
-       day of maturity goes with a few percent of yield. 1.5 days per allele (a yield allele here adds about 13%
-       yield) is a guess inside that; range 0 to 3. The check has 6 yield alleles, so a line with fewer is earlier.
-   spread: each genotype's own maturity, fixed by a hash of its genes, uniform within ±spread days. Adapted lines in a
-       real trial differ by a week or so; 3 is a guess, range 0 to 6.
-   noise: plot-to-plot error in the maturity note, standard deviation in days; notes are taken every few days, so 1.
-   Season (per location, see LOCATIONS): season.late is the yield change per day later than the check: −0.015 at
-       North Pines (cool, short season: a late line meets frost before it finishes; 1.5% per day is a guess, range
-       0.5 to 3%), +0.005 at South Valley (a long season rewards late lines a little; also a guess). Earlier than the
-       check costs nothing at North Pines and costs 0.5% per day at South Valley. Elsewhere the check's maturity fits.
-       This is a second source of genotype by environment interaction besides disease: a line later than the check
-       loses up north, and a much earlier line gives up a little in the south.
-   lodge: lodging (plants falling over), scored 1 (all upright) to 9 (all flat), for soybean and wheat only; root crops
-       do not lodge. A plant's tendency is base + perY × (yield alleles − 3) + its own fixed amount within ±own, then
-       scaled by the environment (0.3 + 0.9 × wetness × productivity: wet, lush fields lodge). base 0.25, perY 0.06,
-       own 0.12 are guesses chosen so the check scores about 3 to 4 in an average year and 5 to 6 in a wet one,
-       a common range in trial reports. noise 0.5 points.
-   lodgeLoss: yield lost per point above 3. Trial plots that lodge badly lose 5 to 20%, more if it happens early;
-       2% per point (12% at 9) is a guess inside that, range 1 to 4%. The field trial test checks that the check still
-       lands near the farm average with it. */
+   mat: the yield check's days from planting, by crop.
+       soybean 125 days to maturity: North Dakota State University (NDSU) 2025 soybean variety trials, Gardner, report
+           122 to 133 days (maturity = 95% of pods at mature color); 125 sits in that range. Looked up 2026-12-19.
+       wheat 58 days to heading: NDSU 2025 hard red spring wheat trials report days to heading (planting to head
+           emergence), 55 to 61 across varieties, not days to maturity; the game shows heading for wheat as they do.
+       potato 110, sugar beet 160, carrot 85 days: from memory, not looked up (a mid-season potato; sugar beet harvest
+           is set by the calendar, so this stands for the time to full sugar; a fresh-market carrot).
+       Only the difference from the check changes results, so these set the printed numbers.
+   perY: days later per yield allele (later varieties fill longer and yield more). spread: each genotype's own amount,
+       fixed by a hash of its genes, within ±spread days. With 1.5 and 3, lines with the same yield genes differ by up
+       to 6 days and very different ones by about 15. Check: the NDSU soybean trial above spans 11 days and NDSU wheat
+       heading spans 6 days. Range of use: perY 0 to 3, spread 0 to 6.
+   noise: plot-to-plot error in the note, standard deviation in days; notes are taken every few days, so 1.
+   Season (per location): yield change per day later or earlier than the check, from Michigan State University
+       soybean maturity group trials (looked up 2026-12-19), applied to every crop because no comparable figures were
+       found for the others:
+       North Pines (short season): later lines lose 0.5% per day. In the central zone, maturity groups later than the
+           best lost about 3 bushels per acre (about 4.5%) per maturity group, and a maturity group is about 8 to 11
+           days (Ohio State University relative maturity trials), so about 0.5% per day. Earlier costs nothing there.
+       South Valley (long season): earlier lines lose 1% per day; later lines neither gain nor lose. In the southern
+           zone, maturity groups earlier than the best paid a 3 to 5 bushel per acre (4 to 7%) penalty while later
+           ones stayed level; for about half a maturity group (4 to 5 days) that is about 1% per day.
+       Range of use: a few days to two weeks from the check; a real frost on a very late line can cost far more.
+   lodge: lodging (plants falling over) scored 1 (none) to 9 (lying flat), for soybean and wheat only; root crops do
+       not lodge. A plant's tendency is base + perY × (yield alleles − 3) + its own fixed amount within ±own. The field
+       scales it by 1.6 × (wetness × productivity)²: dry fields hardly lodge and only wet, lush ones lodge badly.
+       Irrigated Sandy Flats counts as fully wet for lodging. score = 1 + 8 × tendency × field.
+       Check: NDSU 2025 soybean trials average about 1.4 at dryland sites (highest entry 3.3), and NDSU 2021 irrigated
+       sites averaged 3 to 6 (highest entry 7). With base 0.12, perY 0.06 and own 0.12 the checks' environment means
+       come out about 1.2 in dry years, 1.7 to 1.8 in average ones, about 3 in wet ones and 3.5 to 4 at irrigated
+       Sandy Flats (highest about 5). The yield check carries all 6 yield alleles, so it lodges more than the average entry;
+       tools/fieldtrial_test.mjs checks its overall average (1.5 to 3.5; elite trials include Sandy Flats).
+       base, perY and own were tuned to those reports; range of use: base 0 to 0.3, perY 0 to 0.1, own 0 to 0.2.
+   lodgeLoss: yield lost when a whole plot lies flat (score 9), scaled straight down to 0 at score 1.
+       wheat 0.30: wheat lodged flat at the start of grain filling loses about 61% (Berry and Spink 2012, Field Crops
+           Research 137:19-26); lodging comes on average part way through filling, so half of that is used (an
+           assumption).
+       soybean 0.22: induced lodging cut soybean yield by 11 to 32% depending on the stage (Woods and Swearingin 1977,
+           Agronomy Journal 69:239-242); 0.22 is the middle. Range of use: 0.1 to 0.6. */
 export const AGRO = {
-  mat: { soy: 120, wheat: 98, potato: 110, beet: 160, carrot: 85 },
+  mat: { soy: 125, wheat: 58, potato: 110, beet: 160, carrot: 85 },
+  word: { wheat: 'heading' },
   perY: 1.5, spread: 3, noise: 1,
-  lodge: { crops: ['soy', 'wheat'], base: 0.25, perY: 0.06, own: 0.12, noise: 0.5 },
-  lodgeLoss: 0.02,
+  lodge: { crops: ['soy', 'wheat'], base: 0.12, perY: 0.06, own: 0.12, noise: 0.5, irrigated: ['sand'], irrWet: 1 },
+  lodgeLoss: { soy: 0.22, wheat: 0.30 },
 };
-export const SEASON = { north: { late: -0.015, early: 0 }, south: { late: 0.005, early: 0.005 } };
+export const SEASON = { north: { late: -0.005, early: 0 }, south: { late: 0, early: 0.01 } };
 const matOf = (crop, g, ckY) => AGRO.mat[crop] + AGRO.perY * (yieldScore(g) - ckY) + AGRO.spread * (2 * hashRnd('mat|' + g)() - 1);
 const lodgeOf = g => AGRO.lodge.base + AGRO.lodge.perY * (yieldScore(g) - 3) + AGRO.lodge.own * (2 * hashRnd('lod|' + g)() - 1);
 const seasonMult = (loc, days) => { const S = SEASON[loc]; if (!S) return 1; return days > 0 ? 1 + S.late * days : 1 + S.early * days; };
+const lodgeField = E => { const w = AGRO.lodge.irrigated.includes(E.loc) ? Math.max(E.wet, AGRO.lodge.irrWet) : E.wet; return 1.6 * (w * E.prod) ** 2; };
 
 /* A fixed random number per (entry, location), so an entry's local adaptation is the same in every trial. */
 function hashRnd(str) {
@@ -222,13 +239,13 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       for (let k = 0; k < r; k++) {
         let gy = 0, sus = 0, md = 0, lt = 0;
-        const envL = 0.3 + 0.9 * E.wet * E.prod;
+        const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
           const s = E.race && ph.hasR ? 1 - ph.partial : susceptibility(crop, gg);
           const m = matOf(crop, gg, ckY), l = lodges ? clamp(1 + 8 * lodgeOf(gg) * envL, 1, 9) : 1;
           md += m; lt += l; sus += s;
-          gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s) * seasonMult(E.loc, m - ckMat) * (1 - AGRO.lodgeLoss * Math.max(0, l - 3));
+          gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s) * seasonMult(E.loc, m - ckMat) * (1 - lLoss * (l - 1) / 8);
         }
         gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS;
         mt[i][e].push(md + AGRO.noise * gauss(rnd));
@@ -311,9 +328,9 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
   const winners = envs.map((_, e) => { let best = 0; for (let i = 1; i < g; i++) if (cell[i][e] > cell[best][e]) best = i; return best; });
   const ckWins = envs.map((_, e) => cell[ck][e]);
   return {
-    crop, stage, at: Date.now(),
+    crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
     years: years.map(Y => ({ wet: r2(Y.wet), prod: r3(Y.prod) })),
-    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e] })),
+    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null })),
     entries: all.map((A, i) => ({
       id: A.id, role: A.role,
       cell: cell[i].map(r2), dis: dis[i].map(r3),

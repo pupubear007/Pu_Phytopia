@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6413,13 +6413,16 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  p(T(`${sc.short.en}: ${sc.en.toLowerCase()}, averaged over all plots. Stability b is the Finlay–Wilkinson slope: about 1 is average, below 0.85 holds up in poor environments, above 1.15 shines only in good ones; erratic means the slope explains less than half of the entry's ups and downs (fit R² below 0.5), so its yield follows something else, usually disease`,`${sc.short.zh}：${sc.zh}，所有小區的平均。穩定度 b 是 Finlay–Wilkinson 斜率：約 1 是一般，低於 0.85 表示在差的環境也撐得住，高於 1.15 表示只在好環境突出；不規則表示斜率解釋不到一半的起伏（擬合 R² 低於 0.5），產量跟著別的因素走，通常是病害`)+(r.envs.length<3?T(' (it needs at least 3 environments, so this trial shows —)','（至少要 3 個環境，所以這個試驗顯示 —）'):'')+T('.','。'));
  // maturity and lodging, the agronomic notes beside yield
  {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null;
-  if(hasM){box.append(mk('h5',null,T('Maturity'+(hasL?' and lodging':''),'成熟期'+(hasL?'與倒伏':''))));
-   mkT([T('Entry','參試品系'),T('Days to maturity','成熟天數'),T('Days vs check','比對照早晚（天）'),...(hasL?[T('Lodging 1–9','倒伏 1–9')]:[])],
+  const hd=r.matWord==='heading';   // reports saved before heading was used keep the word maturity
+  if(hasM){box.append(mk('h5',null,T((hd?'Heading':'Maturity')+(hasL?' and lodging':''),(hd?'抽穗期':'成熟期')+(hasL?'與倒伏':''))));
+   mkT([T('Entry','參試品系'),hd?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Days vs check','比對照早晚（天）'),...(hasL?[T('Lodging 1–9','倒伏 1–9')]:[])],
     order.map(e=>{const dd=e.mat-ck.mat;return [[name(e),e.mat.toFixed(0),e.role==='yield'?'—':(dd>0?'+':'')+dd.toFixed(1),...(hasL?[e.lod.toFixed(1)]:[])],e.role?'hhCk':null]}),'hhAgro');
    const late=order.filter(e=>!e.role&&e.mat-ck.mat>1).map(e=>bwName(e.id)),inN=locs.some(L=>L.id==='north'),inS=locs.some(L=>L.id==='south');
-   p(T('Days to maturity from planting; minus is earlier than the yield check.','成熟天數從播種算起；負數表示比產量對照早。')+(hasL?T(' Lodging: 1 all plants upright, 9 all flat; wet, lush fields and high-yielding plants lodge more, and each point above 3 costs about 2% of yield.',' 倒伏：1 全部直立，9 全部倒伏；潮濕、長得茂盛的田和高產的植株比較容易倒，3 分以上每多 1 分約少 2% 產量。'):'')
-    +(inN?T(` North Pines has a short season: a line later than the check loses about 1.5% of yield per day there${late.length?' ('+late.join(', ')+' here)':''}.`,` 北松生長季短：比對照晚熟的品系在那裡每晚一天約少 1.5% 產量${late.length?'（這裡是 '+late.join('、')+'）':''}。`):'')
-    +(inS?T(' South Valley has a long season: lines earlier than the check give up about 0.5% per day there.',' 南谷生長季長：比對照早熟的品系在那裡每早一天約少 0.5%。'):''))}}
+   const fl=hasL?Math.round(100*FT_AGRO.lodgeLoss[r.crop]):0;
+   p((hd?T('Days to heading from planting (head out of the boot), as North Dakota wheat trials report it; minus is earlier than the yield check.','抽穗天數從播種算到穗從葉鞘抽出，和北達科他州小麥試驗的報告方式一樣；負數表示比產量對照早。'):T('Days to maturity from planting; minus is earlier than the yield check.','成熟天數從播種算起；負數表示比產量對照早。'))
+    +(hasL?T(` Lodging: 1 none, 9 lying flat; dry fields hardly lodge, wet, lush or irrigated ones and high-yielding plants lodge more. A plot lying flat loses about ${fl}% of yield, less for partial lodging.`,` 倒伏：1 沒有，9 完全倒伏；乾燥的田幾乎不倒，潮濕、茂盛或有灌溉的田和高產植株比較容易倒。整區完全倒伏約少 ${fl}% 產量，部分倒伏少一些。`):'')
+    +(inN?T(` North Pines has a short season: a line later than the check loses about 0.5% of yield per day there${late.length?' ('+late.join(', ')+' here)':''}.`,` 北松生長季短：比對照晚的品系在那裡每晚一天約少 0.5% 產量${late.length?'（這裡是 '+late.join('、')+'）':''}。`):'')
+    +(inS?T(' South Valley has a long season: lines earlier than the check lose about 1% per day there.',' 南谷生長季長：比對照早的品系在那裡每早一天約少 1%。'):''))}}
  // yield at each location (each location averaged over years)
  const locMean=(e,lid)=>{const v=r.envs.map((x,k)=>x.loc===lid?e.cell[k]:null).filter(x=>x!=null);return v.reduce((s,x)=>s+x,0)/v.length};
  box.append(mk('h5',null,T('Yield at each location (t/ha'+(yrs>1?', averaged over years':'')+')','各地點產量（t/ha'+(yrs>1?'，多年平均':'')+'）')));
@@ -6431,17 +6434,17 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  const h2Txt=r.h2==null?T('heritability needs at least 3 entries','遺傳率至少要 3 個參試品系'):T(`heritability on an entry-mean basis ${r.h2.toFixed(2)} (${r.h2on==='lines'?'among your lines':'including the checks, so it runs high'}${r.envs.length===1?'; one environment cannot separate genotype by environment interaction, so it runs high':''}${r.h2<.2?'; near 0 means your lines hardly differ in yield beyond the noise, so selecting among them gains little':''})`,`以品系平均計算的遺傳率 ${r.h2.toFixed(2)}（${r.h2on==='lines'?'你的品系之間':'含對照，所以偏高'}${r.envs.length===1?'；只有一個環境無法分開基因型與環境交互作用，所以偏高':''}${r.h2<.2?'；接近 0 表示你的品系之間的產量差異幾乎都是雜訊，在它們之間選拔收穫很小':''}）`);
  p(T('Coefficient of variation (CV) ','變異係數（CV）')+(r.cv==null?'—':r.cv.toFixed(1)+'%')+T(' · ',' · ')+lsdTxt+T(' · ',' · ')+h2Txt+T('.','。'));
  // environments
- const t2=mk('table','hhRisk hhTrial hhField'),tr2=cells=>{const rr=mk('tr',null);for(const c of cells)rr.append(mk('td',null,c));t2.append(rr)},h2r=mk('tr',null);
- for(const c of [T('Location · year','地點 · 年'),T('Disease pressure','病害壓力'),T('Mean t/ha','平均 t/ha'),T('CV','變異係數'),T('Best entry','最高產')])h2r.append(mk('th',null,c));t2.append(h2r);
+ const t2=mk('table','hhRisk hhTrial hhField hhEnv'),tr2=cells=>{const rr=mk('tr',null);for(const c of cells)rr.append(mk('td',null,c));t2.append(rr)},h2r=mk('tr',null);
+ const envL=r.envs.some(v=>v.lod!=null);for(const c of [T('Location · year','地點 · 年'),T('Disease pressure','病害壓力'),T('Mean t/ha','平均 t/ha'),T('CV','變異係數'),...(envL?[T('Lodging','倒伏')]:[]),T('Best entry','最高產')])h2r.append(mk('th',null,c));t2.append(h2r);
  for(const v of r.envs){const L=ftLoc(v.loc),w=ftYearWord(v.wet),lvl=v.P<.3?T('low','低'):v.P<.6?T('moderate','中'):T('high','高'),we=r.entries[v.win];
-  tr2([T(L.en,L.zh)+T(` · year ${v.year} (${w[0].replace(' year','')})`,` · 第 ${v.year} 年（${w[1].replace('年','')}）`),lvl+' ('+v.P.toFixed(2)+')'+(v.race?T(', new race','，新生理小種'):''),v.mean.toFixed(dp),v.cv==null?'—':v.cv.toFixed(1)+'%',name(we)])}
+  tr2([T(L.en,L.zh)+T(` · year ${v.year} (${w[0].replace(' year','')})`,` · 第 ${v.year} 年（${w[1].replace('年','')}）`),lvl+' ('+v.P.toFixed(2)+')'+(v.race?T(', new race','，新生理小種'):''),v.mean.toFixed(dp),v.cv==null?'—':v.cv.toFixed(1)+'%',...(envL?[v.lod==null?'—':v.lod.toFixed(1)]:[]),name(we)])}
  const w2=mk('div','hhScroll');w2.append(t2);box.append(w2);
  const wins=new Set(r.envs.map(v=>v.win));if(wins.size>1)p(T(`The best entry changed between environments (${wins.size} different winners): that is genotype by environment interaction. Look at the mean across all environments and at stability, not at one location.`,`最高產的品系在不同環境不一樣（${wins.size} 個不同的第一名）：這就是基因型與環境交互作用。要看所有環境的平均和穩定度，不要只看一個地點。`))
  // the whole report as tab-separated text, to paste into a spreadsheet
  {const d=mk('details',null);d.append(mk('summary',null,T('Copy the results as text (paste into a spreadsheet)','把結果複製成文字（可貼進試算表）')));
   const usd=F.us.k>5?0:1,name=e=>e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id),L=[];
   L.push(T(`${S.en}, ${C.en}`,`${S.zh}，${C.zh}`)+'\t'+locs.length+T(' locations × ',' 個地點 × ')+yrs+T(yrs>1?' years × ':' year × ',' 年 × ')+r.reps+T(' reps',' 重複'));
-  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),T('Days to maturity','成熟天數'),T('Lodging 1–9','倒伏 1–9'),T('Call','決定')].join('\t'));
+  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),r.matWord==='heading'?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Lodging 1–9','倒伏 1–9'),T('Call','決定')].join('\t'));
   for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'':e.envsAboveCheck+'/'+r.envs.length,e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),e.mat==null?'':e.mat.toFixed(0),e.lod==null?'':e.lod.toFixed(1),c?c[0]:''].join('\t'))}
   L.push(T('CV %','變異係數 %')+'\t'+(r.cv==null?'':r.cv.toFixed(1)));L.push(T('LSD 5% t/ha','最小顯著差 5% t/ha')+'\t'+(r.lsd==null?'':r.lsd.toFixed(dp)));L.push(T('Heritability','遺傳率')+'\t'+(r.h2==null?'':r.h2.toFixed(2)));
   const ta=mk('textarea','hhCopy');ta.readOnly=true;ta.rows=Math.min(14,L.length+1);ta.value=L.join('\n');ta.onfocus=()=>ta.select();d.append(ta);box.append(d)}

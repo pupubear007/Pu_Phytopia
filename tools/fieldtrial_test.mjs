@@ -46,7 +46,7 @@ for (const crop of Object.keys(FIELD)) {
       h2.length ? `heritability (on ${res[0].h2on === 'lines' ? 'the test lines' : 'all entries'}) median ${q(h2, 0.5).toFixed(2)} (10% to 90%: ${q(h2, 0.1).toFixed(2)} to ${q(h2, 0.9).toFixed(2)})` : 'heritability n/a',
       `top entry changes between environments in ${(100 * cross).toFixed(0)}% of trials`,
       race ? `new race in ${(100 * race).toFixed(0)}% of environments` : '',
-      res[0].entries[0].lod != null ? want('yield check lodging score (1 to 9) mean', mean(res.map(r => r.entries[0].lod)), 2.5, 5.5) : '',
+      res[0].entries[0].lod != null ? want('yield check lodging score (1 to 9) mean', mean(res.map(r => r.entries[0].lod)), 1.5, 3.5) : '',
       want('yield check maturity minus its typical days (should be within ±3)', mean(res.map(r => r.entries[0].mat)) - AGRO.mat[crop], -3.5, 3.5),
       `maturity vs the yield check, days: ${res[0].entries.slice(1).map((e, i) => `${e.id} ${(mean(res.map(r => r.entries[i + 1].mat - r.entries[0].mat))).toFixed(1)}`).join(', ')}`,
     ].filter(Boolean);
