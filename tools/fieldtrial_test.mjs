@@ -53,6 +53,14 @@ for (const crop of Object.keys(FIELD)) {
       (() => { const Q = QUALITY[crop], ck = BASE_SEEDS[res[0].entries[0].id].g, expect = Q.base + Q.span * (3 - yieldScore(ck)) / 3; return want(`yield check quality minus the quality lab's value (${expect.toFixed(2)})`, mean(res.map(r => r.entries[0].q)) - expect, -0.3, 0.3); })(),
       res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
       (() => {
+        const ev = res.flatMap(r => r.envs).filter(e => e.prev);
+        if (!ev.length) return '';
+        const same = ev.filter(e => e.prev === 'same'), brk = ev.filter(e => e.prev !== 'same');
+        const mp = a => a.length ? mean(a.map(e => e.P)) : null;
+        return want('fields following the same crop (%)', 100 * same.length / ev.length, 20, 40) +
+          `; mean disease pressure after the same crop ${mp(same).toFixed(2)} vs ${mp(brk).toFixed(2)} after a break crop`;
+      })(),
+      (() => {
         const nd = res.map(r => r.need).filter(Boolean);
         if (!nd.length) return '';
         return want(`environments needed for a ${Math.round(nd[0].pct * 100)}% difference (median)`, q(nd.map(v => v.envs), 0.5), S.locs * S.years >= 18 ? 10 : 10, 300) +

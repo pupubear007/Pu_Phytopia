@@ -186,6 +186,24 @@ export const STD = { lodge: 1, matLate: 5 };
    entry-by-environment part does not shrink when you add reps. */
 export const TARGET = { pct: 0.05, reps: 6 };
 
+/* What grew in the field the year before. Soil-borne diseases build up when the same crop comes back: white mold
+   leaves sclerotia that survive in the soil for years, and soft rot bacteria live on in soil and crop debris, so a
+   break crop that cannot host them lowers the pressure. Late blight survives mainly on volunteer tubers and cull
+   piles rather than in the soil, so rotation helps less. Leaf rust blows in on the wind and curly top is carried in
+   by a leafhopper, so rotation does nothing for either: that difference is the lesson.
+   same 0.3: the chance a trial field follows the same crop. A guess; in real rotations it runs from zero in a
+       strict three-year rotation to most years in continuous cropping.
+   mult: how much the pressure rises when the crop follows itself. Guesses in the direction the research shows,
+       1.4 for white mold and soft rot (rotation studies report large drops with a break of two years or more),
+       1.2 for late blight, 1 for leaf rust and curly top, which rotation does not touch.
+   The break crops are the ones these rotations really use. */
+export const ROT = {
+  same: 0.3,
+  mult: { wm: 1.4, rot: 1.4, blight: 1.2, rust: 1, ctv: 1 },
+  crop: { soy: { en: 'maize', zh: '玉米' }, wheat: { en: 'canola', zh: '油菜' }, potato: { en: 'barley', zh: '大麥' },
+    beet: { en: 'wheat', zh: '小麥' }, carrot: { en: 'onions', zh: '洋蔥' } },
+};
+
 /* Maturity and lodging, the two agronomic notes every yield trial report carries beside yield.
    mat: the yield check's days from planting, by crop.
        soybean 125 days to maturity: North Dakota State University (NDSU) 2025 soybean variety trials, Gardner, report
@@ -339,7 +357,9 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
     const Y = years[yi], wet = clamp(Y.wet + 0.3 * (rnd() - 0.5), 0, 1);
     const prod = loc.prod * Y.prod * (1 - 0.3 * loc.dry * clamp((0.4 - wet) / 0.4, 0, 1)) * (1 - 0.2 * loc.wet * clamp((wet - 0.75) / 0.25, 0, 1));
     const RS = RACE_SHIFT[d], race = !!(RS && C.rGene && rnd() < (loc.id === 'south' ? RS.south : RS.other));
-    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race, qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
+    const same = rnd() < ROT.same;                                  // the field grew the same crop last year
+    const P = clamp(pressure(loc, d, wet) * (same ? (ROT.mult[d] || 1) : 1), 0, 1);
+    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []));
@@ -559,7 +579,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
   return {
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
     years: years.map(Y => ({ wet: r2(Y.wet), prod: r3(Y.prod) })),
-    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null, q: agro && agro.qt ? Math.round(100 * mean(agro.qt.map(row => mean(row[e])))) / 100 : null })),
+    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, prev: v.prev, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null, q: agro && agro.qt ? Math.round(100 * mean(agro.qt.map(row => mean(row[e])))) / 100 : null })),
     entries: all.map((A, i) => ({
       id: A.id, role: A.role,
       cell: cell[i].map(r2), dis: dis[i].map(r3),

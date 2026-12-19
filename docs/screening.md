@@ -230,6 +230,15 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   susceptible; halfway is a rule of thumb, not a test. A line rated low in the trial and high in the nursery
   escaped: the disease never reached it where it grew. When a new race reached the nursery, the report says in how
   many years, because the resistant check's rating then covers years when its R gene did nothing.
+- **What grew in the field last year**: each environment follows either the same crop or a break crop (maize
+  before soybean, canola before wheat, barley before potato, wheat before sugar beet, onions before carrot), and
+  the environment table says which. Following the same crop raises the disease pressure by 40% for white mold and
+  soft rot, which survive in the soil and in crop debris, and by 20% for late blight, which carries over mainly on
+  volunteer tubers and cull piles; it changes nothing for leaf rust, which blows in on the wind, or curly top,
+  which a leafhopper carries in. The chance of following the same crop is 0.3. The 0.3 and the three multipliers
+  are guesses, pointed the way the rotation research points; the difference between the soil-borne diseases and the
+  two that arrive from outside is the part worth learning. The check is the field trial test, which reports the
+  share of fields following the same crop and the mean pressure on both kinds.
 - **How big a trial has to be**: how many environments it would take to tell apart a 5% difference between two
   lines, at this trial's replications and at 6, worked out from the trial's own entry-by-environment and plot
   variances: environments = 2 t² (vGE + vE / reps) / (0.05 × mean)². This is the calculation variety-testing
