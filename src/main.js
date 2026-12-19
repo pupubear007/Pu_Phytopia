@@ -6399,14 +6399,14 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  // summary: one row per entry, mean over all environments
  const usd=F.us.k>5?0:1;
  mkT([T('Entry','參試品系'),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),T('Call','決定')],
-  order.map(e=>{const sw=ftStabShort(e.b),c=ftCall(r,e);return [[name(e),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),String(e.rank),(e.dmean*sc.k).toFixed(sc.d),e.b==null?'—':e.b.toFixed(2)+' '+T(sw[0],sw[1]),c?c[0]:'—'],e.role?'hhCk':null]}),'hhSum');
+  order.map(e=>{const sw=ftStabShort(e.b,e.fit),c=ftCall(r,e);return [[name(e),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),String(e.rank),(e.dmean*sc.k).toFixed(sc.d),e.b==null?'—':e.b.toFixed(2)+' '+T(sw[0],sw[1]),c?c[0]:'—'],e.role?'hhCk':null]}),'hhSum');
  // what each line's call means, and the names of the checks
  // what the calls mean, grouped, and the names of the checks
  const groups=new Map();for(const e of order.filter(e=>!e.role)){const c=ftCall(r,e),k=c[0]+T(' (','（')+c[1]+T(')','）');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(bwName(e.id))}
  const ckN=r.entries.filter(e=>e.role).map(e=>name(e)+T(': ','：')+bwName(e.id)).join(T('; ','；'));
  p(ckN+T('.','。'));
  for(const [k,v] of groups)p(k+T(': ','：')+v.join(T(', ','、'))+T('.','。'));
- p(T(`${sc.short.en}: ${sc.en.toLowerCase()}, averaged over all plots. Stability b is the Finlay–Wilkinson slope: about 1 is average, below 0.85 holds up in poor environments, above 1.15 shines only in good ones`,`${sc.short.zh}：${sc.zh}，所有小區的平均。穩定度 b 是 Finlay–Wilkinson 斜率：約 1 是一般，低於 0.85 表示在差的環境也撐得住，高於 1.15 表示只在好環境突出`)+(r.envs.length<3?T(' (it needs at least 3 environments, so this trial shows —)','（至少要 3 個環境，所以這個試驗顯示 —）'):'')+T('.','。'));
+ p(T(`${sc.short.en}: ${sc.en.toLowerCase()}, averaged over all plots. Stability b is the Finlay–Wilkinson slope: about 1 is average, below 0.85 holds up in poor environments, above 1.15 shines only in good ones; erratic means the slope explains less than half of the entry's ups and downs (fit R² below 0.5), so its yield follows something else, usually disease`,`${sc.short.zh}：${sc.zh}，所有小區的平均。穩定度 b 是 Finlay–Wilkinson 斜率：約 1 是一般，低於 0.85 表示在差的環境也撐得住，高於 1.15 表示只在好環境突出；不規則表示斜率解釋不到一半的起伏（擬合 R² 低於 0.5），產量跟著別的因素走，通常是病害`)+(r.envs.length<3?T(' (it needs at least 3 environments, so this trial shows —)','（至少要 3 個環境，所以這個試驗顯示 —）'):'')+T('.','。'));
  // yield at each location (each location averaged over years)
  const locMean=(e,lid)=>{const v=r.envs.map((x,k)=>x.loc===lid?e.cell[k]:null).filter(x=>x!=null);return v.reduce((s,x)=>s+x,0)/v.length};
  box.append(mk('h5',null,T('Yield at each location (t/ha'+(yrs>1?', averaged over years':'')+')','各地點產量（t/ha'+(yrs>1?'，多年平均':'')+'）')));

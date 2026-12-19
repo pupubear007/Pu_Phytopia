@@ -135,6 +135,11 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
 - The **Finlay–Wilkinson stability slope** b: each entry's yield regressed on the environment index (the environment's
   mean minus the grand mean). Around 1 is average; below 1 the entry holds up in poor environments (often because it
   resists the disease that made them poor); above 1 it needs good environments.
+  Next to it the game computes the fit (R², the share of the entry's ups and downs that the slope explains), as
+  Eberhart and Russell (1966) judge stability on the slope and the scatter together. Below 0.5 the entry is called
+  erratic: its yield follows something other than the environment average, usually disease pressure. 0.5 is a guess,
+  a rule of thumb rather than a test; the field trial test shows the rust-susceptible wheat yield check reads erratic
+  in about 55 to 65% of advanced and elite trials and most other entries in under 20%.
 - A table of environments: weather, disease pressure, mean, coefficient of variation and the best entry. When the best
   entry changes from place to place, that is genotype by environment interaction.
 - The breeder's call: advance a line that beats the check by more than the least significant difference, drop one that

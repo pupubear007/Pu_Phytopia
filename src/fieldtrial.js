@@ -252,6 +252,16 @@ export function analyse(crop, stage, all, envs, y, sv, years) {
   // stability: regress each entry's cell means on the environment index (environment mean − grand mean)
   const idx = em.map(m => m - gm), sxx = idx.reduce((s, v) => s + v * v, 0);
   const slope = i => E >= 3 && sxx > 0 ? idx.reduce((s, v, e) => s + v * (cell[i][e] - entryMean[i]), 0) / sxx : null;
+  /* fit: the share of an entry's variation across environments that the slope explains (R², 0 to 1). Eberhart and
+     Russell (1966) judge stability on the slope and on the scatter around it together; a slope with a poor fit says
+     little. Below 0.5 (a guess, a rule of thumb rather than a test) the entry is called erratic: its yield follows
+     something other than the environment average, usually disease pressure for a susceptible entry. */
+  const fit = i => {
+    const b = slope(i); if (b == null) return null;
+    let ss = 0, res = 0;
+    for (let e = 0; e < E; e++) { const d = cell[i][e] - entryMean[i]; ss += d * d; const q = d - b * idx[e]; res += q * q; }
+    return ss > 0 ? Math.max(0, 1 - res / ss) : null;
+  };
   const ck = 0;   // the yield check is always entry 0
   const order = entryMean.map((m, i) => [m, i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
   const rank = []; order.forEach((i, k) => { rank[i] = k + 1; });
@@ -266,7 +276,7 @@ export function analyse(crop, stage, all, envs, y, sv, years) {
       id: A.id, role: A.role,
       cell: cell[i].map(r2), dis: dis[i].map(r3),
       mean: r2(entryMean[i]), pct: r2(100 * entryMean[i] / entryMean[ck]),
-      rank: rank[i], b: slope(i) == null ? null : r2(slope(i)),
+      rank: rank[i], b: slope(i) == null ? null : r2(slope(i)), fit: fit(i) == null ? null : r2(fit(i)),
       dmean: r3(mean(dis[i])),
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
@@ -289,8 +299,10 @@ export function stabilityWord(b) {
   if (b > 1.15) return ['responsive: shines in good environments, drops in poor ones', '敏感：好環境表現突出，差環境掉很多'];
   return ['average stability', '一般穩定度'];
 }
-/* The same three groups in one word, for the results table (same cut-offs). */
-export function stabilityShort(b) {
+/* The same three groups in one word, for the results table (same cut-offs), plus erratic when the slope fits poorly
+   (fit below 0.5, see analyse). */
+export function stabilityShort(b, fit) {
   if (b == null) return ['', ''];
+  if (fit != null && fit < 0.5) return ['erratic', '不規則'];
   return b < 0.85 ? ['stable', '穩定'] : b > 1.15 ? ['responsive', '敏感'] : ['average', '一般'];
 }

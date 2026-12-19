@@ -47,7 +47,7 @@ for (const crop of Object.keys(FIELD)) {
       `top entry changes between environments in ${(100 * cross).toFixed(0)}% of trials`,
       race ? `new race in ${(100 * race).toFixed(0)}% of environments` : '',
     ].filter(Boolean);
-    const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}`);
+    const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}, erratic ${(100 * mean(res.map(r => r.entries[i].fit != null && r.entries[i].fit < 0.5 ? 1 : 0))).toFixed(0)}%`);
     console.log(`\n${crop} · ${S.en} (${S.locs} locations × ${S.years} years × ${S.reps} reps)\n  ${lines.join('\n  ')}\n  mean % of check and stability slope: ${per.join(' | ')}`);
   }
 }
