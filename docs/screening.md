@@ -98,8 +98,8 @@ percent leaf area rusted on the modified Cobb scale, percent foliage blighted, p
 
 | Number | Value | Why this value | Useful range | How it was checked |
 |---|---|---|---|---|
-| Attainable yield of the check, no disease (t/ha) | soybean 4.1, wheat 5.3, potato 62, sugar beet 80, carrot 48 | Chosen so the check, after the average disease loss in these trials, lands near a typical farm average (below) | about ±30% | Test: the check's mean over 300 trials is within 15% of the farm average (it lands at 92 to 104%) |
-| Typical farm average (t/ha) | soybean 3.2 (about 48 bu/acre), wheat 4.0 (about 60 bu/acre), potato 45 (about 400 cwt/acre), sugar beet 65 (about 29 tons/acre), carrot 38 (about 17 tons/acre) | From memory of United States Department of Agriculture statistics for Minnesota and the United States; not looked up for this | | Not checked against a source |
+| Attainable yield of the check, no disease (t/ha) | soybean 4.5, wheat 4.6, potato 71, sugar beet 90, carrot 60 | Chosen so the check, after the average disease loss in these trials, lands near the farm average (below) | about ±30% | Test: the check's mean over 300 trials is within 15% of the farm average (it lands at 93 to 104%) |
+| United States farm average (t/ha) | soybean 3.5 (50.7 and 53.0 bu/acre), wheat 3.5 (51.2 and 53.3 bu/acre, all wheat), potato 51 (454 and 462 cwt/acre), sugar beet 73 (32.5 and 32.9 tons/acre), carrot 47 (408.5 and 437.7 cwt/acre, fresh and processing) | Average of 2024 and 2025 from United States Department of Agriculture National Agricultural Statistics Service reports (Crop Production 2025 Summary; Crop Production, November 2025; Potatoes 2025 Summary; Vegetables 2025 Summary), looked up on 2026-12-19 | | Looked up; Minnesota runs close to these for soybean, wheat, potato and sugar beet |
 | Plot error (coefficient of variation) | soybean 7%, wheat 8%, potato 11%, sugar beet 7%, carrot 12% | Real variety trials usually report 5 to 10% for soybean, wheat and sugar beet and 8 to 15% for potato and carrot | 0 to 20% (above 20% a trial is thrown out) | Test: the analysed CV comes out at about 6.5 to 12% |
 | Yield loss of a fully susceptible plant at full pressure | white mold 0.5, leaf rust 0.45, late blight 0.6, soft rot 0.35, curly top 0.6 | Guesses inside reported ranges (white mold can halve soybean yield in bad fields; leaf rust epidemics take up to 40 to 50%; unmanaged late blight can take most of a crop, but trial plots usually get some protection; soft rot does most damage in storage) | 0 to 0.9 | Test: lines with resistance and a yield score of 5 of 6 reach about 103 to 140% of the susceptible check on average, depending on crop |
 | Entry-by-location effect (standard deviation) | 4% | A line's lasting adaptation to a place; real effects are often a few percent. The same in every trial, so a line can really suit one place | 0 to 10% | Guess |
@@ -124,8 +124,10 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
 
 ### What the report shows
 
-- A table of entries by location (each location averaged over its years), the mean in t/ha with the United States unit,
-  percent of the yield check, rank, the field disease rating, the stability slope and the breeder's call.
+- A summary table, one row per entry: mean in t/ha, the same mean in the United States unit, percent of the yield
+  check, rank, the field disease rating, the stability slope with one word (stable, average, responsive) and the
+  breeder's call in one word. Under it, the names of the two checks and each call's reason, grouped.
+- A second table of yield at each location (each location averaged over its years), with the location means.
 - The coefficient of variation; the **least significant difference** at 5% for entry means across environments, tested
   against the entry-by-environment mean square with environments treated as random; and **heritability on an
   entry-mean basis**, H² = genetic variance ÷ (genetic variance + entry-by-environment variance ÷ environments + plot
@@ -137,6 +139,9 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   entry changes from place to place, that is genotype by environment interaction.
 - The breeder's call: advance a line that beats the check by more than the least significant difference, drop one that
   is clearly below it, test again when the difference is within the least significant difference.
+- A box with the whole report as tab-separated text, to copy into a spreadsheet.
+- After a preliminary or advanced trial, a button that ticks the lines marked Advance and sets the next stage, so the
+  next trial is one press of Plant the trial away.
 
 Trials are grown without fungicide so disease shows. The last 6 trials are kept with the saved world.
 

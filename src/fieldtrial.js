@@ -31,11 +31,16 @@ const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
 
 /* Per crop.
    mu: attainable yield of the check variety with no disease, in tonnes per hectare (t/ha). Chosen so that the check,
-       after the average disease loss in these trials, lands near farm: a typical Minnesota or United States farm
-       average, from memory of United States Department of Agriculture (USDA) statistics (not looked up for this).
-       tools/fieldtrial_test.mjs checks the check's average against farm. Useful range: about ±30%.
-   farm: that typical farm average in t/ha (soybean about 48 bushels per acre, spring wheat about 60, potato about 400
-       hundredweight per acre, sugar beet about 29 short tons per acre, carrot about 17).
+       after the average disease loss in these trials, lands near farm. tools/fieldtrial_test.mjs checks the check's
+       average against farm (it must stay within 85 to 115%). Useful range: about ±30%.
+   farm: the United States farm average, looked up on 2026-12-19 in United States Department of Agriculture (USDA)
+       National Agricultural Statistics Service reports, average of 2024 and 2025, then turned into t/ha:
+         soybean 50.7 and 53.0 bushels per acre (Crop Production 2025 Summary)            -> 3.5 t/ha
+         all wheat 51.2 and 53.3 bushels per acre (same report)                             -> 3.5 t/ha
+         potato 454 and 462 hundredweight per acre (Potatoes 2025 Summary)                  -> 51 t/ha
+         sugar beet 32.5 and 32.9 short tons per acre (Crop Production, November 2025)      -> 73 t/ha
+         carrot 408.5 and 437.7 hundredweight per acre, fresh and processing (Vegetables 2025 Summary) -> 47 t/ha
+       Minnesota farms run close to these for soybean, wheat (mostly spring wheat), potato and sugar beet.
    cv: plot-to-plot error as a fraction of the mean (the residual coefficient of variation). Real variety trials
        usually report 5 to 10% for soybean, wheat and sugar beet and 8 to 15% for potato and carrot, whose plots
        vary more. Above about 0.2 a trial would be thrown out.
@@ -45,24 +50,26 @@ const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
        protection, so 0.6; bacterial soft rot does most of its damage in storage, so field loss is smaller; curly top
        can kill young beets. Range 0 to 0.9.
    us: how to turn t/ha into the unit United States growers use (1 t/ha = 892.2 lb/acre; a bushel of soybean or
-       wheat is 60 lb, a hundredweight is 100 lb, a short ton is 2000 lb). These are exact conversions. */
+       wheat is 60 lb, a hundredweight is 100 lb, a short ton is 2000 lb). These are exact conversions. Carrot uses
+       hundredweight per acre, the unit the USDA reports it in. */
 export const FIELD = {
-  soy: { mu: 4.1, farm: 3.2, cv: 0.07, loss: 0.5, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
-  wheat: { mu: 5.3, farm: 4.0, cv: 0.08, loss: 0.45, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
-  potato: { mu: 62, farm: 45, cv: 0.11, loss: 0.6, us: { k: 8.922, en: 'cwt/acre', zh: '英擔/英畝' } },
-  beet: { mu: 80, farm: 65, cv: 0.07, loss: 0.6, us: { k: 0.4461, en: 'tons/acre', zh: '短噸/英畝' } },
-  carrot: { mu: 48, farm: 38, cv: 0.12, loss: 0.35, us: { k: 0.4461, en: 'tons/acre', zh: '短噸/英畝' } },
+  soy: { mu: 4.5, farm: 3.5, cv: 0.07, loss: 0.5, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
+  wheat: { mu: 4.6, farm: 3.5, cv: 0.08, loss: 0.45, us: { k: 14.87, en: 'bu/acre', zh: '蒲式耳/英畝' } },
+  potato: { mu: 71, farm: 51, cv: 0.11, loss: 0.6, us: { k: 8.922, en: 'cwt/acre', zh: '英擔/英畝' } },
+  beet: { mu: 90, farm: 73, cv: 0.07, loss: 0.6, us: { k: 0.4461, en: 'tons/acre', zh: '短噸/英畝' } },
+  carrot: { mu: 60, farm: 47, cv: 0.12, loss: 0.35, us: { k: 8.922, en: 'cwt/acre', zh: '英擔/英畝' } },
 };
+
 const DIS = { soy: 'wm', wheat: 'rust', potato: 'blight', carrot: 'rot', beet: 'ctv' };
 
 /* How disease is rated in the field plots (not the greenhouse assay). The game keeps a 0 to 1 severity and shows it
    on each disease's usual field scale. */
 export const FIELD_SCALE = {
-  wm: { en: 'Disease severity index (0 to 100)', zh: '病害嚴重度指數（0 到 100）', k: 100, d: 0 },
-  rust: { en: 'Leaf area rusted, modified Cobb scale (%)', zh: '葉面積罹病率，修正 Cobb 量表（%）', k: 100, d: 0 },
-  blight: { en: 'Foliage blighted (%)', zh: '葉片枯死率（%）', k: 100, d: 0 },
-  rot: { en: 'Roots with soft rot at harvest (%)', zh: '收穫時軟腐根比例（%）', k: 100, d: 0 },
-  ctv: { en: 'Curly top rating (0 to 9)', zh: '捲頂病評分（0 到 9）', k: 9, d: 1 },
+  wm: { en: 'Disease severity index (0 to 100)', zh: '病害嚴重度指數（0 到 100）', short: { en: 'White mold index', zh: '白黴指數' }, k: 100, d: 0 },
+  rust: { en: 'Leaf area rusted, modified Cobb scale (%)', zh: '葉面積罹病率，修正 Cobb 量表（%）', short: { en: 'Rust %', zh: '銹病 %' }, k: 100, d: 0 },
+  blight: { en: 'Foliage blighted (%)', zh: '葉片枯死率（%）', short: { en: 'Blight %', zh: '晚疫病 %' }, k: 100, d: 0 },
+  rot: { en: 'Roots with soft rot at harvest (%)', zh: '收穫時軟腐根比例（%）', short: { en: 'Soft rot %', zh: '軟腐 %' }, k: 100, d: 0 },
+  ctv: { en: 'Curly top rating (0 to 9)', zh: '捲頂病評分（0 到 9）', short: { en: 'Curly top 0–9', zh: '捲頂 0–9' }, k: 9, d: 1 },
 };
 
 /* The trial locations. They are made up, each standing for a kind of place real programs test in.
@@ -281,4 +288,9 @@ export function stabilityWord(b) {
   if (b < 0.85) return ['stable: holds up in poor environments', '穩定：在差的環境也撐得住'];
   if (b > 1.15) return ['responsive: shines in good environments, drops in poor ones', '敏感：好環境表現突出，差環境掉很多'];
   return ['average stability', '一般穩定度'];
+}
+/* The same three groups in one word, for the results table (same cut-offs). */
+export function stabilityShort(b) {
+  if (b == null) return ['', ''];
+  return b < 0.85 ? ['stable', '穩定'] : b > 1.15 ? ['responsive', '敏感'] : ['average', '一般'];
 }
