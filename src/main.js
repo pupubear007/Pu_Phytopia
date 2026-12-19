@@ -6388,6 +6388,12 @@ function ftCall(r,e){const T=hhT,ck=r.entries[0],next=r.stage==='pyt'?T('advance
  if(e.mean-ck.mean>r.lsd)return [T('Advance','晉級'),T('to the ','到')+next+T(': beats the yield check by more than the least significant difference','：比產量對照高出最小顯著差以上'),'adv'];
  if(ck.mean-e.mean>r.lsd)return [T('Drop','淘汰'),T('clearly below the yield check','明顯低於產量對照'),'drop'];
  return [T('Test again','再試一次'),T('not clearly different from the yield check','和產量對照沒有明顯差別'),'test']}
+// quality columns in field trial reports: the trait each crop is bought on, in the unit its buyers use
+const FT_QLAB={soy:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'}},
+ wheat:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'}},
+ potato:{en:'Specific gravity',zh:'比重',f:v=>(1.0988+(v-24.182)/211.04).toFixed(3),how:{en:'tubers weighed in air and under water',zh:'塊莖在空氣中和水中秤重'}},
+ beet:{en:'Sucrose %',zh:'蔗糖 %',f:v=>v.toFixed(1),how:{en:'polarimetry',zh:'旋光法'}},
+ carrot:{en:'Carotenoids mg/100 g',zh:'類胡蘿蔔素 毫克/100 克',f:v=>v.toFixed(1),how:{en:'acetone extract read at 450 nm',zh:'丙酮萃取液在 450 奈米讀數'}}};
 function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.crop],S=FT_STAGES[r.stage],d=ftDis(r.crop),sc=FT_SCALE[d],dp=r.crop==='wheat'||r.crop==='soy'?2:1;
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e};
  const locs=[...new Set(r.envs.map(v=>v.loc))].map(ftLoc),yrs=r.years.length;
@@ -6411,18 +6417,21 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  p(ckN+T('.','。')+T(` Beat check: in how many of the ${nE} environments the entry out-yielded the yield check, so 12/${nE} means 12 of ${nE} (a head-to-head comparison, as seed companies report).`,` 勝過對照：在 ${nE} 個環境中，有幾個環境產量高於產量對照，12/${nE} 就是 ${nE} 個中的 12 個（逐一比較，種子公司常這樣報告）。`));
  for(const [k,v] of groups)p(k+T(': ','：')+v.join(T(', ','、'))+T('.','。'));
  p(T(`${sc.short.en}: ${sc.en.toLowerCase()}, averaged over all plots. Stability b is the Finlay–Wilkinson slope: about 1 is average, below 0.85 holds up in poor environments, above 1.15 shines only in good ones; erratic means the slope explains less than half of the entry's ups and downs (fit R² below 0.5), so its yield follows something else, usually disease`,`${sc.short.zh}：${sc.zh}，所有小區的平均。穩定度 b 是 Finlay–Wilkinson 斜率：約 1 是一般，低於 0.85 表示在差的環境也撐得住，高於 1.15 表示只在好環境突出；不規則表示斜率解釋不到一半的起伏（擬合 R² 低於 0.5），產量跟著別的因素走，通常是病害`)+(r.envs.length<3?T(' (it needs at least 3 environments, so this trial shows —)','（至少要 3 個環境，所以這個試驗顯示 —）'):'')+T('.','。'));
- // maturity and lodging, the agronomic notes beside yield
- {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null;
+ // maturity, lodging and quality: the agronomic and quality notes beside yield
+ {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null,hasQ=ck.q!=null,QL=FT_QLAB[r.crop],beet=r.crop==='beet';
   const hd=r.matWord==='heading';   // reports saved before heading was used keep the word maturity
-  if(hasM){box.append(mk('h5',null,T((hd?'Heading':'Maturity')+(hasL?' and lodging':''),(hd?'抽穗期':'成熟期')+(hasL?'與倒伏':''))));
-   mkT([T('Entry','參試品系'),hd?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Days vs check','比對照早晚（天）'),...(hasL?[T('Lodging 1–9','倒伏 1–9')]:[])],
-    order.map(e=>{const dd=e.mat-ck.mat;return [[name(e),e.mat.toFixed(0),e.role==='yield'?'—':(dd>0?'+':'')+dd.toFixed(1),...(hasL?[e.lod.toFixed(1)]:[])],e.role?'hhCk':null]}),'hhAgro');
-   const late=order.filter(e=>!e.role&&e.mat-ck.mat>1).map(e=>bwName(e.id)),inN=locs.some(L=>L.id==='north'),inS=locs.some(L=>L.id==='south');
+  if(hasM||hasQ){const parts=[...(hasM?[hd?T('Heading','抽穗期'):T('Maturity','成熟期')]:[]),...(hasL?[T('lodging','倒伏')]:[]),...(hasQ?[T('quality','品質')]:[])];
+   let ttl=parts.length>1?parts.slice(0,-1).join(T(', ','、'))+T(' and ','與')+parts[parts.length-1]:parts[0];ttl=ttl[0].toUpperCase()+ttl.slice(1);box.append(mk('h5',null,ttl));
+   mkT([T('Entry','參試品系'),...(hasM?[hd?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Days vs check','比對照早晚（天）')]:[]),...(hasL?[T('Lodging 1–9','倒伏 1–9')]:[]),...(hasQ?[T(QL.en,QL.zh)]:[]),...(hasQ&&beet?[T('Sugar t/ha','糖產量 t/ha')]:[])],
+    order.map(e=>{const dd=hasM?e.mat-ck.mat:0;return [[name(e),...(hasM?[e.mat.toFixed(0),e.role==='yield'?'—':(dd>0?'+':'')+dd.toFixed(1)]:[]),...(hasL?[e.lod.toFixed(1)]:[]),...(hasQ?[QL.f(e.q)]:[]),...(hasQ&&beet?[(e.mean*e.q/100).toFixed(1)]:[])],e.role?'hhCk':null]}),'hhAgro');
+   const late=hasM?order.filter(e=>!e.role&&e.mat-ck.mat>1).map(e=>bwName(e.id)):[],inN=locs.some(L=>L.id==='north'),inS=locs.some(L=>L.id==='south');
    const fl=hasL?Math.round(100*FT_AGRO.lodgeLoss[r.crop]):0;
-   p((hd?T('Days to heading from planting (head out of the boot), as North Dakota wheat trials report it; minus is earlier than the yield check.','抽穗天數從播種算到穗從葉鞘抽出，和北達科他州小麥試驗的報告方式一樣；負數表示比產量對照早。'):T('Days to maturity from planting; minus is earlier than the yield check.','成熟天數從播種算起；負數表示比產量對照早。'))
+   p((hasM?(hd?T('Days to heading from planting (head out of the boot), as North Dakota wheat trials report it; minus is earlier than the yield check.','抽穗天數從播種算到穗從葉鞘抽出，和北達科他州小麥試驗的報告方式一樣；負數表示比產量對照早。'):T('Days to maturity from planting; minus is earlier than the yield check.','成熟天數從播種算起；負數表示比產量對照早。')):'')
+    +(beet?T('Sugar beet trials are dug on a calendar date and report no maturity, so none is shown.','甜菜試驗是在固定日期採收，不記錄成熟期，所以這裡不列。'):'')
     +(hasL?T(` Lodging: 1 none, 9 lying flat; dry fields hardly lodge, wet, lush or irrigated ones and high-yielding plants lodge more. A plot lying flat loses about ${fl}% of yield, less for partial lodging.`,` 倒伏：1 沒有，9 完全倒伏；乾燥的田幾乎不倒，潮濕、茂盛或有灌溉的田和高產植株比較容易倒。整區完全倒伏約少 ${fl}% 產量，部分倒伏少一些。`):'')
-    +(inN?T(` North Pines has a short season: a line later than the check loses about 0.5% of yield per day there${late.length?' ('+late.join(', ')+' here)':''}.`,` 北松生長季短：比對照晚的品系在那裡每晚一天約少 0.5% 產量${late.length?'（這裡是 '+late.join('、')+'）':''}。`):'')
-    +(inS?T(' South Valley has a long season: lines earlier than the check lose about 1% per day there.',' 南谷生長季長：比對照早的品系在那裡每早一天約少 1%。'):''))}}
+    +(hasQ?T(` ${QL.en}: one sample per plot, measured as the quality lab does (${QL.how.en}). High-yield genes dilute it a little, so compare yield and quality together${beet?'; sugar t/ha is root yield times sucrose, the number beet growers are paid on':''}. In the game the environment does not change quality.`,` ${QL.zh}：每個小區取一個樣本，和品質實驗室的方法一樣（${QL.how.zh}）。高產基因會稍微稀釋它，所以要把產量和品質一起看${beet?'；糖產量 t/ha 是根產量乘蔗糖率，甜菜農是按這個拿錢的':''}。遊戲裡環境不會改變品質。`):'')
+    +(hasM&&inN?T(` North Pines has a short season: a line later than the check loses about 0.5% of yield per day there${late.length?' ('+late.join(', ')+' here)':''}.`,` 北松生長季短：比對照晚的品系在那裡每晚一天約少 0.5% 產量${late.length?'（這裡是 '+late.join('、')+'）':''}。`):'')
+    +(hasM&&inS?T(' South Valley has a long season: lines earlier than the check lose about 1% per day there.',' 南谷生長季長：比對照早的品系在那裡每早一天約少 1%。'):''))}}
  // yield at each location (each location averaged over years)
  const locMean=(e,lid)=>{const v=r.envs.map((x,k)=>x.loc===lid?e.cell[k]:null).filter(x=>x!=null);return v.reduce((s,x)=>s+x,0)/v.length};
  box.append(mk('h5',null,T('Yield at each location (t/ha'+(yrs>1?', averaged over years':'')+')','各地點產量（t/ha'+(yrs>1?'，多年平均':'')+'）')));
@@ -6444,8 +6453,8 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  {const d=mk('details',null);d.append(mk('summary',null,T('Copy the results as text (paste into a spreadsheet)','把結果複製成文字（可貼進試算表）')));
   const usd=F.us.k>5?0:1,name=e=>e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id),L=[];
   L.push(T(`${S.en}, ${C.en}`,`${S.zh}，${C.zh}`)+'\t'+locs.length+T(' locations × ',' 個地點 × ')+yrs+T(yrs>1?' years × ':' year × ',' 年 × ')+r.reps+T(' reps',' 重複'));
-  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),r.matWord==='heading'?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Lodging 1–9','倒伏 1–9'),T('Call','決定')].join('\t'));
-  for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'':e.envsAboveCheck+'/'+r.envs.length,e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),e.mat==null?'':e.mat.toFixed(0),e.lod==null?'':e.lod.toFixed(1),c?c[0]:''].join('\t'))}
+  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),r.matWord==='heading'?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Lodging 1–9','倒伏 1–9'),T(FT_QLAB[r.crop].en,FT_QLAB[r.crop].zh),T('Call','決定')].join('\t'));
+  for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'':e.envsAboveCheck+'/'+r.envs.length,e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),e.mat==null?'':e.mat.toFixed(0),e.lod==null?'':e.lod.toFixed(1),e.q==null?'':FT_QLAB[r.crop].f(e.q),c?c[0]:''].join('\t'))}
   L.push(T('CV %','變異係數 %')+'\t'+(r.cv==null?'':r.cv.toFixed(1)));L.push(T('LSD 5% t/ha','最小顯著差 5% t/ha')+'\t'+(r.lsd==null?'':r.lsd.toFixed(dp)));L.push(T('Heritability','遺傳率')+'\t'+(r.h2==null?'':r.h2.toFixed(2)));
   const ta=mk('textarea','hhCopy');ta.readOnly=true;ta.rows=Math.min(14,L.length+1);ta.value=L.join('\n');ta.onfocus=()=>ta.select();d.append(ta);box.append(d)}
  // one click sends the lines marked Advance on to the next stage

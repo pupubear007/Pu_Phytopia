@@ -23,7 +23,7 @@
    in the ranges seen in real variety trials. */
 
 import { BASE_SEEDS, CROP_INFO, phenotype, sampleLine, yieldScore } from './breed.js';
-import { CHECKS, YIELD_CHECK, susceptibility } from './screening.js';
+import { CHECKS, YIELD_CHECK, susceptibility, QUALITY } from './screening.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const gauss = rnd => { let s = 0; for (let i = 0; i < 12; i++) s += rnd(); return s - 6; };  // about normal, mean 0, standard deviation 1
@@ -139,8 +139,12 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
            122 to 133 days (maturity = 95% of pods at mature color); 125 sits in that range. Looked up 2026-12-19.
        wheat 58 days to heading: NDSU 2025 hard red spring wheat trials report days to heading (planting to head
            emergence), 55 to 61 across varieties, not days to maturity; the game shows heading for wheat as they do.
-       potato 110, sugar beet 160, carrot 85 days: from memory, not looked up (a mid-season potato; sugar beet harvest
-           is set by the calendar, so this stands for the time to full sugar; a fresh-market carrot).
+       potato 105 days: the NDSU 2021 fresh market potato trial was harvested 104 to 105 days after planting; that is
+           when the trial was dug, not each variety's maturity, so it stands for a mid-season check.
+       carrot 83 days: NDSU's Oakes 2003 carrot trial harvested fresh-market (cello) carrots 73 to 93 days after seeding;
+           83 is the middle. Processing carrots there ran about 145 days, so this is a fresh-market check.
+       sugar beet: none. Beet trials are dug on a calendar date (the NDSU Oakes 2015 trial ran 145 to 152 days from
+           planting to harvest) and report no maturity, so the game shows none for beet and beet has no season effect.
        Only the difference from the check changes results, so these set the printed numbers.
    perY: days later per yield allele (later varieties fill longer and yield more). spread: each genotype's own amount,
        fixed by a hash of its genes, within ±spread days. With 1.5 and 3, lines with the same yield genes differ by up
@@ -173,15 +177,18 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
            assumption).
        soybean 0.22: induced lodging cut soybean yield by 11 to 32% depending on the stage (Woods and Swearingin 1977,
            Agronomy Journal 69:239-242); 0.22 is the middle. Range of use: 0.1 to 0.6. */
+/* Quality in field trials: each plot's sample is measured as the quality lab does (src/screening.js QUALITY: the same
+   base, the same dilution by yield genes, its sample error sd per plot). The environment does not change quality in
+   the game, a simplification: in real trials wheat protein, for one, runs higher in dry, low-yield years. */
 export const AGRO = {
-  mat: { soy: 125, wheat: 58, potato: 110, beet: 160, carrot: 85 },
+  mat: { soy: 125, wheat: 58, potato: 105, beet: null, carrot: 83 },
   word: { wheat: 'heading' },
   perY: 1.5, spread: 3, noise: 1,
   lodge: { crops: ['soy', 'wheat'], base: 0.12, perY: 0.06, own: 0.12, noise: 0.5, irrigated: ['sand'], irrWet: 1 },
   lodgeLoss: { soy: 0.22, wheat: 0.30 },
 };
 export const SEASON = { north: { late: -0.005, early: 0 }, south: { late: 0, early: 0.01 } };
-const matOf = (crop, g, ckY) => AGRO.mat[crop] + AGRO.perY * (yieldScore(g) - ckY) + AGRO.spread * (2 * hashRnd('mat|' + g)() - 1);
+const matOf = (crop, g, ckY) => AGRO.mat[crop] == null ? 0 : AGRO.mat[crop] + AGRO.perY * (yieldScore(g) - ckY) + AGRO.spread * (2 * hashRnd('mat|' + g)() - 1);
 const lodgeOf = g => AGRO.lodge.base + AGRO.lodge.perY * (yieldScore(g) - 3) + AGRO.lodge.own * (2 * hashRnd('lod|' + g)() - 1);
 const seasonMult = (loc, days) => { const S = SEASON[loc]; if (!S) return 1; return days > 0 ? 1 + S.late * days : 1 + S.early * days; };
 const lodgeField = E => { const w = AGRO.lodge.irrigated.includes(E.loc) ? Math.max(E.wet, AGRO.lodge.irrWet) : E.wet; return 1.6 * (w * E.prod) ** 2; };
@@ -222,7 +229,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
     ...entries.slice(0, MAX_ENTRIES).map(e => ({ id: e.id, role: null, line: e.line }))];
   const g = all.length, locs = LOCATIONS.slice(0, S.locs), r = S.reps;
   const ckG = BASE_SEEDS[fieldChecks(crop)[0].id].g, checkMult = phenotype(crop, ckG).yieldMult, ckY = yieldScore(ckG), ckMat = matOf(crop, ckG, ckY);
-  const lodges = AGRO.lodge.crops.includes(crop);
+  const lodges = AGRO.lodge.crops.includes(crop), hasMat = AGRO.mat[crop] != null, Q = QUALITY[crop];
   const years = Array.from({ length: S.years }, () => drawYear(rnd));
   const envs = [];
   for (let yi = 0; yi < years.length; yi++) for (const loc of locs) {
@@ -232,30 +239,31 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
     envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
-  const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => []));
+  const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []));
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       for (let k = 0; k < r; k++) {
-        let gy = 0, sus = 0, md = 0, lt = 0;
+        let gy = 0, sus = 0, md = 0, lt = 0, qv = 0;
         const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
           const s = E.race && ph.hasR ? 1 - ph.partial : susceptibility(crop, gg);
           const m = matOf(crop, gg, ckY), l = lodges ? clamp(1 + 8 * lodgeOf(gg) * envL, 1, 9) : 1;
-          md += m; lt += l; sus += s;
+          md += m; lt += l; sus += s; if (Q) qv += Q.base + Q.span * (3 - yieldScore(gg)) / 3;
           gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s) * seasonMult(E.loc, m - ckMat) * (1 - lLoss * (l - 1) / 8);
         }
-        gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS;
-        mt[i][e].push(md + AGRO.noise * gauss(rnd));
+        gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS; qv /= RANDOM.PLANTS;
+        if (hasMat) mt[i][e].push(md + AGRO.noise * gauss(rnd));
+        if (Q) qt[i][e].push(qv + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
         y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + F.cv * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
   });
-  return analyse(crop, stage, all, envs, y, sv, years, { mt, lg: lodges ? lg : null });
+  return analyse(crop, stage, all, envs, y, sv, years, { mt: hasMat ? mt : null, lg: lodges ? lg : null, qt: Q ? qt : null });
 }
 
 /* The analysis a breeder would run: entry means per environment and overall, percent of check, the pooled
@@ -337,7 +345,8 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       mean: r2(entryMean[i]), pct: r2(100 * entryMean[i] / entryMean[ck]),
       rank: rank[i], b: slope(i) == null ? null : r2(slope(i)), fit: fit(i) == null ? null : r2(fit(i)),
       dmean: r3(mean(dis[i])),
-      mat: agro ? Math.round(10 * mean(agro.mt[i].flat())) / 10 : null,
+      mat: agro && agro.mt ? Math.round(10 * mean(agro.mt[i].flat())) / 10 : null,
+      q: agro && agro.qt ? Math.round(100 * mean(agro.qt[i].flat())) / 100 : null,
       lod: agro && agro.lg ? Math.round(10 * mean(agro.lg[i].flat())) / 10 : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,

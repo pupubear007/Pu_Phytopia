@@ -4,6 +4,8 @@
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
 import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05 } from '../src/fieldtrial.js';
+import { QUALITY } from '../src/screening.js';
+import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
 let seed = 12345;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -47,8 +49,9 @@ for (const crop of Object.keys(FIELD)) {
       `top entry changes between environments in ${(100 * cross).toFixed(0)}% of trials`,
       race ? `new race in ${(100 * race).toFixed(0)}% of environments` : '',
       res[0].entries[0].lod != null ? want('yield check lodging score (1 to 9) mean', mean(res.map(r => r.entries[0].lod)), 1.5, 3.5) : '',
-      want('yield check maturity minus its typical days (should be within ±3)', mean(res.map(r => r.entries[0].mat)) - AGRO.mat[crop], -3.5, 3.5),
-      `maturity vs the yield check, days: ${res[0].entries.slice(1).map((e, i) => `${e.id} ${(mean(res.map(r => r.entries[i + 1].mat - r.entries[0].mat))).toFixed(1)}`).join(', ')}`,
+      AGRO.mat[crop] == null ? 'no maturity for this crop (as its real trials report none)' : want('yield check maturity minus its typical days (should be within ±3)', mean(res.map(r => r.entries[0].mat)) - AGRO.mat[crop], -3.5, 3.5),
+      (() => { const Q = QUALITY[crop], ck = BASE_SEEDS[res[0].entries[0].id].g, expect = Q.base + Q.span * (3 - yieldScore(ck)) / 3; return want(`yield check quality minus the quality lab's value (${expect.toFixed(2)})`, mean(res.map(r => r.entries[0].q)) - expect, -0.3, 0.3); })(),
+      AGRO.mat[crop] == null ? '' : `maturity vs the yield check, days: ${res[0].entries.slice(1).map((e, i) => `${e.id} ${(mean(res.map(r => r.entries[i + 1].mat - r.entries[0].mat))).toFixed(1)}`).join(', ')}`,
     ].filter(Boolean);
     const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}, erratic ${(100 * mean(res.map(r => r.entries[i].fit != null && r.entries[i].fit < 0.5 ? 1 : 0))).toFixed(0)}%`);
     console.log(`\n${crop} · ${S.en} (${S.locs} locations × ${S.years} years × ${S.reps} reps)\n  ${lines.join('\n  ')}\n  mean % of check and stability slope: ${per.join(' | ')}`);
