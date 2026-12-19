@@ -152,8 +152,8 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
        heading spans 6 days. Range of use: perY 0 to 3, spread 0 to 6.
    noise: plot-to-plot error in the note, standard deviation in days; notes are taken every few days, so 1.
    Season (per location): yield change per day later or earlier than the check. Soybean figures from Michigan State
-       University maturity group trials (looked up 2026-12-19); wheat and potato have their own (see SEASON below);
-       carrot uses the soybean figures because no carrot figures were found; sugar beet has no maturity:
+       University maturity group trials (looked up 2026-12-19); wheat, potato and carrot have their own (see SEASON below);
+       sugar beet has no maturity:
        North Pines (short season): later lines lose 0.5% per day. In the central zone, maturity groups later than the
            best lost about 3 bushels per acre (about 4.5%) per maturity group, and a maturity group is about 8 to 11
            days (Ohio State University relative maturity trials), so about 0.5% per day. Earlier costs nothing there.
@@ -189,9 +189,12 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
        Frontiers in Plant Science 10:298), United States soybean: 90% of samples fell between 33 and 39% protein and
        the environment (site-year) explained over 70% of the variation, so about 1.5 of the about 1.8-point spread.
        They found protein fell only about 0.13 points per tonne per hectare of yield, too small to model here.
-   sugar beet: wetter years lower sucrose, − 1.0 × (wetness − 0.5) points. Direction from Chatterjee (2020, Crops and
-       Soils 53(6)): more September rain went with lower sugar content across North Dakota and Minnesota (r = −0.38),
-       but no size in percentage points was given, so 1.0 (±0.5 at the extremes) is a guess. Range of use 0 to 2.
+   sugar beet: wetter years lower sucrose, − 1.0 × (wetness − 0.5) points, plus a random part with standard deviation
+       0.5 points. Direction from Chatterjee (2020, Crops and Soils 53(6)): more September rain went with lower sugar
+       across North Dakota and Minnesota (r = −0.38, so rain explains only part of it; hence the random part). Size from
+       the NDSU 2025 sugarbeet research report: site means ran from 16.0% (Caledonia) to 18.2% sugar (Averill) around
+       a 17.0% trial mean, and one variety read 17.8% in 2024 against 16.2% in 2020. The two parts together spread
+       environments by about 0.6 points (standard deviation), about 2 points from lowest to highest in an elite trial.
    potato: dry matter falls with water stress either way, − 1.0 × stress + 0.5 points, so 1 point (about 0.005 specific
        gravity) between an average year and the driest or wettest; + 0.5 keeps the long-run average at the lab's value. Direction from the Western Australia Department of Agriculture page on specific gravity (both
        water stress and over-watering lower it); the size is a guess. Range of use 0 to 2 points.
@@ -201,7 +204,7 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
 export const QENV = {
   wheat: (wet) => 1.1 * Math.abs(wet - 0.5) * 2 - 0.5,
   soy: (wet, rnd) => 1.5 * gauss(rnd),
-  beet: (wet) => -1.0 * (wet - 0.5),
+  beet: (wet, rnd) => -1.0 * (wet - 0.5) + 0.5 * gauss(rnd),
   potato: (wet) => -1.0 * Math.abs(wet - 0.5) * 2 + 0.5,
   carrot: (wet, rnd, loc) => loc === 'north' ? -0.8 : 0,
 };
@@ -220,11 +223,15 @@ export const AGRO = {
    potato: at South Valley (long season) a later line keeps bulking, +1.5% per day later and −1.5% per day earlier; at
        North Pines (short season, early frost) a later line is cut off, −1.5% per day later. Tubers bulk about 6 to
        10 hundredweight per acre per day (University of Idaho, Thornton, NDSU Crops Expo 2020), about 1.3 to 2.2% of a
-       450 hundredweight crop; 1.5% sits in that range. Range of use: up to about two weeks. */
+       450 hundredweight crop; 1.5% sits in that range. Range of use: up to about two weeks.
+   carrot: the same shape as potato at 1% per day. NDSU's Oakes 2000 carrot trial harvested the same plots in late
+       July, late August and late September: yield rose about 0.34 short tons per acre per day over that stretch, about
+       1% a day of the 33 to 41 short tons at the last harvest. Range of use: up to about two weeks. */
 export const SEASON = {
   default: { north: { late: -0.005, early: 0 }, south: { late: 0, early: 0.01 } },
   wheat: { north: { late: -0.01, early: 0 }, south: { late: -0.01, early: 0 } },
   potato: { north: { late: -0.015, early: 0 }, south: { late: 0.015, early: 0.015 } },
+  carrot: { north: { late: -0.01, early: 0 }, south: { late: 0.01, early: 0.01 } },
 };
 const matOf = (crop, g, ckY) => AGRO.mat[crop] == null ? 0 : AGRO.mat[crop] + AGRO.perY * (yieldScore(g) - ckY) + AGRO.spread * (2 * hashRnd('mat|' + g)() - 1);
 const lodgeOf = g => AGRO.lodge.base + AGRO.lodge.perY * (yieldScore(g) - 3) + AGRO.lodge.own * (2 * hashRnd('lod|' + g)() - 1);
