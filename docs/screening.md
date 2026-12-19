@@ -212,6 +212,19 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   erratic: its yield follows something other than the environment average, usually disease pressure. 0.5 is a guess,
   a rule of thumb rather than a test; the field trial test shows the rust-susceptible wheat yield check reads erratic
   in about 55 to 65% of advanced and elite trials and most other entries in under 20%.
+- **What a line has to clear besides yield**: the report marks a line that lodges more than 1 point worse than the
+  yield check on the 1 to 9 scale, comes in more than 5 days later than it, carries quality more than one standard
+  deviation of the quality lab's own test below it, falls into the crop's lowest market band while the check does
+  not, or reads susceptible in the disease nursery. A release committee turns down a high-yielding line for any of
+  these, so the report names them instead of judging on yield alone. The 1 point is a guess (one step on that scale
+  is a difference anyone walking the plot would see) and so is the 5 days, though a soybean maturity group spans
+  about 7 to 10 days, so a line 5 days later than the check already belongs with the next group. The quality
+  yardstick is the lab's own standard deviation, and the market bands are the ones each crop's quality lab already
+  uses (soybean protein 39%, wheat protein 12.5%, potato dry matter for specific gravity 1.080, sugar beet sucrose
+  15.5%, carrot carotenoids 8 mg per 100 g). In the test runs most lines of most crops have nothing marked against
+  them; carrot is the exception, because the yield genes dilute carotenoids enough to drop a high-yielding line
+  below the band, which is the trade-off that crop really has. Nothing here blocks a release; it is what the
+  committee would ask about.
 - **The disease nursery**: each entry's rating there beside its rating in the trial, and, where the crop has a
   resistant check, how it reads. Below halfway between the two checks counts as resistant and above it as
   susceptible; halfway is a rule of thumb, not a test. A line rated low in the trial and high in the nursery

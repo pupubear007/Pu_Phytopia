@@ -162,6 +162,21 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
    the same new races as that location does in that year. */
 export const NURSERY = { stages: ['ayt', 'elite'], P: 0.9, reps: 2 };
 
+/* What a variety has to clear besides yield. A release committee turns down a high-yielding line that lodges, comes
+   in too late for the area, grades badly or has no resistance left, so the report marks these against each line.
+   lodge 1: points worse than the yield check on the 1 to 9 lodging scale. A guess: one whole point on that scale is
+       a step anyone walking the plot would see, and the scale runs 1 (standing) to 9 (flat).
+   matLate 5: days later than the yield check. A soybean maturity group spans about 7 to 10 days, so a line more than
+       5 days later than the check belongs in the next group and no longer suits the same farms; the same number is
+       used for wheat heading, where it is a guess.
+   Quality: the floor is each crop's own lowest market band, the one its quality lab already names (soybean protein
+       39%, wheat protein 12.5%, potato dry matter for specific gravity 1.080, sugar beet sucrose 15.5%, carrot
+       carotenoids 8 mg per 100 g).
+   Disease: the line reads susceptible in the disease nursery, which means above halfway between the two checks.
+   These are reservations, not a refusal: the report names them and the release check asks for an elite trial with
+   none of them. */
+export const STD = { lodge: 1, matLate: 5 };
+
 /* Maturity and lodging, the two agronomic notes every yield trial report carries beside yield.
    mat: the yield check's days from planting, by crop.
        soybean 125 days to maturity: North Dakota State University (NDSU) 2025 soybean variety trials, Gardner, report
@@ -383,6 +398,25 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
     { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null });
   r2.dropped = dropped;
   r2.nursery = nursery;
+  // what each line has to clear besides yield
+  {
+    const ck = r2.entries.find(e => e.role === 'yield') || r2.entries[0];
+    const rs = r2.entries.find(e => e.role === 'resistant');
+    const nd = nursery ? Object.fromEntries(nursery.rate.map(x => [x.id, x.dis])) : null;
+    const half = nd && rs && nd[ck.id] != null && nd[rs.id] != null ? (nd[ck.id] + nd[rs.id]) / 2 : null;
+    for (const e of r2.entries) {
+      const f = [];
+      if (!e.role) {
+        if (e.lod != null && ck.lod != null && e.lod - ck.lod > STD.lodge) f.push('lodge');
+        if (e.mat != null && ck.mat != null && e.mat - ck.mat > STD.matLate) f.push('mat');
+        if (e.q != null && ck.q != null && Q && ck.q - e.q > Q.sd) f.push('qual');
+        if (e.q != null && Q && Q.floor != null && e.q < Q.floor && ck.q >= Q.floor) f.push('grade');
+        if (half != null && nd[e.id] != null && nd[e.id] >= half) f.push('dis');
+      }
+      e.flags = f;
+    }
+  }
+
   return r2;
 }
 
