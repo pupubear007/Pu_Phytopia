@@ -6362,6 +6362,7 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
   T('Coefficient of variation (CV): plot error as a percent of the mean. Real variety trials usually run 5 to 15%; above about 20% a trial is not trusted.','變異係數（CV）：小區誤差佔平均的百分比。真正的品種試驗通常是 5% 到 15%；超過約 20% 的試驗就不可信。'),
   T('Heritability on an entry-mean basis: the share of the differences among lines that is genetic, after removing the environment and plot error. Near 1, selecting on these means works well; near 0, the differences are mostly noise.','以品系平均計算的遺傳率：品系之間的差異，扣掉環境和小區誤差後，屬於遺傳的比例。接近 1，用這些平均來選拔很有效；接近 0，差異大多是雜訊。'),
   T('Stability (b, the Finlay–Wilkinson slope): each entry\'s yield regressed on the mean of all entries in each environment. Around 1 is average; below 1 the entry holds up in poor environments; above 1 it needs good ones.','穩定度（b，Finlay–Wilkinson 斜率）：把每個品系在各環境的產量，對該環境所有品系的平均做迴歸。接近 1 是一般；小於 1 表示在差的環境也撐得住；大於 1 表示需要好環境。'),
+  T('Besides yield: a variety also has to stand up, come in at the right time, grade well and keep its resistance. A line that lodges a point worse than the check on the 1 to 9 scale, comes in more than 5 days later, falls below the check or below the crop\'s lowest market band for quality, or reads susceptible in the nursery, is marked, because a release committee would ask about it.','產量以外：一個品種還要不倒伏、成熟期合適、分級好、保持抗病。品系如果倒伏比對照重 1 分（1 到 9 分制）、晚熟超過 5 天、品質低於對照或掉到該作物最低的市場等級、或在接種圃判讀為感病，就會被標出來，因為品種審查會問這些。'),
   T('Disease nursery: a small inoculated planting beside the advanced and elite trials, ringed with spreader rows of a susceptible variety, scored for disease and never weighed. Every entry meets heavy disease there every year, so a line that looks clean in the trial only because disease never reached it shows its true level.','病害接種圃：在高級和菁英試驗旁邊的一小塊接種田，四周種感病品種當傳播行，只評病、不秤產量。每個參試品系每年都會在那裡遇到強的病害壓力，所以在試驗裡因為沒遇到病而看起來乾淨的品系，在這裡會現出原形。'),
   T('New races: rust and late blight populations change, and a single R gene can stop working. In some trial environments a new race appears that the Lr or Rpi gene does not stop, which is why breeders stack R genes with partial resistance.','新生理小種：鏽病和晚疫病的族群會變，單一 R 基因可能失效。有些試驗環境會出現 Lr 或 Rpi 基因擋不住的新生理小種，所以育種家會把 R 基因和部分抗性疊在一起。'),
   T('Units: yields are in tonnes per hectare (t/ha), with the United States unit beside it: bushels per acre for soybean and wheat, hundredweight (100 lb) per acre for potato, short tons per acre for sugar beet and carrot.','單位：產量用每公頃公噸（t/ha），旁邊附美國單位：黃豆和小麥用每英畝蒲式耳，馬鈴薯用每英畝英擔（100 磅），甜菜和胡蘿蔔用每英畝短噸。')])}
@@ -6467,6 +6468,18 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
        if(S.early>0)bits.push(T(`an earlier line loses about ${pc(S.early)}% per day`,`早熟品系每早一天約少 ${pc(S.early)}%`));
        if(bits.length)out.push(T(` ${en}: ${bits.join(' and ')} there`,` ${zh}：${bits.join('，')}`)+(L==='north'&&S.late<0&&late.length?T(' ('+late.join(', ')+' here)','（這裡是 '+late.join('、')+'）'):'')+T('.','。'))};
       if(inN)say('north','North Pines has a short season','北松生長季短');if(inS)say('south',r.crop==='wheat'?'South Valley is warm':'South Valley has a long season',r.crop==='wheat'?'南谷溫暖':'南谷生長季長');return out.join('')})()))}}
+ // what the lines have to clear besides yield
+ {const ckE=r.entries.find(e=>e.role==='yield')||r.entries[0],QL=FT_QLAB[r.crop],Q=QUALITY[r.crop];
+  const say=e=>{const out=[];
+   if(e.flags.includes('lodge'))out.push(T(`lodges ${(e.lod-ckE.lod).toFixed(1)} points worse than the check`,`倒伏比對照重 ${(e.lod-ckE.lod).toFixed(1)} 分`));
+   if(e.flags.includes('mat'))out.push(T(`${r.matWord==='heading'?'heads':'matures'} ${(e.mat-ckE.mat).toFixed(0)} days later than the check`,`比對照晚 ${(e.mat-ckE.mat).toFixed(0)} 天${r.matWord==='heading'?'抽穗':'成熟'}`));
+   if(e.flags.includes('qual'))out.push(T(`${QL.en.toLowerCase()} is ${QL.f(ckE.q-e.q)} below the check`,`${QL.zh}比對照低 ${QL.f(ckE.q-e.q)}`));
+   if(e.flags.includes('grade')&&Q&&Q.grade)out.push(T(`grades as: ${Q.grade(e.q)[0].toLowerCase().replace(/: /,', ')}`,`分級為：${Q.grade(e.q)[1].replace(/：/,'，')}`));
+   if(e.flags.includes('dis'))out.push(T('reads susceptible in the disease nursery','在病害接種圃判讀為感病'));
+   return out};
+  const res=order.filter(e=>!e.role&&e.flags&&e.flags.length);
+  if(res.length)p(T('A release committee would ask about these, even where the yield is good: ','就算產量不錯，品種審查也會問這些：')+res.map(e=>bwName(e.id)+T(' (','（')+say(e).join(T('; ','；'))+T(')','）')).join(T(', ','、'))+T('. A variety has to be as good as the check on lodging, on when it comes in, on grade and on resistance, not only on yield.','。一個品種除了產量，在倒伏、早晚、分級和抗病上也要不輸對照。'));
+  else if(order.some(e=>!e.role&&e.flags))p(T('Nothing to hold against these lines besides yield: none lodges a point worse than the check, comes in more than 5 days later, grades below it or reads susceptible in the nursery.','除了產量以外，這些品系沒有明顯的缺點：沒有一個倒伏比對照重 1 分、晚 5 天以上、分級比對照差，或在接種圃判讀為感病。'));}
  // yield at each location (each location averaged over years)
  const locMean=(e,lid)=>{const v=r.envs.map((x,k)=>x.loc===lid?e.cell[k]:null).filter(x=>x!=null);return v.reduce((s,x)=>s+x,0)/v.length};
  box.append(mk('h5',null,T('Yield at each location (t/ha'+(yrs>1?', averaged over years':'')+')','各地點產量（t/ha'+(yrs>1?'，多年平均':'')+'）')));

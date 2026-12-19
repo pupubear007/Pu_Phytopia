@@ -53,6 +53,13 @@ for (const crop of Object.keys(FIELD)) {
       (() => { const Q = QUALITY[crop], ck = BASE_SEEDS[res[0].entries[0].id].g, expect = Q.base + Q.span * (3 - yieldScore(ck)) / 3; return want(`yield check quality minus the quality lab's value (${expect.toFixed(2)})`, mean(res.map(r => r.entries[0].q)) - expect, -0.3, 0.3); })(),
       res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
       (() => {
+        const fl = {}; let n = 0, clean = 0;
+        for (const r of res) for (const e of r.entries) { if (e.role || !e.flags) continue; n++; if (!e.flags.length) clean++; for (const f of e.flags) fl[f] = (fl[f] || 0) + 1; }
+        if (!n) return '';
+        return `entries with nothing against them besides yield ${(100 * clean / n).toFixed(0)}%` +
+          (Object.keys(fl).length ? `; marked for ${Object.entries(fl).map(([k, v]) => `${k} ${(100 * v / n).toFixed(0)}%`).join(', ')}` : '');
+      })(),
+      (() => {
         const nu = res.map(r => r.nursery).filter(Boolean);
         if (!nu.length) return STAGES[st] && ['ayt', 'elite'].includes(st) ? 'NO NURSERY (expected one)' : '';
         const nd = i => mean(nu.map(n => n.rate[i].dis));

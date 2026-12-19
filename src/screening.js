@@ -138,6 +138,7 @@ export function plantYield(crop, g, env = 1, sick = false, rnd = Math.random) {
 /* Quality (nutrient) traits. High-yield genes dilute them a little: a real trade-off breeders watch for. */
 export const QUALITY = {
   soy: {
+    floor: 39,   // below this the lowest band of grade() applies: soybean meal buyers pay less
     en: 'Seed protein and oil', zh: '種子蛋白質和油脂', unit: '% protein', base: 41, span: 3.5, sd: 0.6,
     extra: { en: 'oil', zh: '油脂', unit: '% oil', base: 20, span: -1.2 },
     comp: { en: '100-seed weight', zh: '百粒重', unit: 'g', base: 16, k: 2.5 },
@@ -145,24 +146,28 @@ export const QUALITY = {
     grade: v => v >= 42 ? ['High protein, good for food and feed markets', '高蛋白，適合食品和飼料市場'] : v >= 39 ? ['Typical protein', '一般蛋白質'] : ['Low protein: buyers of soybean meal pay less', '蛋白質偏低：豆粕買家出價較低'],
   },
   wheat: {
+    floor: 12.5, // below this the lowest band of grade() applies: the grain is sold at a discount
     en: 'Grain protein', zh: '穀粒蛋白質', unit: '% protein', base: 14, span: 2, sd: 0.4,
     comp: { en: 'thousand-kernel weight', zh: '千粒重', unit: 'g', base: 32, k: 5 },
     method: { en: 'Ground or whole grain is measured by near-infrared spectroscopy (NIR), calibrated against nitrogen by the Kjeldahl or Dumas method times 5.7. Protein decides bread quality, and hard red spring wheat from Minnesota is paid more above 14%.', zh: '把磨碎或整粒的穀粒用近紅外光譜（NIR）量，以 Kjeldahl 或 Dumas 法測氮乘 5.7 來校正。蛋白質決定麵包品質，明尼蘇達的硬紅春麥超過 14% 能賣更好的價錢。' },
     grade: v => v >= 14 ? ['Premium protein for bread flour', '高蛋白，適合麵包粉'] : v >= 12.5 ? ['Standard protein', '標準蛋白質'] : ['Low protein: sold at a discount', '蛋白質偏低：要打折賣'],
   },
   potato: {
+    floor: 20.2, // dry matter for specific gravity 1.080, the minimum chip and fry processors want
     en: 'Tuber dry matter', zh: '塊莖乾物質', unit: '% dry matter', base: 21.5, span: 2.5, sd: 0.7,
     comp: { en: 'tubers per plant', zh: '每株塊莖數', unit: '', base: 9, k: 3 },
     method: { en: 'Specific gravity: weigh about 3 kg of tubers in air and again under water; specific gravity = weight in air ÷ (weight in air − weight in water). Dry matter (%) ≈ 24.18 + 211.04 × (specific gravity − 1.0988). Chip and fry processors want a specific gravity of 1.080 or more.', zh: '比重法：秤約 3 公斤塊莖在空氣中和在水中的重量；比重 = 空氣中重 ÷（空氣中重 − 水中重）。乾物質（%）≈ 24.18 + 211.04 ×（比重 − 1.0988）。洋芋片和薯條加工廠要比重 1.080 以上。' },
     grade: v => { const sg = 1.0988 + (v - 24.182) / 211.04; return sg >= 1.08 ? [`Specific gravity ${sg.toFixed(3)}: good for chips and fries`, `比重 ${sg.toFixed(3)}：適合洋芋片和薯條`] : [`Specific gravity ${sg.toFixed(3)}: better for the fresh market`, `比重 ${sg.toFixed(3)}：比較適合鮮食市場`]; },
   },
   beet: {
+    floor: 15.5, // below this the lowest band of grade() applies: low sugar
     en: 'Root sugar (sucrose)', zh: '根部糖分（蔗糖）', unit: '% sucrose', base: 17, span: 1.6, sd: 0.5,
     comp: { en: 'root weight', zh: '根重', unit: 'g', base: 900, k: 350 },
     method: { en: 'Sugar beet factories measure sucrose by polarimetry: a clear extract of ground root (brei) rotates polarized light in proportion to its sugar. In the field, a handheld refractometer gives a quick reading in degrees Brix (total dissolved solids).', zh: '糖廠用旋光法測蔗糖：磨碎的根漿萃取液會讓偏振光旋轉，旋轉量和糖分成正比。在田間可以用手持折射計快速量 Brix 度（總可溶性固形物）。' },
     grade: v => v >= 17 ? ['High sugar: paid more per ton', '高糖：每噸價格較高'] : v >= 15.5 ? ['Typical sugar', '一般糖分'] : ['Low sugar', '糖分偏低'],
   },
   carrot: {
+    floor: 8,    // below this the lowest band of grade() applies: pale roots, less provitamin A
     en: 'Root carotenoids', zh: '根部類胡蘿蔔素', unit: 'mg per 100 g', zhUnit: '毫克/100 克', base: 9, span: 1.8, sd: 0.7,
     comp: { en: 'root length', zh: '根長', unit: 'cm', base: 18, k: 3 },
     method: { en: 'Grind root tissue in acetone to pull out the orange pigments, then read the extract in a spectrophotometer at 450 nm (the colour beta-carotene absorbs). Labs confirm beta-carotene by high-performance liquid chromatography (HPLC). Beta-carotene is the main source of vitamin A in carrots.', zh: '把根組織和丙酮一起磨碎萃取橙色色素，再用分光光度計在 450 奈米（β-胡蘿蔔素吸收的顏色）讀數。實驗室用高效液相層析（HPLC）確認 β-胡蘿蔔素。β-胡蘿蔔素是胡蘿蔔維生素 A 的主要來源。' },
