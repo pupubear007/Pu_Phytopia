@@ -151,9 +151,9 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
        to 6 days and very different ones by about 15. Check: the NDSU soybean trial above spans 11 days and NDSU wheat
        heading spans 6 days. Range of use: perY 0 to 3, spread 0 to 6.
    noise: plot-to-plot error in the note, standard deviation in days; notes are taken every few days, so 1.
-   Season (per location): yield change per day later or earlier than the check, from Michigan State University
-       soybean maturity group trials (looked up 2026-12-19), applied to every crop because no comparable figures were
-       found for the others:
+   Season (per location): yield change per day later or earlier than the check. Soybean figures from Michigan State
+       University maturity group trials (looked up 2026-12-19); wheat and potato have their own (see SEASON below);
+       carrot uses the soybean figures because no carrot figures were found; sugar beet has no maturity:
        North Pines (short season): later lines lose 0.5% per day. In the central zone, maturity groups later than the
            best lost about 3 bushels per acre (about 4.5%) per maturity group, and a maturity group is about 8 to 11
            days (Ohio State University relative maturity trials), so about 0.5% per day. Earlier costs nothing there.
@@ -195,12 +195,15 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
    potato: dry matter falls with water stress either way, − 1.0 × stress + 0.5 points, so 1 point (about 0.005 specific
        gravity) between an average year and the driest or wettest; + 0.5 keeps the long-run average at the lab's value. Direction from the Western Australia Department of Agriculture page on specific gravity (both
        water stress and over-watering lower it); the size is a guess. Range of use 0 to 2 points.
-   carrot: no change; no source with a direction or size was found. */
+   carrot: carotenoids are 0.8 mg per 100 g lower at cool North Pines. Direction from Banga, de Bruyn and Smeets (1955,
+       Euphytica 4:183-189): carrots grown at 8 °C had lower total carotenoids than at 18 °C; the size is a guess
+       (about a tenth of the lab's value). Range of use 0 to 2. */
 export const QENV = {
   wheat: (wet) => 1.1 * Math.abs(wet - 0.5) * 2 - 0.5,
   soy: (wet, rnd) => 1.5 * gauss(rnd),
   beet: (wet) => -1.0 * (wet - 0.5),
   potato: (wet) => -1.0 * Math.abs(wet - 0.5) * 2 + 0.5,
+  carrot: (wet, rnd, loc) => loc === 'north' ? -0.8 : 0,
 };
 export const AGRO = {
   mat: { soy: 125, wheat: 58, potato: 105, beet: null, carrot: 83 },
@@ -209,10 +212,23 @@ export const AGRO = {
   lodge: { crops: ['soy', 'wheat'], base: 0.12, perY: 0.06, own: 0.12, noise: 0.5, irrigated: ['sand'], irrWet: 1 },
   lodgeLoss: { soy: 0.22, wheat: 0.30 },
 };
-export const SEASON = { north: { late: -0.005, early: 0 }, south: { late: 0, early: 0.01 } };
+/* SEASON by crop. default: the soybean figures above.
+   wheat: a line heading later than the check loses 1% per day at North Pines and South Valley; earlier costs nothing.
+       University of Minnesota Extension (planting date for small grains): spring wheat yields fell about 1% per day of
+       planting delay past the optimum, as later development meets heat. A line that heads a day later is treated as
+       the same delay (an assumption). Range of use: up to about two weeks.
+   potato: at South Valley (long season) a later line keeps bulking, +1.5% per day later and −1.5% per day earlier; at
+       North Pines (short season, early frost) a later line is cut off, −1.5% per day later. Tubers bulk about 6 to
+       10 hundredweight per acre per day (University of Idaho, Thornton, NDSU Crops Expo 2020), about 1.3 to 2.2% of a
+       450 hundredweight crop; 1.5% sits in that range. Range of use: up to about two weeks. */
+export const SEASON = {
+  default: { north: { late: -0.005, early: 0 }, south: { late: 0, early: 0.01 } },
+  wheat: { north: { late: -0.01, early: 0 }, south: { late: -0.01, early: 0 } },
+  potato: { north: { late: -0.015, early: 0 }, south: { late: 0.015, early: 0.015 } },
+};
 const matOf = (crop, g, ckY) => AGRO.mat[crop] == null ? 0 : AGRO.mat[crop] + AGRO.perY * (yieldScore(g) - ckY) + AGRO.spread * (2 * hashRnd('mat|' + g)() - 1);
 const lodgeOf = g => AGRO.lodge.base + AGRO.lodge.perY * (yieldScore(g) - 3) + AGRO.lodge.own * (2 * hashRnd('lod|' + g)() - 1);
-const seasonMult = (loc, days) => { const S = SEASON[loc]; if (!S) return 1; return days > 0 ? 1 + S.late * days : 1 + S.early * days; };
+const seasonMult = (crop, loc, days) => { const S = (SEASON[crop] || SEASON.default)[loc]; if (!S) return 1; return days > 0 ? 1 + S.late * days : 1 + S.early * days; };
 const lodgeField = E => { const w = AGRO.lodge.irrigated.includes(E.loc) ? Math.max(E.wet, AGRO.lodge.irrWet) : E.wet; return 1.6 * (w * E.prod) ** 2; };
 
 /* A fixed random number per (entry, location), so an entry's local adaptation is the same in every trial. */
@@ -258,7 +274,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
     const Y = years[yi], wet = clamp(Y.wet + 0.3 * (rnd() - 0.5), 0, 1);
     const prod = loc.prod * Y.prod * (1 - 0.3 * loc.dry * clamp((0.4 - wet) / 0.4, 0, 1)) * (1 - 0.2 * loc.wet * clamp((wet - 0.75) / 0.25, 0, 1));
     const RS = RACE_SHIFT[d], race = !!(RS && C.rGene && rnd() < (loc.id === 'south' ? RS.south : RS.other));
-    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race, qs: QENV[crop] ? QENV[crop](wet, rnd) : 0 });
+    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race, qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []));
@@ -274,7 +290,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
           const s = E.race && ph.hasR ? 1 - ph.partial : susceptibility(crop, gg);
           const m = matOf(crop, gg, ckY), l = lodges ? clamp(1 + 8 * lodgeOf(gg) * envL, 1, 9) : 1;
           md += m; lt += l; sus += s; if (Q) qv += Q.base + Q.span * (3 - yieldScore(gg)) / 3;
-          gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s) * seasonMult(E.loc, m - ckMat) * (1 - lLoss * (l - 1) / 8);
+          gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s) * seasonMult(crop, E.loc, m - ckMat) * (1 - lLoss * (l - 1) / 8);
         }
         gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS; qv /= RANDOM.PLANTS;
         if (hasMat) mt[i][e].push(md + AGRO.noise * gauss(rnd));

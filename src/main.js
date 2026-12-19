@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6430,8 +6430,13 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
     +(beet?T('Sugar beet trials are dug on a calendar date and report no maturity, so none is shown.','甜菜試驗是在固定日期採收，不記錄成熟期，所以這裡不列。'):'')
     +(hasL?T(` Lodging: 1 none, 9 lying flat; dry fields hardly lodge, wet, lush or irrigated ones and high-yielding plants lodge more. A plot lying flat loses about ${fl}% of yield, less for partial lodging.`,` 倒伏：1 沒有，9 完全倒伏；乾燥的田幾乎不倒，潮濕、茂盛或有灌溉的田和高產植株比較容易倒。整區完全倒伏約少 ${fl}% 產量，部分倒伏少一些。`):'')
     +(hasQ?T(` ${QL.en}: one sample per plot, measured as the quality lab does (${QL.how.en}). High-yield genes dilute it a little, so compare yield and quality together${beet?'; sugar t/ha is root yield times sucrose, the number beet growers are paid on':''}. ${QL.env.en}`,` ${QL.zh}：每個小區取一個樣本，和品質實驗室的方法一樣（${QL.how.zh}）。高產基因會稍微稀釋它，所以要把產量和品質一起看${beet?'；糖產量 t/ha 是根產量乘蔗糖率，甜菜農是按這個拿錢的':''}。${QL.env.zh}`):'')
-    +(hasM&&inN?T(` North Pines has a short season: a line later than the check loses about 0.5% of yield per day there${late.length?' ('+late.join(', ')+' here)':''}.`,` 北松生長季短：比對照晚的品系在那裡每晚一天約少 0.5% 產量${late.length?'（這裡是 '+late.join('、')+'）':''}。`):'')
-    +(hasM&&inS?T(' South Valley has a long season: lines earlier than the check lose about 1% per day there.',' 南谷生長季長：比對照早的品系在那裡每早一天約少 1%。'):''))}}
+    +((()=>{if(!hasM)return '';const SS=FT_SEASON[r.crop]||FT_SEASON.default,pc=v=>(Math.abs(v)*100).toFixed(1).replace(/\.0$/,''),out=[];
+      const say=(L,en,zh)=>{const S=SS[L];if(!S)return;const bits=[];
+       if(S.late<0)bits.push(T(`a line later than the check loses about ${pc(S.late)}% of yield per day`,`比對照晚的品系每晚一天約少 ${pc(S.late)}% 產量`));
+       if(S.late>0)bits.push(T(`a later line gains about ${pc(S.late)}% per day`,`晚熟品系每晚一天約多 ${pc(S.late)}%`));
+       if(S.early>0)bits.push(T(`an earlier line loses about ${pc(S.early)}% per day`,`早熟品系每早一天約少 ${pc(S.early)}%`));
+       if(bits.length)out.push(T(` ${en}: ${bits.join(' and ')} there`,` ${zh}：${bits.join('，')}`)+(L==='north'&&S.late<0&&late.length?T(' ('+late.join(', ')+' here)','（這裡是 '+late.join('、')+'）'):'')+T('.','。'))};
+      if(inN)say('north','North Pines has a short season','北松生長季短');if(inS)say('south',r.crop==='wheat'?'South Valley is warm':'South Valley has a long season',r.crop==='wheat'?'南谷溫暖':'南谷生長季長');return out.join('')})()))}}
  // yield at each location (each location averaged over years)
  const locMean=(e,lid)=>{const v=r.envs.map((x,k)=>x.loc===lid?e.cell[k]:null).filter(x=>x!=null);return v.reduce((s,x)=>s+x,0)/v.length};
  box.append(mk('h5',null,T('Yield at each location (t/ha'+(yrs>1?', averaged over years':'')+')','各地點產量（t/ha'+(yrs>1?'，多年平均':'')+'）')));
