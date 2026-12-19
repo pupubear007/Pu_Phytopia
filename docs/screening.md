@@ -202,6 +202,19 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
   erratic: its yield follows something other than the environment average, usually disease pressure. 0.5 is a guess,
   a rule of thumb rather than a test; the field trial test shows the rust-susceptible wheat yield check reads erratic
   in about 55 to 65% of advanced and elite trials and most other entries in under 20%.
+- **Where the interaction lies**: the genotype by environment interaction split into a part between locations, a
+  part between years and a part that needs both, with one line saying whether more locations or more years would
+  sort the lines out faster. Comstock and Moll (1963) set the split out and programs use it to choose how many
+  locations and years to run: what lies between locations repeats from year to year, so a line can be recommended
+  for particular places, while what lies between years does not repeat. The components come from the entry by
+  location, entry by year and three-way mean squares, on the same entries as the heritability, and only from the
+  locations that have every year of the trial, so a dropped environment takes its location out of the split. The
+  game says "more locations" or "more years" only when one part is half as big again as the other (1.5 is a guess,
+  a rule of thumb: these are estimates and a small difference between them means little). In the game's own trials
+  the location part is usually the bigger one, because its locations differ a lot in season length and in how much
+  disease they get; in a real program whose locations all sit in one region, the year part is often the bigger.
+- **Furthest ahead of the yield check**: for each of your lines, the location where it is furthest above the check,
+  counting only locations where it beat the check in every year of the trial, so one good year cannot produce it.
 - A table of environments: weather, disease pressure, mean, coefficient of variation and the best entry. When the best
   entry changes from place to place, that is genotype by environment interaction.
 - Under it, the environments dropped before the analysis, each with its location, year and reason, and the heading of

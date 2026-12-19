@@ -52,6 +52,15 @@ for (const crop of Object.keys(FIELD)) {
       AGRO.mat[crop] == null ? 'no maturity for this crop (as its real trials report none)' : want('yield check maturity minus its typical days (should be within ±3)', mean(res.map(r => r.entries[0].mat)) - AGRO.mat[crop], -3.5, 3.5),
       (() => { const Q = QUALITY[crop], ck = BASE_SEEDS[res[0].entries[0].id].g, expect = Q.base + Q.span * (3 - yieldScore(ck)) / 3; return want(`yield check quality minus the quality lab's value (${expect.toFixed(2)})`, mean(res.map(r => r.entries[0].q)) - expect, -0.3, 0.3); })(),
       res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
+      (() => {
+        const sp = res.map(r => r.split).filter(Boolean);
+        if (!sp.length) return S.years > 1 ? 'interaction split: none (no location had every year)' : '';
+        const sum = sp.map(v => v.pGl + v.pGy + v.pRest), add = {};
+        for (const v of sp) add[v.add] = (add[v.add] || 0) + 1;
+        return want('interaction split shares add up to 100%', mean(sum), 99, 101) +
+          `; split available in ${(100 * sp.length / N).toFixed(0)}% of trials; between locations ${q(sp.map(v => v.pGl), 0.5).toFixed(0)}%, between years ${q(sp.map(v => v.pGy), 0.5).toFixed(0)}%, place and year together ${q(sp.map(v => v.pRest), 0.5).toFixed(0)}% (medians); verdict ${Object.entries(add).map(([k, v]) => `${k} ${(100 * v / sp.length).toFixed(0)}%`).join(', ')}`;
+      })(),
+      (() => { const f = res.map(r => Object.keys(r.fits || {}).length); return S.years > 1 ? `entries with a location they beat the check in every year: ${mean(f).toFixed(1)} of ${res[0].entries.length - 1}` : ''; })(),
       AGRO.mat[crop] == null ? '' : `maturity vs the yield check, days: ${res[0].entries.slice(1).map((e, i) => `${e.id} ${(mean(res.map(r => r.entries[i + 1].mat - r.entries[0].mat))).toFixed(1)}`).join(', ')}`,
     ].filter(Boolean);
     const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}, erratic ${(100 * mean(res.map(r => r.entries[i].fit != null && r.entries[i].fit < 0.5 ? 1 : 0))).toFixed(0)}%`);
