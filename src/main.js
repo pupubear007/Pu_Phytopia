@@ -6389,11 +6389,11 @@ function ftCall(r,e){const T=hhT,ck=r.entries[0],next=r.stage==='pyt'?T('advance
  if(ck.mean-e.mean>r.lsd)return [T('Drop','淘汰'),T('clearly below the yield check','明顯低於產量對照'),'drop'];
  return [T('Test again','再試一次'),T('not clearly different from the yield check','和產量對照沒有明顯差別'),'test']}
 // quality columns in field trial reports: the trait each crop is bought on, in the unit its buyers use
-const FT_QLAB={soy:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'}},
- wheat:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'}},
- potato:{en:'Specific gravity',zh:'比重',f:v=>(1.0988+(v-24.182)/211.04).toFixed(3),how:{en:'tubers weighed in air and under water',zh:'塊莖在空氣中和水中秤重'}},
- beet:{en:'Sucrose %',zh:'蔗糖 %',f:v=>v.toFixed(1),how:{en:'polarimetry',zh:'旋光法'}},
- carrot:{en:'Carotenoids mg/100 g',zh:'類胡蘿蔔素 毫克/100 克',f:v=>v.toFixed(1),how:{en:'acetone extract read at 450 nm',zh:'丙酮萃取液在 450 奈米讀數'}}};
+const FT_QLAB={soy:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'},env:{en:' Each environment shifts soybean protein up or down by about 1.5 points at random, as the site and year do in United States data; the environment table shows each one.',zh:' 每個環境會隨機讓黃豆蛋白質上下變動約 1.5 個百分點，和美國資料中地點和年份的影響一樣；環境表列出每個環境的值。'}},
+ wheat:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'},env:{en:' Dry or very wet years raise wheat protein by up to about 1 point over a mild year, as stressed seasons do on real farms; the environment table shows each one.',zh:' 乾旱或很濕的年份會讓小麥蛋白質比溫和的年份高出約 1 個百分點，和真實農場受逆境的年份一樣；環境表列出每個環境的值。'}},
+ potato:{en:'Specific gravity',zh:'比重',f:v=>(1.0988+(v-24.182)/211.04).toFixed(3),how:{en:'tubers weighed in air and under water',zh:'塊莖在空氣中和水中秤重'},env:{en:' Too dry or too wet a year lowers specific gravity a little (by up to about 0.005); the environment table shows each one.',zh:' 太乾或太濕的年份會讓比重稍微降低（最多約 0.005）；環境表列出每個環境的值。'}},
+ beet:{en:'Sucrose %',zh:'蔗糖 %',f:v=>v.toFixed(1),how:{en:'polarimetry',zh:'旋光法'},env:{en:' Wet years lower sucrose a little (by up to about 0.5 points) and dry years raise it; the environment table shows each one.',zh:' 多雨的年份會讓蔗糖稍微降低（最多約 0.5 個百分點），乾旱年份則提高；環境表列出每個環境的值。'}},
+ carrot:{en:'Carotenoids mg/100 g',zh:'類胡蘿蔔素 毫克/100 克',f:v=>v.toFixed(1),how:{en:'acetone extract read at 450 nm',zh:'丙酮萃取液在 450 奈米讀數'},env:{en:' The environment does not change carotenoids in the game; no source gave a size for it.',zh:' 遊戲裡環境不會改變類胡蘿蔔素；找不到資料說明影響有多大。'}}};
 function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.crop],S=FT_STAGES[r.stage],d=ftDis(r.crop),sc=FT_SCALE[d],dp=r.crop==='wheat'||r.crop==='soy'?2:1;
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e};
  const locs=[...new Set(r.envs.map(v=>v.loc))].map(ftLoc),yrs=r.years.length;
@@ -6429,7 +6429,7 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
    p((hasM?(hd?T('Days to heading from planting (head out of the boot), as North Dakota wheat trials report it; minus is earlier than the yield check.','抽穗天數從播種算到穗從葉鞘抽出，和北達科他州小麥試驗的報告方式一樣；負數表示比產量對照早。'):T('Days to maturity from planting; minus is earlier than the yield check.','成熟天數從播種算起；負數表示比產量對照早。')):'')
     +(beet?T('Sugar beet trials are dug on a calendar date and report no maturity, so none is shown.','甜菜試驗是在固定日期採收，不記錄成熟期，所以這裡不列。'):'')
     +(hasL?T(` Lodging: 1 none, 9 lying flat; dry fields hardly lodge, wet, lush or irrigated ones and high-yielding plants lodge more. A plot lying flat loses about ${fl}% of yield, less for partial lodging.`,` 倒伏：1 沒有，9 完全倒伏；乾燥的田幾乎不倒，潮濕、茂盛或有灌溉的田和高產植株比較容易倒。整區完全倒伏約少 ${fl}% 產量，部分倒伏少一些。`):'')
-    +(hasQ?T(` ${QL.en}: one sample per plot, measured as the quality lab does (${QL.how.en}). High-yield genes dilute it a little, so compare yield and quality together${beet?'; sugar t/ha is root yield times sucrose, the number beet growers are paid on':''}. In the game the environment does not change quality.`,` ${QL.zh}：每個小區取一個樣本，和品質實驗室的方法一樣（${QL.how.zh}）。高產基因會稍微稀釋它，所以要把產量和品質一起看${beet?'；糖產量 t/ha 是根產量乘蔗糖率，甜菜農是按這個拿錢的':''}。遊戲裡環境不會改變品質。`):'')
+    +(hasQ?T(` ${QL.en}: one sample per plot, measured as the quality lab does (${QL.how.en}). High-yield genes dilute it a little, so compare yield and quality together${beet?'; sugar t/ha is root yield times sucrose, the number beet growers are paid on':''}. ${QL.env.en}`,` ${QL.zh}：每個小區取一個樣本，和品質實驗室的方法一樣（${QL.how.zh}）。高產基因會稍微稀釋它，所以要把產量和品質一起看${beet?'；糖產量 t/ha 是根產量乘蔗糖率，甜菜農是按這個拿錢的':''}。${QL.env.zh}`):'')
     +(hasM&&inN?T(` North Pines has a short season: a line later than the check loses about 0.5% of yield per day there${late.length?' ('+late.join(', ')+' here)':''}.`,` 北松生長季短：比對照晚的品系在那裡每晚一天約少 0.5% 產量${late.length?'（這裡是 '+late.join('、')+'）':''}。`):'')
     +(hasM&&inS?T(' South Valley has a long season: lines earlier than the check lose about 1% per day there.',' 南谷生長季長：比對照早的品系在那裡每早一天約少 1%。'):''))}}
  // yield at each location (each location averaged over years)
@@ -6444,9 +6444,9 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  p(T('Coefficient of variation (CV) ','變異係數（CV）')+(r.cv==null?'—':r.cv.toFixed(1)+'%')+T(' · ',' · ')+lsdTxt+T(' · ',' · ')+h2Txt+T('.','。'));
  // environments
  const t2=mk('table','hhRisk hhTrial hhField hhEnv'),tr2=cells=>{const rr=mk('tr',null);for(const c of cells)rr.append(mk('td',null,c));t2.append(rr)},h2r=mk('tr',null);
- const envL=r.envs.some(v=>v.lod!=null);for(const c of [T('Location · year','地點 · 年'),T('Disease pressure','病害壓力'),T('Mean t/ha','平均 t/ha'),T('CV','變異係數'),...(envL?[T('Lodging','倒伏')]:[]),T('Best entry','最高產')])h2r.append(mk('th',null,c));t2.append(h2r);
+ const envL=r.envs.some(v=>v.lod!=null),envQ=r.envs.some(v=>v.q!=null),QLe=FT_QLAB[r.crop];for(const c of [T('Location · year','地點 · 年'),T('Disease pressure','病害壓力'),T('Mean t/ha','平均 t/ha'),T('CV','變異係數'),...(envL?[T('Lodging','倒伏')]:[]),...(envQ?[T(QLe.en,QLe.zh)]:[]),T('Best entry','最高產')])h2r.append(mk('th',null,c));t2.append(h2r);
  for(const v of r.envs){const L=ftLoc(v.loc),w=ftYearWord(v.wet),lvl=v.P<.3?T('low','低'):v.P<.6?T('moderate','中'):T('high','高'),we=r.entries[v.win];
-  tr2([T(L.en,L.zh)+T(` · year ${v.year} (${w[0].replace(' year','')})`,` · 第 ${v.year} 年（${w[1].replace('年','')}）`),lvl+' ('+v.P.toFixed(2)+')'+(v.race?T(', new race','，新生理小種'):''),v.mean.toFixed(dp),v.cv==null?'—':v.cv.toFixed(1)+'%',...(envL?[v.lod==null?'—':v.lod.toFixed(1)]:[]),name(we)])}
+  tr2([T(L.en,L.zh)+T(` · year ${v.year} (${w[0].replace(' year','')})`,` · 第 ${v.year} 年（${w[1].replace('年','')}）`),lvl+' ('+v.P.toFixed(2)+')'+(v.race?T(', new race','，新生理小種'):''),v.mean.toFixed(dp),v.cv==null?'—':v.cv.toFixed(1)+'%',...(envL?[v.lod==null?'—':v.lod.toFixed(1)]:[]),...(envQ?[v.q==null?'—':QLe.f(v.q)]:[]),name(we)])}
  const w2=mk('div','hhScroll');w2.append(t2);box.append(w2);
  const wins=new Set(r.envs.map(v=>v.win));if(wins.size>1)p(T(`The best entry changed between environments (${wins.size} different winners): that is genotype by environment interaction. Look at the mean across all environments and at stability, not at one location.`,`最高產的品系在不同環境不一樣（${wins.size} 個不同的第一名）：這就是基因型與環境交互作用。要看所有環境的平均和穩定度，不要只看一個地點。`))
  // the whole report as tab-separated text, to paste into a spreadsheet

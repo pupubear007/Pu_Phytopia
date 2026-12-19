@@ -178,8 +178,30 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
        soybean 0.22: induced lodging cut soybean yield by 11 to 32% depending on the stage (Woods and Swearingin 1977,
            Agronomy Journal 69:239-242); 0.22 is the middle. Range of use: 0.1 to 0.6. */
 /* Quality in field trials: each plot's sample is measured as the quality lab does (src/screening.js QUALITY: the same
-   base, the same dilution by yield genes, its sample error sd per plot). The environment does not change quality in
-   the game, a simplification: in real trials wheat protein, for one, runs higher in dry, low-yield years. */
+   base, the same dilution by yield genes, its sample error sd per plot). On top of that each environment (location and
+   year) shifts quality, the same for every entry in it. stress below is 0 in an average year and 1 at the driest or
+   wettest: |wetness − 0.5| × 2.
+   wheat: protein rises with stress, + 1.1 × stress − 0.5 percentage points. The Western Producer (2013) on the United
+       States spring wheat crop: a mild year with good yields averaged protein in the mid-13s, against 14.6% in the two
+       stressed years (dry or wet) before it, about 1.1 points; −0.5 keeps the long-run average where the quality lab
+       puts it. Range of use: about −0.5 to +0.6 points.
+   soybean: a random environment effect, standard deviation 1.5 percentage points of protein. Assefa and others (2019,
+       Frontiers in Plant Science 10:298), United States soybean: 90% of samples fell between 33 and 39% protein and
+       the environment (site-year) explained over 70% of the variation, so about 1.5 of the about 1.8-point spread.
+       They found protein fell only about 0.13 points per tonne per hectare of yield, too small to model here.
+   sugar beet: wetter years lower sucrose, − 1.0 × (wetness − 0.5) points. Direction from Chatterjee (2020, Crops and
+       Soils 53(6)): more September rain went with lower sugar content across North Dakota and Minnesota (r = −0.38),
+       but no size in percentage points was given, so 1.0 (±0.5 at the extremes) is a guess. Range of use 0 to 2.
+   potato: dry matter falls with water stress either way, − 1.0 × stress + 0.5 points, so 1 point (about 0.005 specific
+       gravity) between an average year and the driest or wettest; + 0.5 keeps the long-run average at the lab's value. Direction from the Western Australia Department of Agriculture page on specific gravity (both
+       water stress and over-watering lower it); the size is a guess. Range of use 0 to 2 points.
+   carrot: no change; no source with a direction or size was found. */
+export const QENV = {
+  wheat: (wet) => 1.1 * Math.abs(wet - 0.5) * 2 - 0.5,
+  soy: (wet, rnd) => 1.5 * gauss(rnd),
+  beet: (wet) => -1.0 * (wet - 0.5),
+  potato: (wet) => -1.0 * Math.abs(wet - 0.5) * 2 + 0.5,
+};
 export const AGRO = {
   mat: { soy: 125, wheat: 58, potato: 105, beet: null, carrot: 83 },
   word: { wheat: 'heading' },
@@ -236,7 +258,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
     const Y = years[yi], wet = clamp(Y.wet + 0.3 * (rnd() - 0.5), 0, 1);
     const prod = loc.prod * Y.prod * (1 - 0.3 * loc.dry * clamp((0.4 - wet) / 0.4, 0, 1)) * (1 - 0.2 * loc.wet * clamp((wet - 0.75) / 0.25, 0, 1));
     const RS = RACE_SHIFT[d], race = !!(RS && C.rGene && rnd() < (loc.id === 'south' ? RS.south : RS.other));
-    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race });
+    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P: pressure(loc, d, wet), race, qs: QENV[crop] ? QENV[crop](wet, rnd) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []));
@@ -256,7 +278,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
         }
         gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS; qv /= RANDOM.PLANTS;
         if (hasMat) mt[i][e].push(md + AGRO.noise * gauss(rnd));
-        if (Q) qt[i][e].push(qv + Q.sd * gauss(rnd));
+        if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
         y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + F.cv * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
@@ -338,7 +360,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
   return {
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
     years: years.map(Y => ({ wet: r2(Y.wet), prod: r3(Y.prod) })),
-    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null })),
+    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null, q: agro && agro.qt ? Math.round(100 * mean(agro.qt.map(row => mean(row[e])))) / 100 : null })),
     entries: all.map((A, i) => ({
       id: A.id, role: A.role,
       cell: cell[i].map(r2), dis: dis[i].map(r3),

@@ -51,6 +51,7 @@ for (const crop of Object.keys(FIELD)) {
       res[0].entries[0].lod != null ? want('yield check lodging score (1 to 9) mean', mean(res.map(r => r.entries[0].lod)), 1.5, 3.5) : '',
       AGRO.mat[crop] == null ? 'no maturity for this crop (as its real trials report none)' : want('yield check maturity minus its typical days (should be within ±3)', mean(res.map(r => r.entries[0].mat)) - AGRO.mat[crop], -3.5, 3.5),
       (() => { const Q = QUALITY[crop], ck = BASE_SEEDS[res[0].entries[0].id].g, expect = Q.base + Q.span * (3 - yieldScore(ck)) / 3; return want(`yield check quality minus the quality lab's value (${expect.toFixed(2)})`, mean(res.map(r => r.entries[0].q)) - expect, -0.3, 0.3); })(),
+      res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
       AGRO.mat[crop] == null ? '' : `maturity vs the yield check, days: ${res[0].entries.slice(1).map((e, i) => `${e.id} ${(mean(res.map(r => r.entries[i + 1].mat - r.entries[0].mat))).toFixed(1)}`).join(', ')}`,
     ].filter(Boolean);
     const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}, erratic ${(100 * mean(res.map(r => r.entries[i].fit != null && r.entries[i].fit < 0.5 ? 1 : 0))).toFixed(0)}%`);
