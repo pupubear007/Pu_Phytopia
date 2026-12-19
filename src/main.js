@@ -6414,7 +6414,11 @@ const FT_QLAB={soy:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'n
  potato:{en:'Specific gravity',zh:'比重',f:v=>(1.0988+(v-24.182)/211.04).toFixed(3),how:{en:'tubers weighed in air and under water',zh:'塊莖在空氣中和水中秤重'},env:{en:' Wet years lower specific gravity and dry years raise it, by about 0.005 either way, as Idaho irrigation trials found; the environment table shows each one.',zh:' 多雨的年份會降低比重，乾旱年份會提高，兩邊各約 0.005，和愛達荷州的灌溉試驗一樣；環境表列出每個環境的值。'}},
  beet:{en:'Sucrose %',zh:'蔗糖 %',f:v=>v.toFixed(1),how:{en:'polarimetry',zh:'旋光法'},env:{en:' Sucrose moves from environment to environment by about 2 points from lowest to highest, as North Dakota trial sites do; wet years pull it down. The environment table shows each one.',zh:' 蔗糖在不同環境之間最低到最高約差 2 個百分點，和北達科他州的試驗地點一樣；多雨的年份會拉低它。環境表列出每個環境的值。'}},
  carrot:{en:'Carotenoids mg/100 g',zh:'類胡蘿蔔素 毫克/100 克',f:v=>v.toFixed(1),how:{en:'acetone extract read at 450 nm',zh:'丙酮萃取液在 450 奈米讀數'},env:{en:' Carotenoids run about 0.8 mg per 100 g lower at cool North Pines, as carrots grown cool do; the environment table shows each one.',zh:' 在涼爽的北松，類胡蘿蔔素約低 0.8 毫克/100 克，和在低溫下長的胡蘿蔔一樣；環境表列出每個環境的值。'}}};
-function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.crop],S=FT_STAGES[r.stage],d=ftDis(r.crop),sc=FT_SCALE[d],dp=r.crop==='wheat'||r.crop==='soy'?2:1;
+function drawFieldReport(box0,mk,T,r,latest){let box=box0;
+ // the deeper parts of the report fold away, so the page opens on the summary and the calls
+ const sect=lbl=>{const dd=mk('details','hhSect');dd.append(mk('summary',null,lbl));box0.append(dd);box=dd};
+ const endSect=()=>{box=box0};
+ const C=CROP_INFO[r.crop],F=FIELD[r.crop],S=FT_STAGES[r.stage],d=ftDis(r.crop),sc=FT_SCALE[d],dp=r.crop==='wheat'||r.crop==='soy'?2:1;
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e};
  const locs=[...new Set(r.envs.map(v=>v.loc))].map(ftLoc),yrs=r.years.length;
  p(T(`${S.en}, ${C.en}: ${locs.length} locations × ${yrs} year${yrs>1?'s':''} × ${r.reps} reps in randomized complete blocks, ${r.entries.length} entries including the checks, ${r.envs.length} environment${r.envs.length>1?'s':''} in the analysis. Yield in tonnes per hectare (t/ha).`,`${S.zh}，${C.zh}：${locs.length} 個地點 × ${yrs} 年 × ${r.reps} 重複，逢機完全區集設計，${r.entries.length} 個參試品系（含對照），分析用了 ${r.envs.length} 個環境。產量單位是每公頃公噸（t/ha）。`),'bwiGuide');
@@ -6442,7 +6446,7 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
   const ckE=r.entries.find(e=>e.role==='yield')||r.entries[0],rsE=r.entries.find(e=>e.role==='resistant');
   const half=rsE&&nd[rsE.id]!=null&&nd[ckE.id]!=null?(nd[ckE.id]+nd[rsE.id])/2:null;
   const fm=v=>v==null?'—':(v*sc.k).toFixed(sc.d);
-  box.append(mk('h5',null,T('Disease nursery (inoculated)','病害接種圃（人工接種）')));
+  sect(T(`Disease nursery (inoculated): the yield check rates ${fm(nd[ckE.id])}`,`病害接種圃（人工接種）：產量對照 ${fm(nd[ckE.id])}`));
   mkT([T('Entry','參試品系'),T(sc.short.en+' in the nursery',sc.short.zh+'（接種圃）'),T(sc.short.en+' in the trial',sc.short.zh+'（試驗）'),...(half!=null?[T('Reads as','判讀')]:[])],
    order.map(e=>[[name(e),fm(nd[e.id]),fm(e.dmean),...(half!=null?[nd[e.id]==null?'—':nd[e.id]<half?T('resistant','抗病'):T('susceptible','感病')]:[])],e.role?'hhCk':null]),'hhNurs');
   p(T(`The nursery is a small planting at ${NL.en}, where this disease is most at home. It is inoculated and ringed with spreader rows of a susceptible variety, in ${N.reps} replications each year for ${N.years} year${N.years>1?'s':''}, so every entry meets heavy disease and none escapes by luck. It is scored for disease only, never weighed, so its plots stay out of the yield figures above.`,`接種圃是設在${NL.zh}的一小塊地，那裡這個病最容易發生。接種病原並在四周種感病品種當傳播行，每年 ${N.reps} 重複，共 ${N.years} 年，所以每個參試品系都會遇到強的病害壓力，不會僥倖逃過。接種圃只評病，不秤產量，所以它的小區不算進上面的產量。`));
@@ -6450,11 +6454,12 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
     const esc=order.filter(e=>!e.role&&nd[e.id]!=null&&half!=null&&nd[e.id]>=half&&e.dmean<half);
   if(esc.length)p(T('Low in the trial but high in the nursery, so the disease simply never reached them where they grew: ','在試驗裡病很輕、在接種圃裡卻很重，表示它們只是在田間躲過了病害：')+esc.map(e=>bwName(e.id)).join(T(', ','、'))+T('. That is an escape, not resistance.','。這是逃避，不是抗病。'));
   if(half!=null)p(T(`Reads as: below halfway between the two checks in the nursery counts as resistant, above it as susceptible. Halfway is a rule of thumb, not a test.`,`判讀：在接種圃裡低於兩個對照的中間點算抗病，高於算感病。中間點是經驗法則，不是檢定。`));}
+ endSect();
  // maturity, lodging and quality: the agronomic and quality notes beside yield
  {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null,hasQ=ck.q!=null,QL=FT_QLAB[r.crop],beet=r.crop==='beet';
   const hd=r.matWord==='heading';   // reports saved before heading was used keep the word maturity
   if(hasM||hasQ){const parts=[...(hasM?[hd?T('Heading','抽穗期'):T('Maturity','成熟期')]:[]),...(hasL?[T('lodging','倒伏')]:[]),...(hasQ?[T('quality','品質')]:[])];
-   let ttl=parts.length>1?parts.slice(0,-1).join(T(', ','、'))+T(' and ','與')+parts[parts.length-1]:parts[0];ttl=ttl[0].toUpperCase()+ttl.slice(1);box.append(mk('h5',null,ttl));
+   let ttl=parts.length>1?parts.slice(0,-1).join(T(', ','、'))+T(' and ','與')+parts[parts.length-1]:parts[0];ttl=ttl[0].toUpperCase()+ttl.slice(1);sect(ttl);
    mkT([T('Entry','參試品系'),...(hasM?[hd?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Days vs check','比對照早晚（天）')]:[]),...(hasL?[T('Lodging 1–9','倒伏 1–9')]:[]),...(hasQ?[T(QL.en,QL.zh)]:[]),...(hasQ&&beet?[T('Sugar t/ha','糖產量 t/ha')]:[])],
     order.map(e=>{const dd=hasM?e.mat-ck.mat:0;return [[name(e),...(hasM?[e.mat.toFixed(0),e.role==='yield'?'—':(dd>0?'+':'')+dd.toFixed(1)]:[]),...(hasL?[e.lod.toFixed(1)]:[]),...(hasQ?[QL.f(e.q)]:[]),...(hasQ&&beet?[(e.mean*e.q/100).toFixed(1)]:[])],e.role?'hhCk':null]}),'hhAgro');
    const late=hasM?order.filter(e=>!e.role&&e.mat-ck.mat>1).map(e=>bwName(e.id)):[],inN=locs.some(L=>L.id==='north'),inS=locs.some(L=>L.id==='south');
@@ -6470,6 +6475,7 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
        if(S.early>0)bits.push(T(`an earlier line loses about ${pc(S.early)}% per day`,`早熟品系每早一天約少 ${pc(S.early)}%`));
        if(bits.length)out.push(T(` ${en}: ${bits.join(' and ')} there`,` ${zh}：${bits.join('，')}`)+(L==='north'&&S.late<0&&late.length?T(' ('+late.join(', ')+' here)','（這裡是 '+late.join('、')+'）'):'')+T('.','。'))};
       if(inN)say('north','North Pines has a short season','北松生長季短');if(inS)say('south',r.crop==='wheat'?'South Valley is warm':'South Valley has a long season',r.crop==='wheat'?'南谷溫暖':'南谷生長季長');return out.join('')})()))}}
+ endSect();
  // what the lines have to clear besides yield
  {const ckE=r.entries.find(e=>e.role==='yield')||r.entries[0],QL=FT_QLAB[r.crop],Q=QUALITY[r.crop];
   const say=e=>{const out=[];
@@ -6484,13 +6490,15 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
   else if(order.some(e=>!e.role&&e.flags))p(T('Nothing to hold against these lines besides yield: none lodges a point worse than the check, comes in more than 5 days later, grades below it or reads susceptible in the nursery.','除了產量以外，這些品系沒有明顯的缺點：沒有一個倒伏比對照重 1 分、晚 5 天以上、分級比對照差，或在接種圃判讀為感病。'));}
  // yield at each location (each location averaged over years)
  const locMean=(e,lid)=>{const v=r.envs.map((x,k)=>x.loc===lid?e.cell[k]:null).filter(x=>x!=null);return v.reduce((s,x)=>s+x,0)/v.length};
- box.append(mk('h5',null,T('Yield at each location (t/ha'+(yrs>1?', averaged over years':'')+')','各地點產量（t/ha'+(yrs>1?'，多年平均':'')+'）')));
+ sect(T('Yield at each location (t/ha'+(yrs>1?', averaged over years':'')+')','各地點產量（t/ha'+(yrs>1?'，多年平均':'')+'）'));
  mkT([T('Entry','參試品系'),...locs.map(L=>T(L.en,L.zh)),T('Mean','平均')],
   [...order.map(e=>[[name(e),...locs.map(L=>locMean(e,L.id).toFixed(dp)),e.mean.toFixed(dp)],e.role?'hhCk':null]),
    [[T('Location mean','地點平均'),...locs.map(L=>{const v=r.envs.filter(x=>x.loc===L.id).map(x=>x.mean);return (v.reduce((s,x)=>s+x,0)/v.length).toFixed(dp)}),r.grand.toFixed(dp)],'hhMean']],'hhLoc');
  {const fz=r.entries.filter(e=>!e.role&&r.fits&&r.fits[e.id]).sort((a,b)=>r.fits[b.id].gain-r.fits[a.id].gain);
   if(fz.length)p(T('Furthest ahead of the yield check: ','比產量對照領先最多的地點：')+fz.map(e=>{const f=r.fits[e.id],L=ftLoc(f.loc);return T(`${name(e)} at ${L.en} (+${f.gain.toFixed(dp)} t/ha, ahead there in all ${f.years} years)`,`${name(e)} 在${L.zh}（+${f.gain.toFixed(dp)} t/ha，${f.years} 年都領先）`)}).join(T(', ','、'))+T('. Only a location where the line beat the check in every year of the trial counts, so this is where the line fits and not one good year.','。只算品系在試驗的每一年都勝過對照的地點，所以這是品系適合的地方，不是碰上一個好年。'));}
+ endSect();
  // the statistics line
+ sect(T('How precise this trial was','這個試驗有多準')+(r.lsd==null?'':T(`: least significant difference ${(100*r.lsd/r.grand).toFixed(0)}% of the mean`,`：最小顯著差是平均的 ${(100*r.lsd/r.grand).toFixed(0)}%`)));
  const lsdTxt=r.lsd==null?T('not enough entries for a least significant difference','參試品系太少，算不出最小顯著差'):T(`least significant difference (LSD, 5%) ${r.lsd.toFixed(dp)} t/ha, ${(100*r.lsd/r.grand).toFixed(0)}% of the mean`,`最小顯著差（LSD，5%）${r.lsd.toFixed(dp)} t/ha，平均的 ${(100*r.lsd/r.grand).toFixed(0)}%`);
  const h2Txt=r.h2==null?T('heritability needs at least 3 entries','遺傳率至少要 3 個參試品系'):T(`heritability on an entry-mean basis ${r.h2.toFixed(2)} (${r.h2on==='lines'?'among your lines':'including the checks, so it runs high'}${r.envs.length===1?'; one environment cannot separate genotype by environment interaction, so it runs high':''}${r.h2<.2?'; near 0 means your lines hardly differ in yield beyond the noise, so selecting among them gains little':''})`,`以品系平均計算的遺傳率 ${r.h2.toFixed(2)}（${r.h2on==='lines'?'你的品系之間':'含對照，所以偏高'}${r.envs.length===1?'；只有一個環境無法分開基因型與環境交互作用，所以偏高':''}${r.h2<.2?'；接近 0 表示你的品系之間的產量差異幾乎都是雜訊，在它們之間選拔收穫很小':''}）`);
  p(T('Coefficient of variation (CV) ','變異係數（CV）')+(r.cv==null?'—':r.cv.toFixed(1)+'%')+T(' · ',' · ')+lsdTxt+T(' · ',' · ')+h2Txt+T('.','。'));
@@ -6498,7 +6506,9 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
   p(T(`Where the interaction lies (on the ${sp.locs} locations that have all ${sp.years} years${sp.on==='lines'?', among your lines':', including the checks'}): between locations ${sp.pGl}%, between years ${sp.pGy}%, the remaining ${sp.pRest}% changes with the place and the year together. `,`交互作用落在哪裡（用 ${sp.years} 年都有資料的 ${sp.locs} 個地點${sp.on==='lines'?'，你的品系之間':'，含對照'}）：地點之間 ${sp.pGl}%、年份之間 ${sp.pGy}%，其餘 ${sp.pRest}% 要看地點和年份一起。`)+adv);}
  if(r.need){const N=r.need,pc=Math.round(N.pct*100);
   p(T(`Telling apart a ${pc}% difference between two lines, the advantage a new variety is usually asked for, would take about ${N.envs} environments at ${N.reps} reps, or ${N.envs2} at ${N.reps2} reps. This trial had ${r.envs.length}. Adding locations or years does more than adding replications, because the part of the error that comes from the entry by environment interaction does not shrink when you add reps.`,`要分辨兩個品系之間 ${pc}% 的差距（新品種通常被要求的幅度），像這樣的試驗大約需要 ${N.envs} 個環境（${N.reps} 重複），或 ${N.envs2} 個環境（${N.reps2} 重複）。這次是 ${r.envs.length} 個。加地點或年份比加重複有用，因為誤差裡來自品系與環境交互作用的那一部分，不會因為重複變多而變小。`));}
+ endSect();
  // environments
+ sect(T(`Each environment (${r.envs.length})`,`每個環境（${r.envs.length}）`));
  const t2=mk('table','hhRisk hhTrial hhField hhEnv'),tr2=cells=>{const rr=mk('tr',null);for(const c of cells)rr.append(mk('td',null,c));t2.append(rr)},h2r=mk('tr',null);
  const envL=r.envs.some(v=>v.lod!=null),envQ=r.envs.some(v=>v.q!=null),envP=r.envs.some(v=>v.prev),QLe=FT_QLAB[r.crop];for(const c of [T('Location · year','地點 · 年'),...(envP?[T('After','前作')]:[]),T('Disease pressure','病害壓力'),T('Mean t/ha','平均 t/ha'),T('CV','變異係數'),...(envL?[T('Lodging','倒伏')]:[]),...(envQ?[T(QLe.en,QLe.zh)]:[]),T('Best entry','最高產')])h2r.append(mk('th',null,c));t2.append(h2r);
  for(const v of r.envs){const L=ftLoc(v.loc),w=ftYearWord(v.wet),lvl=v.P<.3?T('low','低'):v.P<.6?T('moderate','中'):T('high','高'),we=r.entries[v.win];
@@ -6509,6 +6519,7 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
 {const dd=ftDis(r.crop),m=FT_ROT.mult[dd]||1,same=r.envs.filter(v=>v.prev==='same').length,pv=FT_ROT.crop[r.crop]||{en:'another crop',zh:'別的作物'};
   if(r.envs.some(v=>v.prev))p(T(`${same} of the ${r.envs.length} fields followed the same crop; the rest followed ${pv.en}. `,`${r.envs.length} 塊田裡有 ${same} 塊是接在同一種作物後面，其餘接在${pv.zh}後面。`)+(m>1?T(`That raises the disease pressure there by about ${Math.round(100*(m-1))}%, because this pathogen survives in the soil and in crop debris, so a break crop starves it.`,`這會讓那些田的病害壓力高出約 ${Math.round(100*(m-1))}%，因為這個病原會在土壤和作物殘體裡存活，輪作可以讓它沒有寄主。`):T('It makes no difference to this disease: it arrives from outside each year rather than surviving in the soil, so rotation does not touch it.','這對這個病沒有差別：它每年從外面進來，而不是在土裡存活，所以輪作對它沒有用。')));}
   const wins=new Set(r.envs.map(v=>v.win));if(wins.size>1)p(T(`The best entry changed between environments (${wins.size} different winners): that is genotype by environment interaction. Look at the mean across all environments and at stability, not at one location.`,`最高產的品系在不同環境不一樣（${wins.size} 個不同的第一名）：這就是基因型與環境交互作用。要看所有環境的平均和穩定度，不要只看一個地點。`))
+ endSect();
  // the whole report as tab-separated text, to paste into a spreadsheet
  {const d=mk('details',null);d.append(mk('summary',null,T('Copy the results as text (paste into a spreadsheet)','把結果複製成文字（可貼進試算表）')));
   const usd=F.us.k>5?0:1,name=e=>e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id),L=[];

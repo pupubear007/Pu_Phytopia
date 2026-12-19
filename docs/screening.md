@@ -176,6 +176,13 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
 
 ### What the report shows
 
+The report opens on the summary table, the calls and anything a release committee would ask about. The deeper
+parts fold away under a heading that carries their headline, so a trial fits on a screen or two: the disease
+nursery (with the yield check's rating in the heading), heading, lodging and quality, yield at each location, how
+precise the trial was (with the least significant difference as a percent of the mean in the heading), and each
+environment. Tapping a heading opens it.
+
+
 - A summary table, one row per entry: mean in t/ha, the same mean in the United States unit, percent of the yield
   check, rank, the field disease rating, the stability slope with one word (stable, average, responsive) and the
   breeder's call in one word. Under it, the names of the two checks and each call's reason, grouped.
