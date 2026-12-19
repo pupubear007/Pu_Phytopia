@@ -107,7 +107,7 @@ console.log('goal now:',T.hhNextGoal());
  T.WX.w.rain=0;T.W.night=0;const F2=T.hhForecast();console.log('risk now (dry day):',F2.rows.map(r=>r.d+' '+r.now[1].en).join(', '));
  console.log('guide line:',T.bwGuide())}
 // save and load
-const sv=JSON.parse(JSON.stringify({hh:T.hhSave()}));const n0=T.HH.inf.size,l0=T.HH.lines.length,t0=Object.keys(T.HH.trial).length;T.hhLoad(sv);console.log('save/load trial lines',t0,'->',Object.keys(T.HH.trial).length,'field trials',sv.hh.met.length,'->',T.HH.met.length,'lab results',Object.keys(T.HH.res).length);
+const sv=JSON.parse(JSON.stringify({hh:T.hhSave()}));const n0=T.HH.inf.size,l0=T.HH.lines.length,t0=Object.keys(T.HH.trial).length;T.hhLoad(sv);console.log('save/load trial lines',t0,'->',Object.keys(T.HH.trial).length,'field trials',sv.hh.met.length,'->',T.HH.met.length,'line records',Object.keys(sv.hh.fth||{}).length,'->',Object.keys(T.HH.fth||{}).length,'(wheat line with 3 trials:',(T.HH.fth[T.HH.met[1].entries.find(e=>!e.role).id]||[]).length+')','lab results',Object.keys(T.HH.res).length);
 console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.lines.length,'item for line 1:',T.BITEM.ln1&&T.BITEM.ln1[0]);
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');

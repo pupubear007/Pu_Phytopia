@@ -127,6 +127,13 @@ lot give 0.9 or more, lines within a few percent of each other give 0.3 to 0.7, 
 - A summary table, one row per entry: mean in t/ha, the same mean in the United States unit, percent of the yield
   check, rank, the field disease rating, the stability slope with one word (stable, average, responsive) and the
   breeder's call in one word. Under it, the names of the two checks and each call's reason, grouped.
+- In the summary, **Beat check** counts the environments where the entry out-yielded the yield check (12/18 means 12
+  of 18), the head-to-head comparison seed companies report beside the means.
+- **Your lines across all trials**: one row per line of the chosen crop, over every field trial it has been in (up to
+  12 kept per line): trials, environments, furthest stage, percent of check weighted by each trial's number of
+  environments (so a 2-environment preliminary trial counts 2 and an 18-environment elite trial counts 18), total head-
+  to-head wins and the last call. Weighting by environments is the simple form of pooling years that programs use before
+  a release; it is not a full combined analysis of variance across trials.
 - A second table of yield at each location (each location averaged over its years), with the location means.
 - The coefficient of variation; the **least significant difference** at 5% for entry means across environments, tested
   against the entry-by-environment mean square with environments treated as random; and **heritability on an

@@ -95,9 +95,9 @@ export const LOCATIONS = [
    the trial uses (one packet stands for a whole seed lot); kept small so the game stays playable. maxEntries: real
    preliminary trials hold hundreds of lines; 8 of yours keeps the table readable. */
 export const STAGES = {
-  pyt: { en: 'Preliminary yield trial', zh: '初級產量試驗', locs: 2, years: 1, reps: 2, seed: 1 },
-  ayt: { en: 'Advanced yield trial', zh: '高級產量試驗', locs: 4, years: 2, reps: 3, seed: 2 },
-  elite: { en: 'Elite multi-location trial', zh: '菁英多點試驗', locs: 6, years: 3, reps: 4, seed: 3 },
+  pyt: { en: 'Preliminary yield trial', zh: '初級產量試驗', short: { en: 'Preliminary', zh: '初級' }, locs: 2, years: 1, reps: 2, seed: 1 },
+  ayt: { en: 'Advanced yield trial', zh: '高級產量試驗', short: { en: 'Advanced', zh: '高級' }, locs: 4, years: 2, reps: 3, seed: 2 },
+  elite: { en: 'Elite multi-location trial', zh: '菁英多點試驗', short: { en: 'Elite', zh: '菁英' }, locs: 6, years: 3, reps: 4, seed: 3 },
 };
 export const STAGE_ORDER = ['pyt', 'ayt', 'elite'];
 export const MAX_ENTRIES = 8;

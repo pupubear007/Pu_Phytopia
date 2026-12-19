@@ -5850,7 +5850,7 @@ const HH_SICKOF={236:'wm',237:'wm',239:'rust',240:'blight',241:'rot',242:'ctv'};
 const HH_MAIN={soy:'soybean',wheat:'wheat',potato:'potato',carrot:'carrot',beet:'beetroot'};
 function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Map(),tags:new Set(),crossed:new Map(),pollen:null,spray:[],cover:[],seen:new Set(),koch:{},ided:new Set(),
  exam:0,foundSick:false,used:new Set(),lines:[],bst:{saved:0,f1:0,selF2:0,tested:0,released:0},ranks:new Set(),st:{healthy:0,sick:0,sprays:0},clock:0,dirty:0,lab:null,
- t:0,lensT:0,cardT:0,lensOn:false,trial:{},res:{},met:[]}}
+ t:0,lensT:0,cardT:0,lensOn:false,trial:{},res:{},met:[],fth:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
 const hhT=(en,zh)=>LANG==='zh'?zh:en,hhL=o=>o?(LANG==='zh'?o.zh:o.en):'';
 function hhCropAt(x,y,z){const c=CROPS[vget(x,y,z)];return c?c:null}
@@ -6375,16 +6375,19 @@ function hhFieldTrial(crop,stage,ids){const S=FT_STAGES[stage],T=hhT;if(!S||!ids
  ids=ids.slice(0,FT_MAX);const need=ids.map(id=>[id,S.seed]);if(!hhHas(need)){bwNote(T(`Each line needs ${S.seed} seed packet${S.seed>1?'s':''} for this trial`,`這個試驗每個品系要 ${S.seed} 包種子`));return}if(!hhAtBench())return;hhTake(need);
  const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})));if(!r)return;
  HH.met.unshift(r);if(HH.met.length>6)HH.met.length=6;HH.bst.field=(HH.bst.field||0)+1;
+ // each line's record across trials, kept apart from the last 6 full reports (12 trials per line at most)
+ if(!HH.fth)HH.fth={};for(const e of r.entries){if(e.role)continue;const c=ftCall(r,e),a=HH.fth[e.id]||(HH.fth[e.id]=[]);
+  a.unshift({at:r.at,crop,stage,envs:r.envs.length,pct:e.pct,wins:e.envsAboveCheck,call:c?c[2]:null});if(a.length>12)a.length=12}
  const best=r.entries.filter(e=>!e.role).sort((a,b)=>b.mean-a.mean)[0];
  hhCard(hhL(S)+' · '+T(CROP_INFO[crop].en,CROP_INFO[crop].zh),T(`${r.envs.length} environments, ${r.entries.length} entries. Best of your lines: ${bwName(best.id)}, ${best.pct.toFixed(0)}% of the check. The full table is in the Breeding tab under Field trials.`,`${r.envs.length} 個環境，${r.entries.length} 個參試品系。你的品系中最好的是 ${bwName(best.id)}，對照的 ${best.pct.toFixed(0)}%。完整表格在育種分頁的「田間試驗」。`),true);
  hhNote('field');sfx('pop',player.pos,.5);bwSave()}
 // the breeder's call for one entry, from the analysis
 function ftCall(r,e){const T=hhT,ck=r.entries[0],next=r.stage==='pyt'?T('advanced trial','高級試驗'):r.stage==='ayt'?T('elite trial','菁英試驗'):T('release','發表');
  if(e.role)return null;
- if(r.lsd==null)return e.pct>=100?[T('Grow again','再試一次'),T('at or above the check, but one trial with this few entries cannot tell','不低於對照，但參試品系這麼少的一個試驗分不出來')]:[T('Below check','低於對照'),T('below the check in a trial too small to test','低於對照，但試驗太小無法檢定')];
+ if(r.lsd==null)return e.pct>=100?[T('Grow again','再試一次'),T('at or above the check, but one trial with this few entries cannot tell','不低於對照，但參試品系這麼少的一個試驗分不出來'),'again']:[T('Below check','低於對照'),T('below the check in a trial too small to test','低於對照，但試驗太小無法檢定'),'below'];
  if(e.mean-ck.mean>r.lsd)return [T('Advance','晉級'),T('to the ','到')+next+T(': beats the yield check by more than the least significant difference','：比產量對照高出最小顯著差以上'),'adv'];
- if(ck.mean-e.mean>r.lsd)return [T('Drop','淘汰'),T('clearly below the yield check','明顯低於產量對照')];
- return [T('Test again','再試一次'),T('not clearly different from the yield check','和產量對照沒有明顯差別')]}
+ if(ck.mean-e.mean>r.lsd)return [T('Drop','淘汰'),T('clearly below the yield check','明顯低於產量對照'),'drop'];
+ return [T('Test again','再試一次'),T('not clearly different from the yield check','和產量對照沒有明顯差別'),'test']}
 function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.crop],S=FT_STAGES[r.stage],d=ftDis(r.crop),sc=FT_SCALE[d],dp=r.crop==='wheat'||r.crop==='soy'?2:1;
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e};
  const locs=[...new Set(r.envs.map(v=>v.loc))].map(ftLoc),yrs=r.years.length;
@@ -6398,13 +6401,14 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
   for(const [cells,rc] of rows){const rr=mk('tr',rc||null);for(const c of cells)rr.append(mk('td',null,c));t.append(rr)}w.append(t);box.append(w);return t};
  // summary: one row per entry, mean over all environments
  const usd=F.us.k>5?0:1;
- mkT([T('Entry','參試品系'),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),T('Call','決定')],
-  order.map(e=>{const sw=ftStabShort(e.b,e.fit),c=ftCall(r,e);return [[name(e),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),String(e.rank),(e.dmean*sc.k).toFixed(sc.d),e.b==null?'—':e.b.toFixed(2)+' '+T(sw[0],sw[1]),c?c[0]:'—'],e.role?'hhCk':null]}),'hhSum');
+ const nE=r.envs.length;
+ mkT([T('Entry','參試品系'),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),T('Call','決定')],
+  order.map(e=>{const sw=ftStabShort(e.b,e.fit),c=ftCall(r,e);return [[name(e),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'—':e.envsAboveCheck+'/'+nE,String(e.rank),(e.dmean*sc.k).toFixed(sc.d),e.b==null?'—':e.b.toFixed(2)+' '+T(sw[0],sw[1]),c?c[0]:'—'],e.role?'hhCk':null]}),'hhSum');
  // what each line's call means, and the names of the checks
  // what the calls mean, grouped, and the names of the checks
  const groups=new Map();for(const e of order.filter(e=>!e.role)){const c=ftCall(r,e),k=c[0]+T(' (','（')+c[1]+T(')','）');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(bwName(e.id))}
  const ckN=r.entries.filter(e=>e.role).map(e=>name(e)+T(': ','：')+bwName(e.id)).join(T('; ','；'));
- p(ckN+T('.','。'));
+ p(ckN+T('.','。')+T(` Beat check: in how many of the ${nE} environments the entry out-yielded the yield check, so 12/${nE} means 12 of ${nE} (a head-to-head comparison, as seed companies report).`,` 勝過對照：在 ${nE} 個環境中，有幾個環境產量高於產量對照，12/${nE} 就是 ${nE} 個中的 12 個（逐一比較，種子公司常這樣報告）。`));
  for(const [k,v] of groups)p(k+T(': ','：')+v.join(T(', ','、'))+T('.','。'));
  p(T(`${sc.short.en}: ${sc.en.toLowerCase()}, averaged over all plots. Stability b is the Finlay–Wilkinson slope: about 1 is average, below 0.85 holds up in poor environments, above 1.15 shines only in good ones; erratic means the slope explains less than half of the entry's ups and downs (fit R² below 0.5), so its yield follows something else, usually disease`,`${sc.short.zh}：${sc.zh}，所有小區的平均。穩定度 b 是 Finlay–Wilkinson 斜率：約 1 是一般，低於 0.85 表示在差的環境也撐得住，高於 1.15 表示只在好環境突出；不規則表示斜率解釋不到一半的起伏（擬合 R² 低於 0.5），產量跟著別的因素走，通常是病害`)+(r.envs.length<3?T(' (it needs at least 3 environments, so this trial shows —)','（至少要 3 個環境，所以這個試驗顯示 —）'):'')+T('.','。'));
  // yield at each location (each location averaged over years)
@@ -6428,8 +6432,8 @@ function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.
  {const d=mk('details',null);d.append(mk('summary',null,T('Copy the results as text (paste into a spreadsheet)','把結果複製成文字（可貼進試算表）')));
   const usd=F.us.k>5?0:1,name=e=>e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id),L=[];
   L.push(T(`${S.en}, ${C.en}`,`${S.zh}，${C.zh}`)+'\t'+locs.length+T(' locations × ',' 個地點 × ')+yrs+T(yrs>1?' years × ':' year × ',' 年 × ')+r.reps+T(' reps',' 重複'));
-  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),T('Call','決定')].join('\t'));
-  for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),c?c[0]:''].join('\t'))}
+  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),T('Call','決定')].join('\t'));
+  for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'':e.envsAboveCheck+'/'+r.envs.length,e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),c?c[0]:''].join('\t'))}
   L.push(T('CV %','變異係數 %')+'\t'+(r.cv==null?'':r.cv.toFixed(1)));L.push(T('LSD 5% t/ha','最小顯著差 5% t/ha')+'\t'+(r.lsd==null?'':r.lsd.toFixed(dp)));L.push(T('Heritability','遺傳率')+'\t'+(r.h2==null?'':r.h2.toFixed(2)));
   const ta=mk('textarea','hhCopy');ta.readOnly=true;ta.rows=Math.min(14,L.length+1);ta.value=L.join('\n');ta.onfocus=()=>ta.select();d.append(ta);box.append(d)}
  // one click sends the lines marked Advance on to the next stage
@@ -6456,14 +6460,31 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
   const b=mk('button','bwiBtn',T('Plant the trial','開始試驗'));b.disabled=!near;b.onclick=()=>{const sel=ids.filter(id=>FT.sel.has(id));if(!sel.length){bwNote(T('Tick at least one line','至少勾一個品系'));return}ftKeep(()=>hhFieldTrial(FT.crop,ss.value,sel))};
   box.append(b);if(!near)p(T('Stand within 4 m of a lab bench to plant a trial.','要站在實驗桌旁邊（4 公尺內）才能開始試驗。'))}
  if(!HH.met.length)return;
+ drawFieldHistory(box,mk,T,h,p);
  h(T('Latest field trial','最近的田間試驗'));drawFieldReport(box,mk,T,HH.met[0],true);
  for(const r of HH.met.slice(1)){const d=mk('details',null),S=FT_STAGES[r.stage],best=r.entries.filter(e=>!e.role).sort((a,b)=>b.mean-a.mean)[0];
   d.append(mk('summary',null,T(`${S.en}, ${CROP_INFO[r.crop].en}`,`${S.zh}，${CROP_INFO[r.crop].zh}`)+(best?T(` · best line ${bwName(best.id)} ${best.pct.toFixed(0)}% of check`,` · 最好的品系 ${bwName(best.id)} 為對照的 ${best.pct.toFixed(0)}%`):'')));
   const inner=mk('div',null);d.append(inner);drawFieldReport(inner,mk,T,r);box.append(d)}}
+// every line of the chosen crop across all its trials: environments add up, so the combined percent of check is
+// weighted by each trial's number of environments (a larger trial says more)
+function drawFieldHistory(box,mk,T,h,p){const crop=FT.crop,ids=Object.keys(HH.fth||{}).filter(id=>{const a=HH.fth[id];return a.length&&a[0].crop===crop});if(!ids.length)return;
+ const CODE={adv:['Advance','晉級'],test:['Test again','再試一次'],drop:['Drop','淘汰'],again:['Grow again','再試一次'],below:['Below check','低於對照']};
+ const rows=ids.map(id=>{const a=HH.fth[id],E=a.reduce((s,x)=>s+x.envs,0),pct=a.reduce((s,x)=>s+x.pct*x.envs,0)/E,w=a.reduce((s,x)=>s+(x.wins||0),0),top=Math.max(...a.map(x=>FT_STAGE_ORDER.indexOf(x.stage)));
+  return {id,n:a.length,E,pct,w,top,last:a[0].call}}).sort((x,y)=>y.top-x.top||y.pct-x.pct);
+ h(T(`Your ${CROP_INFO[crop].en.toLowerCase()} lines across all trials`,`你的${CROP_INFO[crop].zh}品系：所有試驗合計`));
+ const w=mk('div','hhScroll'),t=mk('table','hhRisk hhTrial hhField hhHist'),hr=mk('tr',null);
+ for(const c of [T('Line','品系'),T('Trials','試驗數'),T('Environments','環境數'),T('Furthest stage','最高階段'),T('% of check, weighted','對照 %（加權）'),T('Beat check','勝過對照'),T('Last call','最近決定')])hr.append(mk('th',null,c));t.append(hr);
+ for(const R of rows){const tr=mk('tr',null),S=FT_STAGES[FT_STAGE_ORDER[R.top]],c=CODE[R.last];
+  for(const v of [bwName(R.id),String(R.n),String(R.E),T(S.short.en,S.short.zh),R.pct.toFixed(0),R.w+'/'+R.E,c?T(c[0],c[1]):'—'])tr.append(mk('td',null,v));t.append(tr)}
+ w.append(t);box.append(w);
+ p(T('Each trial counts by its number of environments, so one lucky preliminary trial cannot outweigh an elite trial. Real programs pool years the same way before a release. Up to 12 trials per line are kept.','每個試驗按它的環境數加權，所以一次運氣好的初級試驗蓋不過菁英試驗。真實的育種計畫在發表品種前也是這樣合併多年資料。每個品系最多保留 12 個試驗。'))}
 {const _dt=drawTrial;drawTrial=function(box,mk,T){_dt(box,mk,T);drawField(box,mk,T)}}
 // -- save and load the field trials with the world (older saves start with none)
-{const _s=hhSave;hhSave=function(){const o=_s();o.met=HH.met;return o}}
-{const _l=hhLoad;hhLoad=function(sv){_l(sv);const d=sv&&sv.hh;HH.met=d&&Array.isArray(d.met)?d.met.filter(r=>r&&FIELD[r.crop]&&FT_STAGES[r.stage]&&Array.isArray(r.entries)):[]}}
+{const _s=hhSave;hhSave=function(){const o=_s();o.met=HH.met;o.fth=HH.fth||{};return o}}
+{const _l=hhLoad;hhLoad=function(sv){_l(sv);const d=sv&&sv.hh;HH.met=d&&Array.isArray(d.met)?d.met.filter(r=>r&&FIELD[r.crop]&&FT_STAGES[r.stage]&&Array.isArray(r.entries)):[];
+  HH.fth={};if(d&&d.fth&&typeof d.fth==='object')for(const [k,a] of Object.entries(d.fth))if(Array.isArray(a))HH.fth[k]=a.filter(x=>x&&FIELD[x.crop]&&FT_STAGES[x.stage]&&isFinite(x.envs)&&x.envs>0&&isFinite(x.pct)).slice(0,12);
+  // older saves: rebuild the record from the full reports they kept
+  if(!Object.keys(HH.fth).length)for(const r of [...HH.met].reverse())for(const e of r.entries){if(e.role)continue;const c=ftCall(r,e),a=HH.fth[e.id]||(HH.fth[e.id]=[]);a.unshift({at:r.at,crop:r.crop,stage:r.stage,envs:r.envs.length,pct:e.pct,wins:e.envsAboveCheck,call:c?c[2]:null})}}}
 
 let last=performance.now();const PERF={acc:0,n:0,fps:0,slow:0,hinted:/[?&]nohint/.test(location.search)};
 let FPSON=false;try{FPSON=localStorage.getItem('hw-fps')==='1'}catch(e){}
