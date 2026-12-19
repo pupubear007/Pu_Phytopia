@@ -53,6 +53,17 @@ for (const crop of Object.keys(FIELD)) {
       (() => { const Q = QUALITY[crop], ck = BASE_SEEDS[res[0].entries[0].id].g, expect = Q.base + Q.span * (3 - yieldScore(ck)) / 3; return want(`yield check quality minus the quality lab's value (${expect.toFixed(2)})`, mean(res.map(r => r.entries[0].q)) - expect, -0.3, 0.3); })(),
       res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
       (() => {
+        const nu = res.map(r => r.nursery).filter(Boolean);
+        if (!nu.length) return STAGES[st] && ['ayt', 'elite'].includes(st) ? 'NO NURSERY (expected one)' : '';
+        const nd = i => mean(nu.map(n => n.rate[i].dis));
+        const ckF = mean(res.map(r => r.entries[0].dmean));
+        const places = {}; for (const n of nu) places[n.loc] = (places[n.loc] || 0) + 1;
+        return want('yield check in the nursery (0 to 1)', nd(0), 0.45, 1) + '; ' +
+          want('yield check: nursery minus trial rating', nd(0) - ckF, 0.05, 0.9) +
+          `; placed at ${Object.entries(places).map(([k, v]) => `${k} ${(100 * v / nu.length).toFixed(0)}%`).join(', ')}` +
+          `; ratings ${res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${nd(i).toFixed(2)}`).join(', ')}`;
+      })(),
+      (() => {
         const sp = res.map(r => r.split).filter(Boolean);
         if (!sp.length) return S.years > 1 ? 'interaction split: none (no location had every year)' : '';
         const sum = sp.map(v => v.pGl + v.pGy + v.pRest), add = {};

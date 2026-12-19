@@ -149,6 +149,19 @@ export function pressure(loc, d, wet) {
    partial resistance helps, which is the lesson. */
 export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0.08, other: 0.08 } };
 
+/* Disease nursery: a small inoculated planting grown beside the advanced and elite trials, as breeding programs run
+   one (a rust nursery, a white mold nursery, a late blight nursery). Inoculum is applied and spreader rows of a
+   susceptible variety are planted around it, so every entry meets heavy disease every year and nothing escapes by
+   luck. It is scored for disease only, never for yield, so its plots stay out of the yield analysis.
+   P 0.9: disease pressure in the nursery, 0 to 1. A guess, set near the top of the scale because that is the point
+       of inoculating; it applies to every crop and stage that has a nursery. The check is the field trial test,
+       where the susceptible yield check rates far above its rating in the trial and the resistant check stays low.
+   reps 2: a nursery is scored, not weighed, so programs use fewer replications than a yield trial. A guess in the
+       usual 2 to 3 range.
+   The nursery sits at the trial location where the disease is most at home, as a program places one, and it meets
+   the same new races as that location does in that year. */
+export const NURSERY = { stages: ['ayt', 'elite'], P: 0.9, reps: 2 };
+
 /* Maturity and lodging, the two agronomic notes every yield trial report carries beside yield.
    mat: the yield check's days from planting, by crop.
        soybean 125 days to maturity: North Dakota State University (NDSU) 2025 soybean variety trials, Gardner, report
@@ -339,6 +352,29 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
       if (cv > DROP.badCv) E.drop = 'cv';
     }
   });
+  // the disease nursery, scored for disease only
+  let nursery = null;
+  if (NURSERY.stages.includes(stage)) {
+    const nl = [...locs].sort((A, B) => (B.dz[d] || 0) - (A.dz[d] || 0))[0];
+    const rate = all.map(() => []);
+    let races = 0;
+    for (let yi = 0; yi < years.length; yi++) {
+      const E = envs.find(v => v.loc === nl.id && v.year === yi + 1);
+      if (E && E.race) races++;
+      all.forEach((A, i) => {
+        for (let k = 0; k < NURSERY.reps; k++) {
+          let sus = 0;
+          for (let pl = 0; pl < RANDOM.PLANTS; pl++) {
+            const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
+            sus += E && E.race && ph.hasR ? 1 - ph.partial : susceptibility(crop, gg);
+          }
+          rate[i].push(clamp(NURSERY.P * sus / RANDOM.PLANTS + RANDOM.RATE * gauss(rnd), 0, 1));
+        }
+      });
+    }
+    nursery = { loc: nl.id, years: years.length, reps: NURSERY.reps, P: NURSERY.P, races,
+      rate: all.map((A, i) => ({ id: A.id, dis: Math.round(1000 * mean(rate[i])) / 1000 })) };
+  }
   const kept = envs.map((E, e) => e).filter(e => !envs[e].drop);
   if (!kept.length) { envs[0].drop = null; kept.push(0); }           // never drop the last one
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
@@ -346,6 +382,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
     { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null });
   r2.dropped = dropped;
+  r2.nursery = nursery;
   return r2;
 }
 
