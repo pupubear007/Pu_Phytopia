@@ -6087,7 +6087,15 @@ function hhLineTest(id,kind){const L=hhLineOf(id),T=hhT;if(!L)return;const need=
  let msg;if(kind==='marker'){const r=markerReport(L.crop,L);msg=hhL(r);hhNote('marker')}
  else{const d=HH_HOST[L.crop],h=screen(L.crop,L,10);msg=T(`Greenhouse screen with ${DISEASES[d].en.toLowerCase()}: ${h} of 10 seedlings stayed healthy.`,`溫室${DISEASES[d].zh}篩選：10 株幼苗有 ${h} 株保持健康。`);hhNote('screen')}
  if(L.n){L.notes=L.notes||{};L.notes[kind]=msg}HH.bst.tested++;hhCard(bwName(id),msg,true);sfx('fizz',player.pos,.4);drawBwInv();bwHud(true)}
-function hhRelease(id){const L=hhLineOf(id);if(!L||!L.n||L.rel)return;const r=canRelease(L.crop,L);if(!r.ok){hhCard(bwName(id),hhL(r),true);return}if(!hhAtBench())return;
+/* Evidence from field trials, as a real release needs: the line has to have come through an elite multi-location
+   trial beating the yield check by more than the least significant difference. Genetics alone is not enough. */
+function ftEvidence(id){const a=(HH.fth||{})[id]||[],el=a.filter(x=>x.stage==='elite'),won=el.find(x=>x.call==='adv');
+ if(won)return {ok:true,en:`Field tested: it beat the yield check in an elite trial over ${won.envs} environments.`,zh:`田間試驗通過：在 ${won.envs} 個環境的菁英試驗中勝過產量對照。`};
+ if(el.length)return {ok:false,en:'Its elite trial did not beat the yield check by more than the least significant difference. Run it again or go back to breeding.',zh:'它的菁英試驗沒有比產量對照高出最小顯著差。再試一次，或是回去育種。'};
+ if(a.length)return {ok:false,en:'It still needs an elite multi-location trial where it beats the yield check.',zh:'還需要一次菁英多點試驗，而且要勝過產量對照。'};
+ return {ok:false,en:'No field trial data yet: take it through the yield trials to an elite multi-location trial first.',zh:'還沒有田間試驗資料：先讓它經過產量試驗，一路到菁英多點試驗。'}}
+function hhRelease(id){const L=hhLineOf(id);if(!L||!L.n||L.rel)return;const r=canRelease(L.crop,L);if(!r.ok){hhCard(bwName(id),hhL(r),true);return}
+ const fe=ftEvidence(id);if(!fe.ok){hhCard(bwName(id),hhL(fe),true);return}if(!hhAtBench())return;
  HH.bst.released++;L.rel='Phyto Shield '+HH.bst.released;L.how='pure';hhRegLine(L);banner(hhT('New variety released','新品種發表了'),bwName(id),3600);hhNote('release');bwSave();drawBwInv();bwHud(true)}
 
 // -- the three pack tabs
@@ -6149,11 +6157,11 @@ function drawBreedTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
  h(T('Your seed lines','你的品系'));
  const lines=ids.filter(id=>id.startsWith('ln'));
  if(!lines.length)p(T('No lines yet. Tag a plant or make a cross.','還沒有品系。標記一株植物或做一次雜交。'));
- for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),notes=L.notes?Object.values(L.notes).join(' '):'';
-  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety.','已發表的品種。'):'')+notes,
+ for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),fe=ftEvidence(id),notes=L.notes?Object.values(L.notes).join(' '):'';
+  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety.','已發表的品種。'):'')+notes+(!L.rel&&rel.ok&&!fe.ok?' '+T(fe.en,fe.zh):''),
    [[T('DNA marker','DNA 標記'),near&&C.rGene&&hhHas([[id,1]]),()=>hhLineTest(id,'marker')],[T('Disease screen','抗病篩選'),near&&hhHas([[id,2]]),()=>hhLineTest(id,'screen')],
-    ...(L.rel?[]:[[T('Release','發表'),near&&rel.ok,()=>hhRelease(id)]])])}
- p(T('Release goals: wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do).','發表目標：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。'))}
+    ...(L.rel?[]:[[T('Release','發表'),near&&rel.ok&&fe.ok,()=>hhRelease(id)]])])}
+ p(T('Release goals (genes): wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do). It also needs field trial evidence: an elite multi-location trial where it beats the yield check by more than the least significant difference, as a real release does.','發表目標（基因）：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。還要有田間試驗證據：在菁英多點試驗中比產量對照高出最小顯著差以上，和真實的品種發表一樣。'))}
 function drawCareerTab(right,mk,T,zh,cr){const box=mk('div','hhClinic');right.append(box);
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e},h=t=>box.append(mk('h4',null,t));
  for(const P of [CAREERS.path,CAREERS.breed]){const got=P.ranks.filter(r=>HH.ranks.has(r.id));
@@ -6327,16 +6335,16 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
  h(T('Your seed lines','你的品系'));
  const lines=ids.filter(id=>id.startsWith('ln'));
  if(!lines.length)p(T('No lines yet. Tag a plant or make a cross.','還沒有品系。標記一株植物或做一次雜交。'));
- for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),notes=L.notes?Object.entries(L.notes).filter(([k])=>k!=='assay'&&k!=='quality'&&k!=='screen').map(([,v])=>v).join(' '):'',rt=resTxt(id);
-  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety. ','已發表的品種。'):'')+(rt?rt+'. ':'')+notes,
-   [...tests(id,C),...(L.rel?[]:[[T('Release','發表'),near&&rel.ok,()=>hhRelease(id)]])])}
+ for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),fe=ftEvidence(id),notes=L.notes?Object.entries(L.notes).filter(([k])=>k!=='assay'&&k!=='quality'&&k!=='screen').map(([,v])=>v).join(' '):'',rt=resTxt(id);
+  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety. ','已發表的品種。'):'')+(rt?rt+'. ':'')+notes+(!L.rel&&rel.ok?' '+T(fe.en,fe.zh):''),
+   [...tests(id,C),...(L.rel?[]:[[T('Release','發表'),near&&rel.ok&&fe.ok,()=>hhRelease(id)]])])}
  const checks=ids.filter(id=>BASE_SEEDS[id]&&id!=='potato_bl');
  if(checks.length){h(T('Check varieties','對照品種'));
   p(T('Known varieties to test beside your lines. In each assay the program also runs both checks for you.','和你的品系一起測的已知品種。每次檢定都會自動附上兩個對照。'));
   for(const id of checks){const B=BASE_SEEDS[id],C=CROP_INFO[B.crop],ck=CHECKS[B.crop]||{},role=ck.r===id?T('resistant check','抗病對照'):ck.s===id||YIELD_CHECK[B.crop].includes(id)?T('susceptible and yield check','感病和產量對照'):'';
    hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),[role,resTxt(id)].filter(Boolean).join(' · '),tests(id,C).slice(C.rGene?0:1))}}
  drawTrial(box,mk,T);
- p(T('Release goals: wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do).','發表目標：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。'));
+ p(T('Release goals: wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do). It also needs field trial evidence: an elite multi-location trial where it beats the yield check by more than the least significant difference, as a real release does.','發表目標：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。還要有田間試驗證據：在菁英多點試驗中比產量對照高出最小顯著差以上，和真實的品種發表一樣。'));
  // the screening guide
  h(T('Screening guide','篩選指南'));
  const dt=(title,paras)=>{const d=mk('details',null);d.append(mk('summary',null,title));for(const t of paras)d.append(mk('p','bwiTip',t));box.append(d)};
@@ -6391,7 +6399,7 @@ function ftCall(r,e){const T=hhT,ck=r.entries[0],next=r.stage==='pyt'?T('advance
 // quality columns in field trial reports: the trait each crop is bought on, in the unit its buyers use
 const FT_QLAB={soy:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'},env:{en:' Each environment shifts soybean protein up or down by about 1.5 points at random, as the site and year do in United States data; the environment table shows each one.',zh:' 每個環境會隨機讓黃豆蛋白質上下變動約 1.5 個百分點，和美國資料中地點和年份的影響一樣；環境表列出每個環境的值。'}},
  wheat:{en:'Protein %',zh:'蛋白質 %',f:v=>v.toFixed(1),how:{en:'near-infrared scan',zh:'近紅外光譜掃描'},env:{en:' Dry or very wet years raise wheat protein by up to about 1 point over a mild year, as stressed seasons do on real farms; the environment table shows each one.',zh:' 乾旱或很濕的年份會讓小麥蛋白質比溫和的年份高出約 1 個百分點，和真實農場受逆境的年份一樣；環境表列出每個環境的值。'}},
- potato:{en:'Specific gravity',zh:'比重',f:v=>(1.0988+(v-24.182)/211.04).toFixed(3),how:{en:'tubers weighed in air and under water',zh:'塊莖在空氣中和水中秤重'},env:{en:' Too dry or too wet a year lowers specific gravity a little (by up to about 0.005); the environment table shows each one.',zh:' 太乾或太濕的年份會讓比重稍微降低（最多約 0.005）；環境表列出每個環境的值。'}},
+ potato:{en:'Specific gravity',zh:'比重',f:v=>(1.0988+(v-24.182)/211.04).toFixed(3),how:{en:'tubers weighed in air and under water',zh:'塊莖在空氣中和水中秤重'},env:{en:' Wet years lower specific gravity and dry years raise it, by about 0.005 either way, as Idaho irrigation trials found; the environment table shows each one.',zh:' 多雨的年份會降低比重，乾旱年份會提高，兩邊各約 0.005，和愛達荷州的灌溉試驗一樣；環境表列出每個環境的值。'}},
  beet:{en:'Sucrose %',zh:'蔗糖 %',f:v=>v.toFixed(1),how:{en:'polarimetry',zh:'旋光法'},env:{en:' Sucrose moves from environment to environment by about 2 points from lowest to highest, as North Dakota trial sites do; wet years pull it down. The environment table shows each one.',zh:' 蔗糖在不同環境之間最低到最高約差 2 個百分點，和北達科他州的試驗地點一樣；多雨的年份會拉低它。環境表列出每個環境的值。'}},
  carrot:{en:'Carotenoids mg/100 g',zh:'類胡蘿蔔素 毫克/100 克',f:v=>v.toFixed(1),how:{en:'acetone extract read at 450 nm',zh:'丙酮萃取液在 450 奈米讀數'},env:{en:' Carotenoids run about 0.8 mg per 100 g lower at cool North Pines, as carrots grown cool do; the environment table shows each one.',zh:' 在涼爽的北松，類胡蘿蔔素約低 0.8 毫克/100 克，和在低溫下長的胡蘿蔔一樣；環境表列出每個環境的值。'}}};
 function drawFieldReport(box,mk,T,r,latest){const C=CROP_INFO[r.crop],F=FIELD[r.crop],S=FT_STAGES[r.stage],d=ftDis(r.crop),sc=FT_SCALE[d],dp=r.crop==='wheat'||r.crop==='soy'?2:1;

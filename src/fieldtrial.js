@@ -195,8 +195,13 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
        the NDSU 2025 sugarbeet research report: site means ran from 16.0% (Caledonia) to 18.2% sugar (Averill) around
        a 17.0% trial mean, and one variety read 17.8% in 2024 against 16.2% in 2020. The two parts together spread
        environments by about 0.6 points (standard deviation), about 2 points from lowest to highest in an elite trial.
-   potato: dry matter falls with water stress either way, − 1.0 × stress + 0.5 points, so 1 point (about 0.005 specific
-       gravity) between an average year and the driest or wettest; + 0.5 keeps the long-run average at the lab's value. Direction from the Western Australia Department of Agriculture page on specific gravity (both
+   potato: dry matter falls in a wet year and rises in a dry one, − 1.0 × (wetness − 0.5) × 2 points, so about 1 point
+       (0.005 specific gravity) from an average year to either extreme. Direction and size from Stark and Dwelle
+       (1989, Idaho Potato Commission, quoted by Ojala at the 1987 Idaho Potato School): specific gravity fell 4 to 8
+       units (0.004 to 0.008) in the best-watered treatments as nitrogen rose, rose 2 to 3 units in the driest ones,
+       and rose again under late-season water stress. Range of use 0 to 2 points. The Western Australia Department of
+       Agriculture page says over-watering and water stress both lower it, which this does not follow: the Idaho
+       figures are measured, so they are used. Direction from the Western Australia Department of Agriculture page on specific gravity (both
        water stress and over-watering lower it); the size is a guess. Range of use 0 to 2 points.
    carrot: carotenoids are 0.8 mg per 100 g lower at cool North Pines. Direction from Banga, de Bruyn and Smeets (1955,
        Euphytica 4:183-189): carrots grown at 8 °C had lower total carotenoids than at 18 °C; the size is a guess
@@ -205,7 +210,7 @@ export const QENV = {
   wheat: (wet) => 1.1 * Math.abs(wet - 0.5) * 2 - 0.5,
   soy: (wet, rnd) => 1.5 * gauss(rnd),
   beet: (wet, rnd) => -1.0 * (wet - 0.5) + 0.5 * gauss(rnd),
-  potato: (wet) => -1.0 * Math.abs(wet - 0.5) * 2 + 0.5,
+  potato: (wet) => -1.0 * (wet - 0.5) * 2,
   carrot: (wet, rnd, loc) => loc === 'north' ? -0.8 : 0,
 };
 export const AGRO = {

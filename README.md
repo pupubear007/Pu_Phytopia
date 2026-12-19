@@ -51,7 +51,7 @@ Every new world starts beside a farm of six plots, with a lab bench at the cross
    leafhoppers, certified seed, hand and tool sanitizer, and a biocontrol fungus that eats sclerotia.
 6. **Breed**: cross two flowering plants with the pollen brush (or two seed lines at the bench) for F1 seed, tag the best
    plants with the breeder's tag to save their seed as new lines, and watch the F2 split. Then release a variety that
-   breeds true, resists disease and yields well.
+   breeds true, resists disease and yields well, and that has beaten the yield check in an elite field trial.
    Genetics: one dominant resistance gene (R), partial resistance and yield that add up over several genes, and an
    environment effect. Potatoes are planted as tubers, so their lines are clones.
 7. **Screen and measure** (Breeding tab, at the lab bench): each line can get

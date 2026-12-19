@@ -88,14 +88,17 @@ console.log('lab results:',JSON.stringify(T.HH.res));console.log('line notes:',J
 {const yy=at(-5,24,b=>b===48).y;let n=0;for(let x=-6;x<=2;x++){if(x===-2)continue;const id=x<-2?'soybean':'soy_tol';
   for(const z of [24,25]){const b=(x+z)%5===0?236:235;T.vset(x,yy+1,z,b);T.HH.geno.set(T.hk(x,yy+1,z),{g:T.BASE_SEEDS[id].g,crop:'soy',gen:'P',line:id,env:1});T.BWS.aim={x,y:yy+1,z,b};T.bwCropHarvest(b);T.vset(x,yy+1,z,0);n++}}
  console.log('harvested soy plants:',n,'trial table:',T.hhTrialRows().map(r=>`${r.id} n=${r.row.n} ${r.row.mean.toFixed(1)}g ${r.row.pctCheck==null?'-':r.row.pctCheck.toFixed(0)+'%'} sick ${r.row.sickPct.toFixed(0)}%${r.isCheck?' (check)':''}`).join(' | '))}
-T.hhRelease('ln'+pl.n);
+// releasing needs field trial evidence now: without an elite win the release is refused
+T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bst.released,'released (expected 0)');
 // field trials: a wheat line with the Lr gene alone, one with partial resistance, and the potato cross, at each stage
 {const a=T.HH.lines.length+1;T.HH.lines.push({n:a,crop:'wheat',how:'pure',a:'11000000111110',gen:'F6',parents:'test'},{n:a+1,crop:'wheat',how:'pure',a:'00111100111111',gen:'F6',parents:'test'},{n:a+2,crop:'wheat',how:'self',a:'11010100111101',gen:'F3',parents:'test'});
  for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('wheat',st,['ln'+a,'ln'+(a+1),'ln'+(a+2)]);T.hhFieldTrial('potato','ayt',['ln'+pl.n]);
  const r=T.HH.met[1];console.log('field trials:',T.HH.met.length,'latest',T.HH.met[0].crop,T.HH.met[0].stage,'| wheat elite:',r.entries.map(e=>`${e.id} ${e.mean}t/ha ${e.pct.toFixed(0)}% b=${e.b}`).join(' | '),'CV',r.cv,'LSD',r.lsd,'h2',r.h2,r.h2on,'races',r.envs.filter(v=>v.race).length);
  T.FT.crop='wheat';T.INV.tab='breed';T.drawBwInv()}
 // a clone line from a potato that has Rpi and high yield, then release it
-pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});T.hhRelease('ln'+cl);
+pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});
+T.hhFieldTrial('potato','elite',['ln'+cl]);console.log('elite trial for the clone:',T.HH.fth['ln'+cl].map(x=>x.stage+' '+x.call+' '+x.pct.toFixed(0)+'%').join(', '));
+T.hhRelease('ln'+cl);
 console.log('released',T.HH.bst.released,T.HH.lines.filter(L=>L.rel).map(L=>L.rel).join(','),'ranks',[...T.HH.ranks].join(','));
 for(let i=0;i<4;i++)T.hhTick(1.01);console.log('ranks after check',[...T.HH.ranks].join(','));
 for(const tab of ['clinic','breed','career']){T.INV.tab=tab;T.drawBwInv()}
