@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6094,8 +6094,15 @@ function ftEvidence(id){const a=(HH.fth||{})[id]||[],el=a.filter(x=>x.stage==='e
  if(el.length)return {ok:false,en:'Its elite trial did not beat the yield check by more than the least significant difference. Run it again or go back to breeding.',zh:'它的菁英試驗沒有比產量對照高出最小顯著差。再試一次，或是回去育種。'};
  if(a.length)return {ok:false,en:'It still needs an elite multi-location trial where it beats the yield check.',zh:'還需要一次菁英多點試驗，而且要勝過產量對照。'};
  return {ok:false,en:'No field trial data yet: take it through the yield trials to an elite multi-location trial first.',zh:'還沒有田間試驗資料：先讓它經過產量試驗，一路到菁英多點試驗。'}}
+/* Seed increase: a release needs FT_SEED packets of the line in hand, and uses them. A program multiplies
+   breeder seed into foundation and then certified seed before a variety reaches growers. */
+function ftSeed(id){const have=invCount(id);
+ if(INV.mode==='creative'||have>=FT_SEED)return {ok:true,en:'',zh:''};
+ return {ok:false,en:`Seed increase: a release uses ${FT_SEED} packets of this line and you have ${have}. Grow it and harvest more seed first, as a program multiplies breeder seed before a release.`,zh:`種子繁殖：發表會用掉 ${FT_SEED} 包這個品系的種子，你現在有 ${have} 包。先種它、再收種子，就像育種計畫在發表前要先繁殖種子。`}}
 function hhRelease(id){const L=hhLineOf(id);if(!L||!L.n||L.rel)return;const r=canRelease(L.crop,L);if(!r.ok){hhCard(bwName(id),hhL(r),true);return}
- const fe=ftEvidence(id);if(!fe.ok){hhCard(bwName(id),hhL(fe),true);return}if(!hhAtBench())return;
+ const fe=ftEvidence(id);if(!fe.ok){hhCard(bwName(id),hhL(fe),true);return}
+ const fs=ftSeed(id);if(!fs.ok){hhCard(bwName(id),hhL(fs),true);return}if(!hhAtBench())return;
+ hhTake([[id,FT_SEED]]);
  HH.bst.released++;L.rel='Phyto Shield '+HH.bst.released;L.how='pure';hhRegLine(L);banner(hhT('New variety released','新品種發表了'),bwName(id),3600);hhNote('release');bwSave();drawBwInv();bwHud(true)}
 
 // -- the three pack tabs
@@ -6157,11 +6164,11 @@ function drawBreedTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
  h(T('Your seed lines','你的品系'));
  const lines=ids.filter(id=>id.startsWith('ln'));
  if(!lines.length)p(T('No lines yet. Tag a plant or make a cross.','還沒有品系。標記一株植物或做一次雜交。'));
- for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),fe=ftEvidence(id),notes=L.notes?Object.values(L.notes).join(' '):'';
-  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety.','已發表的品種。'):'')+notes+(!L.rel&&rel.ok&&!fe.ok?' '+T(fe.en,fe.zh):''),
+ for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),fe=ftEvidence(id),fs=ftSeed(id),notes=L.notes?Object.values(L.notes).join(' '):'';
+  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety.','已發表的品種。'):'')+notes+(!L.rel&&rel.ok&&!fe.ok?' '+T(fe.en,fe.zh):'')+(!L.rel&&rel.ok&&fe.ok&&!fs.ok?' '+T(fs.en,fs.zh):''),
    [[T('DNA marker','DNA 標記'),near&&C.rGene&&hhHas([[id,1]]),()=>hhLineTest(id,'marker')],[T('Disease screen','抗病篩選'),near&&hhHas([[id,2]]),()=>hhLineTest(id,'screen')],
-    ...(L.rel?[]:[[T('Release','發表'),near&&rel.ok&&fe.ok,()=>hhRelease(id)]])])}
- p(T('Release goals (genes): wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do). It also needs field trial evidence: an elite multi-location trial where it beats the yield check by more than the least significant difference, as a real release does.','發表目標（基因）：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。還要有田間試驗證據：在菁英多點試驗中比產量對照高出最小顯著差以上，和真實的品種發表一樣。'))}
+    ...(L.rel?[]:[[T('Release','發表'),near&&rel.ok&&fe.ok&&fs.ok,()=>hhRelease(id)]])])}
+ p(T('Release goals (genes): wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do). It also needs field trial evidence: an elite multi-location trial where it beats the yield check by more than the least significant difference, as a real release does. Last, the seed has to be there: a release uses 4 packets of the line, the seed increase a program does before a variety goes out.','發表目標（基因）：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。還要有田間試驗證據：在菁英多點試驗中比產量對照高出最小顯著差以上，和真實的品種發表一樣。最後還要有種子：發表會用掉 4 包這個品系的種子，就像品種發表前要先繁殖種子一樣。'))}
 function drawCareerTab(right,mk,T,zh,cr){const box=mk('div','hhClinic');right.append(box);
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e},h=t=>box.append(mk('h4',null,t));
  for(const P of [CAREERS.path,CAREERS.breed]){const got=P.ranks.filter(r=>HH.ranks.has(r.id));
@@ -6335,9 +6342,9 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
  h(T('Your seed lines','你的品系'));
  const lines=ids.filter(id=>id.startsWith('ln'));
  if(!lines.length)p(T('No lines yet. Tag a plant or make a cross.','還沒有品系。標記一株植物或做一次雜交。'));
- for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),fe=ftEvidence(id),notes=L.notes?Object.entries(L.notes).filter(([k])=>k!=='assay'&&k!=='quality'&&k!=='screen').map(([,v])=>v).join(' '):'',rt=resTxt(id);
-  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety. ','已發表的品種。'):'')+(rt?rt+'. ':'')+notes+(!L.rel&&rel.ok?' '+T(fe.en,fe.zh):''),
-   [...tests(id,C),...(L.rel?[]:[[T('Release','發表'),near&&rel.ok&&fe.ok,()=>hhRelease(id)]])])}
+ for(const id of lines){const L=hhLineOf(id),C=CROP_INFO[L.crop],rel=canRelease(L.crop,L),fe=ftEvidence(id),fs=ftSeed(id),notes=L.notes?Object.entries(L.notes).filter(([k])=>k!=='assay'&&k!=='quality'&&k!=='screen').map(([,v])=>v).join(' '):'',rt=resTxt(id);
+  hhRow(box,mk,bwName(id)+(cr?'':' ×'+invCount(id)),(L.parents?T('from ','來自 ')+L.parents+'. ':'')+(L.rel?T('Released variety. ','已發表的品種。'):'')+(rt?rt+'. ':'')+notes+(!L.rel&&rel.ok?' '+T(fe.en,fe.zh):'')+(!L.rel&&rel.ok&&fe.ok&&!fs.ok?' '+T(fs.en,fs.zh):''),
+   [...tests(id,C),...(L.rel?[]:[[T('Release','發表'),near&&rel.ok&&fe.ok&&fs.ok,()=>hhRelease(id)]])])}
  const checks=ids.filter(id=>BASE_SEEDS[id]&&id!=='potato_bl');
  if(checks.length){h(T('Check varieties','對照品種'));
   p(T('Known varieties to test beside your lines. In each assay the program also runs both checks for you.','和你的品系一起測的已知品種。每次檢定都會自動附上兩個對照。'));

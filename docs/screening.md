@@ -202,6 +202,13 @@ environment. Tapping a heading opens it.
 - Releasing a variety now needs field trial evidence as well as the right genes: the line must have come through an
   elite multi-location trial in which it beat the yield check by more than the least significant difference. The
   Breeding tab says what is still missing beside each line.
+- **Seed increase**: a release also needs 4 packets of the line in hand, and uses them. A breeding program does
+  not hand a variety to growers straight out of the trials: breeder seed is multiplied into foundation seed and
+  then into certified seed, which takes a season or two of growing the line on its own. The 4 is a guess: the
+  elite trial itself uses 3 packets of each line, so a release asks for a little more than one trial's worth,
+  enough to be a real step without becoming a chore. It applies to every crop, and for potato a packet stands for
+  seed tubers. The Breeding tab says how many packets the line still needs, and the check is the game run, where
+  a release with too little seed is refused.
 - A maturity table (heading for wheat, as North Dakota wheat trials report it): days from planting and days earlier
   or later than the yield check, and for soybean and wheat a lodging score from 1 (none) to 9 (lying flat). A line
   later than the check loses yield at North Pines (short season) and one earlier than the check loses at South Valley
