@@ -149,6 +149,17 @@ export function pressure(loc, d, wet) {
    partial resistance helps, which is the lesson. */
 export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0.08, other: 0.08 } };
 
+/* Boom and bust. A variety with a single R gene that is grown over a whole district is the best thing that can
+   happen to the pathogen: the races it cannot stop are the ones that multiply, and within a few years the gene
+   is worth nothing. Wheat leaf rust genes deployed on their own have been overcome again and again this way, and
+   the answer breeders reached is to stack R genes and to breed partial resistance behind them.
+   In the game, each variety you have released that carries the R gene raises the chance of a new race in a trial
+   environment: chance = base × (1 + 0.6 per released variety), to at most 3 times the base.
+   Both numbers are guesses, pointed the way the history points; the base chances they multiply are the ones in
+   RACE_SHIFT above. They apply only to the crops that have an R gene, wheat and potato, and the check is the
+   field trial test, which prints the share of environments with a new race for none, one and two such releases. */
+export const BOOM = { per: 0.6, cap: 3 };
+
 /* Disease nursery: a small inoculated planting grown beside the advanced and elite trials, as breeding programs run
    one (a rust nursery, a white mold nursery, a late blight nursery). Inoculum is applied and spreader rows of a
    susceptible variety are planted around it, so every entry meets heavy disease every year and nothing escapes by
@@ -352,7 +363,7 @@ export function fieldChecks(crop) {
 /* Run a trial.
    entries: [{id, line}] where line is {how, a, b} as in breed.js (the player's lines; checks are added here).
    Returns the analysed result; the plots themselves are not kept. */
-export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = null) {
+export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = null, deployed = 0) {
   const F = FIELD[crop], S = STAGES[stage], d = DIS[crop], C = CROP_INFO[crop];
   if (!F || !S) return null;
   /* own: a variety the player has already released, grown in the trial as a third check. Programs swap their
@@ -368,7 +379,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   for (let yi = 0; yi < years.length; yi++) for (const loc of locs) {
     const Y = years[yi], wet = clamp(Y.wet + 0.3 * (rnd() - 0.5), 0, 1);
     const prod = loc.prod * Y.prod * (1 - 0.3 * loc.dry * clamp((0.4 - wet) / 0.4, 0, 1)) * (1 - 0.2 * loc.wet * clamp((wet - 0.75) / 0.25, 0, 1));
-    const RS = RACE_SHIFT[d], race = !!(RS && C.rGene && rnd() < (loc.id === 'south' ? RS.south : RS.other));
+    const RS = RACE_SHIFT[d], boom = Math.min(BOOM.cap, 1 + BOOM.per * (deployed || 0));
+    const race = !!(RS && C.rGene && rnd() < boom * (loc.id === 'south' ? RS.south : RS.other));
     const same = rnd() < ROT.same;                                  // the field grew the same crop last year
     const P = clamp(pressure(loc, d, wet) * (same ? (ROT.mult[d] || 1) : 1), 0, 1);
     envs.push({ loc: loc.id, year: yi + 1, wet, prod, P, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
@@ -439,6 +451,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null });
   r2.dropped = dropped;
   r2.nursery = nursery;
+  r2.deployed = deployed || 0;
   // what each line has to clear besides yield
   {
     const ck = r2.entries.find(e => e.role === 'yield') || r2.entries[0];

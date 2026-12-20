@@ -206,6 +206,15 @@ environment. Tapping a heading opens it.
   red spring wheat in the northern plains gained about 18 kg per hectare a year, near 0.6%, over 1968 to 2023
   (Hard Red Spring Wheat Uniform Regional Nursery, 1968 to 2023), and soybean gains of about 20 to 30 kg per
   hectare a year are reported for maturity group III at Urbana, Illinois.
+- **Boom and bust**: every variety you have released that carries the crop's R gene raises the chance of a new
+  race in a trial environment, by 60% per released variety, to at most 3 times the base chance. A single R gene
+  grown over a whole district is the best thing that can happen to the pathogen, since the races it cannot stop
+  are the ones that multiply; wheat leaf rust genes deployed alone have been overcome this way again and again,
+  and the answer breeders reached is to stack R genes behind partial resistance. The 60% and the cap of 3 are
+  guesses pointed the way that history points; the base chances they multiply are the ones in the new races row
+  above. Only wheat and potato have an R gene, so only they are affected. In the test runs a wheat elite trial
+  shows a new race in about 10% of environments with nothing released, about 21% after one release and about 24
+  to 33% after two, and the report says by how much the chance has risen.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
