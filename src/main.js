@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,BOOM as FT_BOOM,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6402,7 +6402,9 @@ function hhFieldTrial(crop,stage,ids){const S=FT_STAGES[stage],T=hhT;if(!S||!ids
  ids=ids.slice(0,FT_MAX);const need=ids.map(id=>[id,S.seed]);if(!hhHas(need)){bwNote(T(`Each line needs ${S.seed} seed packet${S.seed>1?'s':''} for this trial`,`這個試驗每個品系要 ${S.seed} 包種子`));return}if(!hhAtBench())return;hhTake(need);
  // the newest variety you released of this crop joins the trial as a check, as a program swaps in its own latest release
  const rel=HH.lines.filter(L=>L.rel&&L.crop===crop&&!ids.includes('ln'+L.n)).pop();
- const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})),undefined,rel?{id:'ln'+rel.n,line:rel}:null);if(!r)return;
+ // every variety you have released that carries the R gene makes the pathogen population shift against it
+ const deployed=HH.lines.filter(L=>L.rel&&L.crop===crop&&phenotype(crop,L.a).hasR).length;
+ const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})),undefined,rel?{id:'ln'+rel.n,line:rel}:null,deployed);if(!r)return;
  HH.met.unshift(r);if(HH.met.length>6)HH.met.length=6;HH.bst.field=(HH.bst.field||0)+1;
  // each line's record across trials, kept apart from the last 6 full reports (12 trials per line at most)
  if(!HH.fth)HH.fth={};for(const e of r.entries){if(e.role)continue;const c=ftCall(r,e),a=HH.fth[e.id]||(HH.fth[e.id]=[]);
@@ -6434,6 +6436,9 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
  p(r.years.map((Y,i)=>{const w=ftYearWord(Y.wet);return T(`Year ${i+1}: ${w[0]}`,`第 ${i+1} 年：${w[1]}`)}).join(T('; ','；'))+T('.','。'));
  const races=r.envs.filter(v=>v.race);if(races.length){const gene=r.crop==='wheat'?'Lr':'Rpi',dn=DISEASES[d];
   p(T(`A new ${dn.en.toLowerCase()} race that the ${gene} gene does not stop appeared at `,`出現了 ${gene} 基因擋不住的新${dn.zh}生理小種，在`)+races.map(v=>T(`${ftLoc(v.loc).en} in year ${v.year}`,`第 ${v.year} 年的${ftLoc(v.loc).zh}`)).join(T(', ','、'))+T('. There, only partial resistance helped.','。在那裡只有部分抗性有用。'),'bwiGuide')}
+ {const gene=r.crop==='wheat'?'Lr':'Rpi',k=r.deployed||0;
+  if(k>0)p(T(`You have released ${k} ${r.crop==='wheat'?'wheat':'potato'} ${k>1?'varieties':'variety'} carrying the ${gene} gene, and the pathogen has answered: a new race is about ${Math.min(FT_BOOM.cap,1+FT_BOOM.per*k).toFixed(1)} times as likely in any environment as it was before you released one. A single R gene grown over a whole district selects for the races it cannot stop, which is the boom and bust cycle; stacking R genes behind partial resistance is what holds up.`,`你已經發表了 ${k} 個帶 ${gene} 基因的${r.crop==='wheat'?'小麥':'馬鈴薯'}品種，病原族群也回應了：現在每個環境出現新生理小種的機會，大約是你發表之前的 ${Math.min(FT_BOOM.cap,1+FT_BOOM.per*k).toFixed(1)} 倍。單一 R 基因種滿整個地區，等於替它擋不住的生理小種清出舞台，這就是「繁榮與崩潰」；把 R 基因疊起來、後面再放部分抗性，才撐得住。`),'bwiGuide')}
+
  const order=[...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank);
  const name=e=>e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id);
  const mkT=(head,rows,cls)=>{const w=mk('div','hhScroll'),t=mk('table','hhRisk hhTrial hhField '+cls),hr=mk('tr',null);for(const c of head)hr.append(mk('th',null,c));t.append(hr);

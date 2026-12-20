@@ -53,6 +53,13 @@ for (const crop of Object.keys(FIELD)) {
       (() => { const Q = QUALITY[crop], ck = BASE_SEEDS[res[0].entries[0].id].g, expect = Q.base + Q.span * (3 - yieldScore(ck)) / 3; return want(`yield check quality minus the quality lab's value (${expect.toFixed(2)})`, mean(res.map(r => r.entries[0].q)) - expect, -0.3, 0.3); })(),
       res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
       (() => {
+        if (!['wheat', 'potato'].includes(crop)) return '';
+        const run = dep => { let r = 0, n = 0; for (let t = 0; t < Math.min(N, 100); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, dep); r += x.envs.filter(e => e.race).length; n += x.envs.length; } return 100 * r / n; };
+        const a0 = run(0), a1 = run(1), a2 = run(2);
+        return want('new race after releasing 2 R-gene varieties, times the rate with none', a2 / Math.max(a0, 0.01), 1.2, 3.5) +
+          `; environments with a new race: none released ${a0.toFixed(0)}%, one ${a1.toFixed(0)}%, two ${a2.toFixed(0)}%`;
+      })(),
+      (() => {
         const ev = res.flatMap(r => r.envs).filter(e => e.prev);
         if (!ev.length) return '';
         const same = ev.filter(e => e.prev === 'same'), brk = ev.filter(e => e.prev !== 'same');
