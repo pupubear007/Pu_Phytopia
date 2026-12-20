@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
 fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
@@ -99,7 +99,10 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
 // a clone line from a potato that has Rpi and high yield, then release it
 pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});
 for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('potato',st,['ln'+cl]);console.log('elite trial for the clone:',T.HH.fth['ln'+cl].map(x=>x.stage+' '+x.call+' '+x.pct.toFixed(0)+'%').join(', '));
-T.hhRelease('ln'+cl);
+// the seed increase: release is refused until there are enough packets of the line
+const seedId='ln'+cl,wasMode=T.INV.mode;T.INV.mode='survival';while(T.invCount(seedId)>2)T.invRemove(seedId,1);
+T.hhRelease(seedId);console.log('release with',T.invCount(seedId),'seed packets of the line:',T.HH.bst.released,'released (expected 0)');
+T.INV.mode=wasMode;T.hhRelease(seedId);
 console.log('released',T.HH.bst.released,T.HH.lines.filter(L=>L.rel).map(L=>L.rel).join(','),'ranks',[...T.HH.ranks].join(','));
 for(let i=0;i<4;i++)T.hhTick(1.01);console.log('ranks after check',[...T.HH.ranks].join(','));
 for(const tab of ['clinic','breed','career']){T.INV.tab=tab;T.drawBwInv()}

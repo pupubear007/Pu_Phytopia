@@ -197,6 +197,15 @@ export const TARGET = { pct: 0.05, reps: 6 };
        1.4 for white mold and soft rot (rotation studies report large drops with a break of two years or more),
        1.2 for late blight, 1 for leaf rust and curly top, which rotation does not touch.
    The break crops are the ones these rotations really use. */
+/* Seed increase before a release. A breeding program does not hand a variety to growers straight out of the trials:
+   breeder seed is multiplied into foundation seed and then into certified seed, which takes a season or two of
+   growing the line on its own. In the game that step is 4 packets of the line in hand when you release, and the
+   release uses them, as the seed that goes out to the first growers. 4 is a guess: the elite trial itself uses 3
+   packets of each line, so a release asks for a little more than one trial's worth, enough to be a real step
+   without becoming a chore. It applies to every crop; for potato a packet stands for seed tubers, which is how
+   that crop is multiplied. */
+export const SEED_RELEASE = 4;
+
 export const ROT = {
   same: 0.3,
   mult: { wm: 1.4, rot: 1.4, blight: 1.2, rust: 1, ctv: 1 },
