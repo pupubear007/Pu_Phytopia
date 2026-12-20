@@ -687,7 +687,7 @@ export function stabilityShort(b, fit) {
    both guesses). */
 export function behindWord(ratio) {
   if (ratio == null) return ['', ''];
-  if (ratio <= DURABLE.good) return ['real partial resistance behind the gene', '基因後面有紮實的部分抗性'];
-  if (ratio <= DURABLE.some) return ['a little partial resistance behind the gene', '基因後面有一點部分抗性'];
-  return ['almost nothing behind the gene: the R gene was all it had', '基因後面幾乎沒有東西：它只有那個 R 基因'];
+  if (ratio <= DURABLE.good) return ['real partial resistance', '紮實的部分抗性'];
+  if (ratio <= DURABLE.some) return ['a little', '有一點'];
+  return ['almost none', '幾乎沒有'];
 }
