@@ -160,6 +160,26 @@ export const RACE_SHIFT = { rust: { south: 0.3, other: 0.1 }, blight: { south: 0
    field trial test, which prints the share of environments with a new race for none, one and two such releases. */
 export const BOOM = { per: 0.6, cap: 3 };
 
+/* What is behind the gene. When a new race breaks through an R gene, the plant is left with whatever partial
+   resistance it carries: many small genes, each adding a little, which no single race overcomes. That is the
+   difference between the resistance that fails all at once and the resistance that only wears thin, and it is why
+   breeders ask for partial resistance behind every R gene. A trial that met a new race in some environments and
+   not in others has already measured both: the same line's disease rating where the gene held, and where it did
+   nothing. The report divides the broken-through rating by the susceptible yield check's rating in those same
+   environments, so a line is read against what full disease looked like that year in that place.
+   good 0.6: at or below 60% of the susceptible check means the line still cut disease by 40% or more with its gene
+       out of action, which takes real partial resistance. A guess. In this game partial resistance can cut
+       infection by up to 72%, so 0.6 is reachable but not by a line that has none.
+   some 0.85: between the two numbers the line is a little better than susceptible. Also a guess, set close to 1
+       because ratings carry rating error and a few points' difference means little.
+   minCk 0.1: if the susceptible check itself rated below 0.1 in those environments, almost nothing happened there
+       (a dry year at a cool location), so the ratio is left out rather than read. A guess, at the bottom of the
+       0 to 1 rating scale.
+   Range of use: crops with an R gene (wheat, potato), for the player's own lines that carry it, in trials that had
+       at least one environment with a new race and one without. The check is the field trial test, which prints
+       the rating where the gene held and where it broke, and holds the ratio inside 0 to 1.5. */
+export const DURABLE = { good: 0.6, some: 0.85, minCk: 0.1 };
+
 /* Disease nursery: a small inoculated planting grown beside the advanced and elite trials, as breeding programs run
    one (a rust nursery, a white mold nursery, a late blight nursery). Inoculum is applied and spreader rows of a
    susceptible variety are planted around it, so every entry meets heavy disease every year and nothing escapes by
@@ -470,6 +490,24 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
       e.flags = f;
     }
   }
+  /* What is behind the gene: for the player's own lines carrying the R gene, the disease rating where the gene held
+     against the rating where a new race broke through, read against the susceptible yield check in those same
+     environments. See DURABLE above. */
+  if (C.rGene) {
+    const race = [], clean = [];
+    r2.envs.forEach((E, e) => (E.race ? race : clean).push(e));
+    const ck = r2.entries.find(e => e.role === 'yield') || r2.entries[0];
+    const carries = Object.fromEntries(all.map(A => [A.id, !!phenotype(crop, A.line.a || '').hasR]));
+    if (race.length && clean.length) for (const e of r2.entries) {
+      if (e.role || !carries[e.id]) continue;
+      const ckBroke = mean(race.map(i => ck.dis[i]));
+      if (ckBroke < DURABLE.minCk) continue;
+      const broke = mean(race.map(i => e.dis[i])), held = mean(clean.map(i => e.dis[i]));
+      e.behind = { held: Math.round(1000 * held) / 1000, broke: Math.round(1000 * broke) / 1000,
+        ck: Math.round(1000 * ckBroke) / 1000, ratio: Math.round(100 * broke / ckBroke) / 100,
+        races: race.length, clean: clean.length };
+    }
+  }
 
   return r2;
 }
@@ -643,4 +681,13 @@ export function stabilityShort(b, fit) {
   if (b == null) return ['', ''];
   if (fit != null && fit < 0.5) return ['erratic', '不規則'];
   return b < 0.85 ? ['stable', '穩定'] : b > 1.15 ? ['responsive', '敏感'] : ['average', '一般'];
+}
+
+/* How to read the broken-through rating as a share of the susceptible check's (see DURABLE for the two cut-offs,
+   both guesses). */
+export function behindWord(ratio) {
+  if (ratio == null) return ['', ''];
+  if (ratio <= DURABLE.good) return ['real partial resistance behind the gene', '基因後面有紮實的部分抗性'];
+  if (ratio <= DURABLE.some) return ['a little partial resistance behind the gene', '基因後面有一點部分抗性'];
+  return ['almost nothing behind the gene: the R gene was all it had', '基因後面幾乎沒有東西：它只有那個 R 基因'];
 }

@@ -215,6 +215,18 @@ environment. Tapping a heading opens it.
   above. Only wheat and potato have an R gene, so only they are affected. In the test runs a wheat elite trial
   shows a new race in about 10% of environments with nothing released, about 21% after one release and about 24
   to 33% after two, and the report says by how much the chance has risen.
+- **What is behind the gene**: when a trial meets a new race in some environments and not in others, it has
+  measured the same line twice: once with its R gene working and once with the gene doing nothing. The report
+  folds out a section for the player's own lines that carry the gene, with the disease rating where the gene held,
+  the rating where a race broke through, and that second rating as a share of the susceptible yield check's rating
+  in those same environments, which is what full disease looked like there. The share is the reading: at or below
+  0.60 of the susceptible check the line still cut disease by 40% or more with its gene out of action, which takes
+  real partial resistance; above 0.85 it has almost nothing behind the gene. Both cut-offs are guesses, set
+  against what partial resistance can do in this game (it cuts infection by up to 72%), and a reading is left out
+  when the susceptible check itself rated below 0.10 there, since almost nothing happened. This is the difference
+  between resistance that fails all at once and resistance that only wears thin, and it is why breeders ask for
+  partial resistance behind every R gene. In the test runs a wheat line with 4 of the 6 partial resistance alleles
+  reads about 0.52 and one with none reads about 1.00, so the 0.60 cut-off asks for about half of them.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
