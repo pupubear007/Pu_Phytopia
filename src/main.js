@@ -6575,7 +6575,27 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
   const inner=mk('div',null);d.append(inner);drawFieldReport(inner,mk,T,r);box.append(d)}}
 // every line of the chosen crop across all its trials: environments add up, so the combined percent of check is
 // weighted by each trial's number of environments (a larger trial says more)
-function drawFieldHistory(box,mk,T,h,p){const crop=FT.crop,ids=Object.keys(HH.fth||{}).filter(id=>{const a=HH.fth[id];return a.length&&a[0].crop===crop});if(!ids.length)return;
+/* Your released varieties of this crop, oldest first: what each one did in its own trials and the step up from the
+   one before. Real programs call that step genetic gain. */
+function ftReleases(box,mk,T,h,p,crop,ids){
+ if(!ids.length)return;
+ const wpct=id=>{const a=(HH.fth||{})[id]||[],E=a.reduce((s,x)=>s+x.envs,0);return E?a.reduce((s,x)=>s+x.pct*x.envs,0)/E:null};
+ const rows=ids.map(id=>({id,L:hhLineOf(id),n:((HH.fth||{})[id]||[]).length,pct:wpct(id)}))
+  .sort((x,y)=>(parseInt(String(x.L.rel).replace(/\D+/g,''),10)||0)-(parseInt(String(y.L.rel).replace(/\D+/g,''),10)||0));
+ h(T(`Your released ${CROP_INFO[crop].en.toLowerCase()} varieties`,`你發表的${CROP_INFO[crop].zh}品種`));
+ const w=mk('div','hhScroll'),t=mk('table','hhRisk hhTrial hhField hhRel'),hr=mk('tr',null);
+ for(const c of [T('Variety','品種'),T('Trials','試驗數'),T('% of check, weighted','對照 %（加權）'),T('Step up from the one before','比上一個高出')])hr.append(mk('th',null,c));t.append(hr);
+ let prev=null;
+ for(const R of rows){const tr=mk('tr',null),d=R.pct!=null&&prev!=null?R.pct-prev:null,step=d==null?'—':Math.abs(d)<0.5?'0':(d>0?'+':'')+d.toFixed(0);
+  for(const v of [bwName(R.id),String(R.n),R.pct==null?'—':R.pct.toFixed(0),step])tr.append(mk('td',null,v));
+  t.append(tr);if(R.pct!=null)prev=R.pct}
+ w.append(t);box.append(w);
+ p(T('Each variety is measured as it was in its own trials, against the yield check. The step between releases is what breeding programs call genetic gain: for hard red spring wheat in the northern plains it has run about 18 kg per hectare a year, near 0.6%, over 1968 to 2023, and reported soybean gains are about 20 to 30 kg per hectare a year. A few percent between your releases is a real step, and a release that only matches the one before is not progress.','每個品種用它自己當年試驗的成績，對照產量對照來計算。兩次發表之間的差距就是育種計畫說的遺傳進展：美國北部平原的硬紅春小麥從 1968 到 2023 年大約是每年每公頃 18 公斤，接近 0.6%，黃豆的報告大約是每年每公頃 20 到 30 公斤。你的兩次發表之間差幾個百分點就是實在的進步，如果新品種只跟上一個打平，那就沒有前進。'));}
+function drawFieldHistory(box,mk,T,h,p){const crop=FT.crop,all=Object.keys(HH.fth||{}).filter(id=>{const a=HH.fth[id];return a.length&&a[0].crop===crop});
+ const relOf=id=>{const L=hhLineOf(id);return L&&L.rel?L:null};
+ const ids=all.filter(id=>!relOf(id)),out=all.filter(id=>relOf(id));
+ ftReleases(box,mk,T,h,p,crop,out);
+ if(!ids.length)return;
  const CODE={adv:['Advance','晉級'],test:['Test again','再試一次'],drop:['Drop','淘汰'],again:['Grow again','再試一次'],below:['Below check','低於對照']};
  const rows=ids.map(id=>{const a=HH.fth[id],E=a.reduce((s,x)=>s+x.envs,0),pct=a.reduce((s,x)=>s+x.pct*x.envs,0)/E,w=a.reduce((s,x)=>s+(x.wins||0),0),top=Math.max(...a.map(x=>FT_STAGE_ORDER.indexOf(x.stage)));
   // clear wins: trials where the line beat the yield check by more than that trial's least significant difference
