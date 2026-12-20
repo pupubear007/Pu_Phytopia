@@ -6400,7 +6400,9 @@ function hhFieldTrial(crop,stage,ids){const S=FT_STAGES[stage],T=hhT;if(!S||!ids
  if(notYet.length){const prev=FT_STAGES[FT_STAGE_ORDER[FT_STAGE_ORDER.indexOf(stage)-1]];
   bwNote(T(`${notYet.map(id=>bwName(id)).join(', ')} must go through the ${prev.en.toLowerCase()} first`,`${notYet.map(id=>bwName(id)).join('、')} 要先做過${prev.zh}`));return}
  ids=ids.slice(0,FT_MAX);const need=ids.map(id=>[id,S.seed]);if(!hhHas(need)){bwNote(T(`Each line needs ${S.seed} seed packet${S.seed>1?'s':''} for this trial`,`這個試驗每個品系要 ${S.seed} 包種子`));return}if(!hhAtBench())return;hhTake(need);
- const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})));if(!r)return;
+ // the newest variety you released of this crop joins the trial as a check, as a program swaps in its own latest release
+ const rel=HH.lines.filter(L=>L.rel&&L.crop===crop&&!ids.includes('ln'+L.n)).pop();
+ const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})),undefined,rel?{id:'ln'+rel.n,line:rel}:null);if(!r)return;
  HH.met.unshift(r);if(HH.met.length>6)HH.met.length=6;HH.bst.field=(HH.bst.field||0)+1;
  // each line's record across trials, kept apart from the last 6 full reports (12 trials per line at most)
  if(!HH.fth)HH.fth={};for(const e of r.entries){if(e.role)continue;const c=ftCall(r,e),a=HH.fth[e.id]||(HH.fth[e.id]=[]);
@@ -6444,9 +6446,12 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
  // what each line's call means, and the names of the checks
  // what the calls mean, grouped, and the names of the checks
  const groups=new Map();for(const e of order.filter(e=>!e.role)){const c=ftCall(r,e),k=c[0]+T(' (','（')+c[1]+T(')','）');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(bwName(e.id))}
- const ckN=r.entries.filter(e=>e.role).map(e=>name(e)+T(': ','：')+bwName(e.id)).join(T('; ','；'));
+ const ckN=r.entries.filter(e=>e.role).map(e=>e.role==='own'?name(e):name(e)+T(': ','：')+bwName(e.id)).join(T('; ','；'));
  p(ckN+T('.','。')+T(` Beat check: in how many of the ${nE} environments the entry out-yielded the yield check, so 12/${nE} means 12 of ${nE} (a head-to-head comparison, as seed companies report).`,` 勝過對照：在 ${nE} 個環境中，有幾個環境產量高於產量對照，12/${nE} 就是 ${nE} 個中的 12 個（逐一比較，種子公司常這樣報告）。`));
  for(const [k,v] of groups)p(k+T(': ','：')+v.join(T(', ','、'))+T('.','。'));
+ {const ow=r.entries.find(e=>e.role==='own');
+  if(ow){const better=order.filter(e=>!e.role&&e.mean>ow.mean).map(e=>bwName(e.id)+' (+'+(100*(e.mean/ow.mean-1)).toFixed(0)+'%)');
+   p(T(`${bwName(ow.id)}, the variety you released, is grown here as a check too, the way a program swaps its newest release into the trial so the next line has to be better than the last. `,`你發表的品種 ${bwName(ow.id)} 也在這裡當對照，就像育種計畫會把最新發表的品種放進試驗，讓下一個品系必須勝過上一個。`)+(better.length?T('Above it: ','高過它的有：')+better.join(T(', ','、'))+T('.','。'):T('No line of yours beat it this time, so your last release is still the best you have.','這次沒有品系勝過它，所以你上次發表的品種還是你手上最好的。')));}}
  p(T(`${sc.short.en}: ${sc.en.toLowerCase()}, averaged over all plots. Stability b is the Finlay–Wilkinson slope: about 1 is average, below 0.85 holds up in poor environments, above 1.15 shines only in good ones; erratic means the slope explains less than half of the entry's ups and downs (fit R² below 0.5), so its yield follows something else, usually disease`,`${sc.short.zh}：${sc.zh}，所有小區的平均。穩定度 b 是 Finlay–Wilkinson 斜率：約 1 是一般，低於 0.85 表示在差的環境也撐得住，高於 1.15 表示只在好環境突出；不規則表示斜率解釋不到一半的起伏（擬合 R² 低於 0.5），產量跟著別的因素走，通常是病害`)+(r.envs.length<3?T(' (it needs at least 3 environments, so this trial shows —)','（至少要 3 個環境，所以這個試驗顯示 —）'):'')+T('.','。'));
  // the disease nursery, scored for disease only
  if(r.nursery&&r.nursery.rate){const N=r.nursery,NL=ftLoc(N.loc),nd=Object.fromEntries(N.rate.map(x=>[x.id,x.dis]));

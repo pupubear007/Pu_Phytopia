@@ -199,6 +199,11 @@ environment. Tapping a heading opens it.
   line's percent of the check across its trials, divided by the square root of the number of trials. It is the
   simple way of pooling trials, not a combined analysis of variance, and it shrinks as a line is tested more.
   No new settings: both come from what each trial already recorded.
+- **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
+  trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
+  release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
+  The report names it, says which of your lines are above it and by how much, and it is not scored as one of your
+  lines, so it takes no seed and keeps no record of its own. No new settings.
 - Releasing a variety now needs field trial evidence as well as the right genes: the line must have come through an
   elite multi-location trial in which it beat the yield check by more than the least significant difference. The
   Breeding tab says what is still missing beside each line.

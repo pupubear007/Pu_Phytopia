@@ -352,10 +352,13 @@ export function fieldChecks(crop) {
 /* Run a trial.
    entries: [{id, line}] where line is {how, a, b} as in breed.js (the player's lines; checks are added here).
    Returns the analysed result; the plots themselves are not kept. */
-export function runFieldTrial(crop, stage, entries, rnd = Math.random) {
+export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = null) {
   const F = FIELD[crop], S = STAGES[stage], d = DIS[crop], C = CROP_INFO[crop];
   if (!F || !S) return null;
+  /* own: a variety the player has already released, grown in the trial as a third check. Programs swap their
+     newest release into the trial as the one to beat, so the next line has to be better than the last. */
   const all = [...fieldChecks(crop).map(c => ({ id: c.id, role: c.role, line: { how: 'pure', a: BASE_SEEDS[c.id].g } })),
+    ...(own && own.line ? [{ id: own.id, role: 'own', line: own.line }] : []),
     ...entries.slice(0, MAX_ENTRIES).map(e => ({ id: e.id, role: null, line: e.line }))];
   const g = all.length, locs = LOCATIONS.slice(0, S.locs), r = S.reps;
   const ckG = BASE_SEEDS[fieldChecks(crop)[0].id].g, checkMult = phenotype(crop, ckG).yieldMult, ckY = yieldScore(ckG), ckMat = matOf(crop, ckG, ckY);

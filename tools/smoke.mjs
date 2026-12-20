@@ -103,6 +103,9 @@ for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('potato',st,['ln'+cl]);cons
 const seedId='ln'+cl,wasMode=T.INV.mode;T.INV.mode='survival';while(T.invCount(seedId)>2)T.invRemove(seedId,1);
 T.hhRelease(seedId);console.log('release with',T.invCount(seedId),'seed packets of the line:',T.HH.bst.released,'released (expected 0)');
 T.INV.mode=wasMode;T.hhRelease(seedId);
+T.hhFieldTrial('potato','pyt',['ln'+pl.n]);
+{const last=T.HH.met[0],ow=last.entries.filter(e=>e.role==='own');
+ console.log('your released variety in the next trial:',ow.length?ow.map(e=>e.id+' '+e.pct.toFixed(0)+'% of the yield check').join(', '):'none (expected one)');}
 console.log('released',T.HH.bst.released,T.HH.lines.filter(L=>L.rel).map(L=>L.rel).join(','),'ranks',[...T.HH.ranks].join(','));
 for(let i=0;i<4;i++)T.hhTick(1.01);console.log('ranks after check',[...T.HH.ranks].join(','));
 for(const tab of ['clinic','breed','career']){T.INV.tab=tab;T.drawBwInv()}
