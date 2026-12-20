@@ -6566,14 +6566,19 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
 function drawFieldHistory(box,mk,T,h,p){const crop=FT.crop,ids=Object.keys(HH.fth||{}).filter(id=>{const a=HH.fth[id];return a.length&&a[0].crop===crop});if(!ids.length)return;
  const CODE={adv:['Advance','晉級'],test:['Test again','再試一次'],drop:['Drop','淘汰'],again:['Grow again','再試一次'],below:['Below check','低於對照']};
  const rows=ids.map(id=>{const a=HH.fth[id],E=a.reduce((s,x)=>s+x.envs,0),pct=a.reduce((s,x)=>s+x.pct*x.envs,0)/E,w=a.reduce((s,x)=>s+(x.wins||0),0),top=Math.max(...a.map(x=>FT_STAGE_ORDER.indexOf(x.stage)));
-  return {id,n:a.length,E,pct,w,top,last:a[0].call}}).sort((x,y)=>y.top-x.top||y.pct-x.pct);
+  // clear wins: trials where the line beat the yield check by more than that trial's least significant difference
+  const clear=a.filter(x=>x.call==='adv').length;
+  // how much the line's percent of the check moved from trial to trial, divided by the root of the number of trials
+  let se=null;if(a.length>=3){const m=a.reduce((s,x)=>s+x.pct,0)/a.length,v=a.reduce((s,x)=>s+(x.pct-m)**2,0)/(a.length-1);se=Math.sqrt(v/a.length)}
+  return {id,n:a.length,E,pct,w,top,clear,se,last:a[0].call}}).sort((x,y)=>y.top-x.top||y.pct-x.pct);
  h(T(`Your ${CROP_INFO[crop].en.toLowerCase()} lines across all trials`,`你的${CROP_INFO[crop].zh}品系：所有試驗合計`));
  const w=mk('div','hhScroll'),t=mk('table','hhRisk hhTrial hhField hhHist'),hr=mk('tr',null);
- for(const c of [T('Line','品系'),T('Trials','試驗數'),T('Environments','環境數'),T('Furthest stage','最高階段'),T('% of check, weighted','對照 %（加權）'),T('Beat check','勝過對照'),T('Last call','最近決定')])hr.append(mk('th',null,c));t.append(hr);
+ for(const c of [T('Line','品系'),T('Trials','試驗數'),T('Environments','環境數'),T('Stage','階段'),T('% of check, weighted','對照 %（加權）'),T('Beat check','勝過對照'),T('Clear wins','明確勝出'),T('Last call','最近決定')])hr.append(mk('th',null,c));t.append(hr);
  for(const R of rows){const tr=mk('tr',null),S=FT_STAGES[FT_STAGE_ORDER[R.top]],c=CODE[R.last];
-  for(const v of [bwName(R.id),String(R.n),String(R.E),T(S.short.en,S.short.zh),R.pct.toFixed(0),R.w+'/'+R.E,c?T(c[0],c[1]):'—'])tr.append(mk('td',null,v));t.append(tr)}
+  for(const v of [bwName(R.id),String(R.n),String(R.E),T(S.short.en,S.short.zh),R.pct.toFixed(0)+(R.se==null?'':' ± '+R.se.toFixed(1)),R.w+'/'+R.E,R.clear+'/'+R.n,c?T(c[0],c[1]):'—'])tr.append(mk('td',null,v));t.append(tr)}
  w.append(t);box.append(w);
- p(T('Each trial counts by its number of environments, so one lucky preliminary trial cannot outweigh an elite trial. Real programs pool years the same way before a release. Up to 12 trials per line are kept.','每個試驗按它的環境數加權，所以一次運氣好的初級試驗蓋不過菁英試驗。真實的育種計畫在發表品種前也是這樣合併多年資料。每個品系最多保留 12 個試驗。'))}
+ p(T('Each trial counts by its number of environments, so one lucky preliminary trial cannot outweigh an elite trial. Real programs pool years the same way before a release. Up to 12 trials per line are kept.','每個試驗按它的環境數加權，所以一次運氣好的初級試驗蓋不過菁英試驗。真實的育種計畫在發表品種前也是這樣合併多年資料。每個品系最多保留 12 個試驗。'))
+ p(T('Clear wins counts the trials where the line beat the yield check by more than that trial\'s least significant difference, so 2/3 means it did it in two of its three trials. From three trials on, the ± after the percent is how much that percent moved from trial to trial, divided by the root of the number of trials: it shrinks as the line is tested more. A line that wins once may have been lucky; a line that keeps winning is a variety.','明確勝出計算的是品系比產量對照高出該試驗最小顯著差以上的試驗數，2/3 就是三個試驗中有兩個。從第三個試驗起，百分比後面的 ± 是這個百分比在各試驗之間的變動，除以試驗數的平方根：試驗越多就越小。只贏一次可能是運氣，一直贏才是品種。'));}
 {const _dt=drawTrial;drawTrial=function(box,mk,T){_dt(box,mk,T);drawField(box,mk,T)}}
 // -- save and load the field trials with the world (older saves start with none)
 {const _s=hhSave;hhSave=function(){const o=_s();o.met=HH.met;o.fth=HH.fth||{};return o}}
