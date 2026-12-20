@@ -193,6 +193,12 @@ environment. Tapping a heading opens it.
   environments (so a 2-environment preliminary trial counts 2 and an 18-environment elite trial counts 18), total head-
   to-head wins and the last call. Weighting by environments is the simple form of pooling years that programs use before
   a release; it is not a full combined analysis of variance across trials.
+- **Clear wins and the spread between trials**: beside the weighted percent of the check, the record counts the
+  trials where the line beat the yield check by more than that trial's own least significant difference, so 2/3
+  means two of its three trials. From three trials on, the percent carries a ±: the standard deviation of the
+  line's percent of the check across its trials, divided by the square root of the number of trials. It is the
+  simple way of pooling trials, not a combined analysis of variance, and it shrinks as a line is tested more.
+  No new settings: both come from what each trial already recorded.
 - Releasing a variety now needs field trial evidence as well as the right genes: the line must have come through an
   elite multi-location trial in which it beat the yield check by more than the least significant difference. The
   Breeding tab says what is still missing beside each line.
