@@ -199,6 +199,13 @@ environment. Tapping a heading opens it.
   line's percent of the check across its trials, divided by the square root of the number of trials. It is the
   simple way of pooling trials, not a combined analysis of variance, and it shrinks as a line is tested more.
   No new settings: both come from what each trial already recorded.
+- **Your released varieties**: a table of your own releases of the crop, oldest first, with what each one did in
+  its own trials (its weighted percent of the yield check) and the step up from the release before it. Released
+  varieties leave the table of lines, since they are no longer candidates. The step is what breeding programs
+  call genetic gain. Two real figures are quoted beside it, both from published studies rather than guesses: hard
+  red spring wheat in the northern plains gained about 18 kg per hectare a year, near 0.6%, over 1968 to 2023
+  (Hard Red Spring Wheat Uniform Regional Nursery, 1968 to 2023), and soybean gains of about 20 to 30 kg per
+  hectare a year are reported for maturity group III at Urbana, Illinois.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
