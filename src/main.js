@@ -6413,7 +6413,7 @@ function hhFieldTrial(crop,stage,ids){const S=FT_STAGES[stage],T=hhT;if(!S||!ids
  hhCard(hhL(S)+' · '+T(CROP_INFO[crop].en,CROP_INFO[crop].zh),T(`${r.envs.length} environments, ${r.entries.length} entries. Best of your lines: ${bwName(best.id)}, ${best.pct.toFixed(0)}% of the check. The full table is in the Breeding tab under Field trials.`,`${r.envs.length} 個環境，${r.entries.length} 個參試品系。你的品系中最好的是 ${bwName(best.id)}，對照的 ${best.pct.toFixed(0)}%。完整表格在育種分頁的「田間試驗」。`),true);
  hhNote('field');sfx('pop',player.pos,.5);bwSave()}
 // the breeder's call for one entry, from the analysis
-function ftCall(r,e){const T=hhT,ck=r.entries[0],next=r.stage==='pyt'?T('advanced trial','高級試驗'):r.stage==='ayt'?T('elite trial','菁英試驗'):T('release','發表');
+function ftCall(r,e){const T=hhT,ck=r.entries[0],next=r.stage==='pyt'?T('advanced trial','高級試驗'):r.stage==='ayt'?T('elite trial','菁英試驗'):r.stage==='elite'?T('on-farm strip trial','農場大區條狀試驗'):T('release','發表');
  if(e.role)return null;
  if(r.lsd==null)return e.pct>=100?[T('Grow again','再試一次'),T('at or above the check, but one trial with this few entries cannot tell','不低於對照，但參試品系這麼少的一個試驗分不出來'),'again']:[T('Below check','低於對照'),T('below the check in a trial too small to test','低於對照，但試驗太小無法檢定'),'below'];
  if(e.mean-ck.mean>r.lsd)return [T('Advance','晉級'),T('to the ','到')+next+T(': beats the yield check by more than the least significant difference','：比產量對照高出最小顯著差以上'),'adv'];
@@ -6453,7 +6453,7 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
  // what the calls mean, grouped, and the names of the checks
  const groups=new Map();for(const e of order.filter(e=>!e.role)){const c=ftCall(r,e),k=c[0]+T(' (','（')+c[1]+T(')','）');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(bwName(e.id))}
  const ckN=r.entries.filter(e=>e.role).map(e=>e.role==='own'?name(e):name(e)+T(': ','：')+bwName(e.id)).join(T('; ','；'));
- p(ckN+T('.','。')+T(` Beat check: in how many of the ${nE} environments the entry out-yielded the yield check, so 12/${nE} means 12 of ${nE} (a head-to-head comparison, as seed companies report).`,` 勝過對照：在 ${nE} 個環境中，有幾個環境產量高於產量對照，12/${nE} 就是 ${nE} 個中的 12 個（逐一比較，種子公司常這樣報告）。`));
+ p(ckN+T('.','。')+T(` Beat check: in how many of the ${nE} environments the entry out-yielded the yield check, a head-to-head comparison, as seed companies report.`,` 勝過對照：在 ${nE} 個環境中，有幾個環境產量高於產量對照，是逐一比較，種子公司常這樣報告。`));
  if(r.signNeed)p(T(`With ${nE} environments, a line has to win at ${r.signNeed} of them before the count alone is worth anything: winning fewer than that happens too easily when the line and the check are really equal and each environment is a coin toss. That is the sign test at the 5% level, and it uses only which of the two won in each environment, never by how much.`,`在 ${nE} 個環境下，一個品系要贏 ${r.signNeed} 個以上，單看次數才有意義：如果品系和對照其實一樣好、每個環境像丟銅板，贏的次數比這少太容易發生了。這就是 5% 水準的符號檢定，它只看每個環境裡誰贏，不看贏多少。`));
  for(const [k,v] of groups)p(k+T(': ','：')+v.join(T(', ','、'))+T('.','。'));
  {const ow=r.entries.find(e=>e.role==='own');
@@ -6581,7 +6581,7 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
  else{if(!crops.includes(FT.crop)){FT.crop=crops[0];FT.sel.clear()}
   const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto 1fr';const cs=mk('select',null),ss=mk('select',null);
   for(const c of crops){const o=mk('option',null,T(CROP_INFO[c].en,CROP_INFO[c].zh));o.value=c;if(c===FT.crop)o.selected=true;cs.append(o)}
-  for(const k of FT_STAGE_ORDER){const S=FT_STAGES[k],o=mk('option',null,T(`${S.en}: ${S.locs} locations × ${S.years} year${S.years>1?'s':''} × ${S.reps} reps${FT_NURSERY.stages.includes(k)?' + disease nursery':''}, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：${S.locs} 個地點 × ${S.years} 年 × ${S.reps} 重複${FT_NURSERY.stages.includes(k)?' ＋ 病害接種圃':''}，每個品系 ${S.seed} 包種子`));o.value=k;if(k===FT.stage)o.selected=true;ss.append(o)}
+  for(const k of FT_STAGE_ORDER){const S=FT_STAGES[k],o=mk('option',null,S.strip?T(`${S.en}: one strip at each of ${S.locs*S.farms} farms, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：在 ${S.locs*S.farms} 個農場各種一條長條區，每個品系 ${S.seed} 包種子`):T(`${S.en}: ${S.locs} locations × ${S.years} year${S.years>1?'s':''} × ${S.reps} reps${FT_NURSERY.stages.includes(k)?' + disease nursery':''}, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：${S.locs} 個地點 × ${S.years} 年 × ${S.reps} 重複${FT_NURSERY.stages.includes(k)?' ＋ 病害接種圃':''}，每個品系 ${S.seed} 包種子`));o.value=k;if(k===FT.stage)o.selected=true;ss.append(o)}
   cs.onchange=()=>ftKeep(()=>{FT.crop=cs.value;FT.sel.clear()});ss.onchange=()=>ftKeep(()=>{FT.stage=ss.value});row.append(cs,ss);box.append(row);
   const ids=ftLines(FT.crop);for(const id of [...FT.sel])if(!ids.includes(id))FT.sel.delete(id);
   const list=mk('div','hhFtPick');
