@@ -268,6 +268,15 @@ environment. Tapping a heading opens it.
   0.8 from the advanced to the elite trial and 0.6 from the elite trial to the on-farm strips, which are less
   precise. That is the lesson: a small early trial ranks a mixed set of lines well and tells you much less once
   the poor ones are gone.
+- **The release proposal**: each variety you release gets a page written out under your released varieties, in a
+  box whose text can be selected and copied. It holds what a programme puts before the body that approves a
+  release, and what a seed company tells its growers: where the variety came from and how far it was selected,
+  its percent of the check at every stage with the number of environments, the trials it won and the trials it
+  won clearly, its disease rating in the trial and in the inoculated nursery, what it kept when a new race broke
+  its R gene, when it heads or matures against the check, how it stands, how it grades, its stability slope,
+  where it fitted best, anything still held against it, and how many packets of breeder seed are in hand. This
+  round adds no new numbers: every figure is read from the player's own trial record, and where only the last
+  few trials are still kept the page says so instead of guessing.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
