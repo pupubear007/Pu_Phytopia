@@ -255,6 +255,19 @@ environment. Tapping a heading opens it.
   (10 of 12, 9 of 10, all 6 of 6). It uses only which of the two won in each environment, never by how much,
   which is why it needs no assumption about the spread. There is no new number here: 5% is the level the rest of
   the report already uses.
+- **How well your earlier trials predicted the later ones**: under your lines' record, for each pair of
+  neighbouring stages, the game takes your lines that have been through both and correlates each line's percent
+  of the check in the earlier stage with its percent in the later one, beside a plainer count: of the lines that
+  beat the check earlier, how many beat it again. A pair appears once 4 of your lines have been through both;
+  4 is a guess and the smallest number that says anything, since with three points one line moves the answer
+  from -1 to 1. The real figure to hold it against is not a guess: in a winter wheat programme at Nebraska the
+  correlation between preliminary (F3:6) and advanced (F3:7) yield trial performance was 0.36, 0.37 and 0.11 in
+  three successive years (Belamkar, Guttieri, Hussain, Jarquin, El-basyoni, Poland, Lorenz and Baenziger, 2018,
+  G3 8:2735-2747). In the game's own test runs, 60 programmes of 6 lines give about 0.95 from the preliminary to
+  the advanced trial when the lines differ widely in yield, and about 0.44 once the lines are all good, with
+  0.8 from the advanced to the elite trial and 0.6 from the elite trial to the on-farm strips, which are less
+  precise. That is the lesson: a small early trial ranks a mixed set of lines well and tells you much less once
+  the poor ones are gone.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

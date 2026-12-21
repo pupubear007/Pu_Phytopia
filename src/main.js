@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6635,7 +6635,18 @@ function drawFieldHistory(box,mk,T,h,p){const crop=FT.crop,all=Object.keys(HH.ft
   for(const v of [bwName(R.id),String(R.n),String(R.E),T(S.short.en,S.short.zh),R.pct.toFixed(0)+(R.se==null?'':' ± '+R.se.toFixed(1)),R.w+'/'+R.E,R.clear+'/'+R.n,c?T(c[0],c[1]):'—'])tr.append(mk('td',null,v));t.append(tr)}
  w.append(t);box.append(w);
  p(T('Each trial counts by its number of environments, so one lucky preliminary trial cannot outweigh an elite trial. Real programs pool years the same way before a release. Up to 12 trials per line are kept.','每個試驗按它的環境數加權，所以一次運氣好的初級試驗蓋不過菁英試驗。真實的育種計畫在發表品種前也是這樣合併多年資料。每個品系最多保留 12 個試驗。'))
- p(T('Clear wins counts the trials where the line beat the yield check by more than that trial\'s least significant difference, so 2/3 means it did it in two of its three trials. From three trials on, the ± after the percent is how much that percent moved from trial to trial, divided by the root of the number of trials: it shrinks as the line is tested more. A line that wins once may have been lucky; a line that keeps winning is a variety.','明確勝出計算的是品系比產量對照高出該試驗最小顯著差以上的試驗數，2/3 就是三個試驗中有兩個。從第三個試驗起，百分比後面的 ± 是這個百分比在各試驗之間的變動，除以試驗數的平方根：試驗越多就越小。只贏一次可能是運氣，一直贏才是品種。'));}
+ p(T('Clear wins counts the trials where the line beat the yield check by more than that trial\'s least significant difference, so 2/3 means it did it in two of its three trials. From three trials on, the ± after the percent is how much that percent moved from trial to trial, divided by the root of the number of trials: it shrinks as the line is tested more. A line that wins once may have been lucky; a line that keeps winning is a variety.','明確勝出計算的是品系比產量對照高出該試驗最小顯著差以上的試驗數，2/3 就是三個試驗中有兩個。從第三個試驗起，百分比後面的 ± 是這個百分比在各試驗之間的變動，除以試驗數的平方根：試驗越多就越小。只贏一次可能是運氣，一直贏才是品種。'));
+ // how well one stage predicted the next, over this crop's own record
+ {const rec={};for(const id of all)rec[id]=HH.fth[id];
+  const pr=ftPredict(rec);
+  if(pr.length){h(T(`How well your earlier ${CROP_INFO[crop].en.toLowerCase()} trials predicted the later ones`,`你早期的${CROP_INFO[crop].zh}試驗，對後面的試驗預測得準不準`));
+   const w3=mk('div','hhScroll'),t3=mk('table','hhRisk hhTrial hhField hhPred'),hr3=mk('tr',null);
+   for(const c of [T('From','從'),T('To','到'),T('Lines through both','兩個階段都做過的品系'),T('Correlation','相關係數'),T('Beat the check in both','兩邊都勝過對照')])hr3.append(mk('th',null,c));t3.append(hr3);
+   for(const v of pr){const A=FT_STAGES[v.from],B=FT_STAGES[v.to],tr=mk('tr',null);
+    for(const c of [T(A.short.en,A.short.zh),T(B.short.en,B.short.zh),String(v.n),v.r==null?'—':v.r.toFixed(2),v.of?`${v.kept}/${v.of}`:'—'])tr.append(mk('td',null,c));t3.append(tr)}
+   w3.append(t3);box.append(w3);
+   p(T(`Each line's percent of the check in the earlier stage against its percent in the later one. A correlation of 1 would mean the order never changed, 0 that the earlier trial told you nothing. It is usually well below 1, and it falls further once the lines left in the programme are all good, because then the differences between them are small beside the error. In a winter wheat programme at Nebraska the same correlation between preliminary and advanced trials ran 0.36, 0.37 and 0.11 in three successive years (Belamkar and others, 2018). That is why programmes select lightly at the preliminary stage and keep more lines than they think they need.`,`每個品系在前一個階段的對照 %，對上它在後一個階段的對照 %。相關係數 1 表示名次完全沒變，0 表示前一個試驗什麼也沒告訴你。它通常遠低於 1，而且當計畫裡剩下的品系都很好時會更低，因為那時品系之間的差異相對於誤差已經很小。在內布拉斯加的一個冬小麥育種計畫裡，初級和高級試驗之間的同一個相關係數，連續三年分別是 0.36、0.37 和 0.11（Belamkar 等人，2018）。所以育種計畫在初級階段不會選得太狠，會多留一些品系。`));
+   p(T(`Beat the check in both counts only the lines that beat the yield check in the earlier stage, and says how many of them did it again later. A pair of stages appears here once ${FT_PREDICT.minLines} of your lines have been through both.`,`「兩邊都勝過對照」只算前一個階段勝過產量對照的品系，看其中有幾個在後面的階段又做到了。兩個階段都做過的品系要有 ${FT_PREDICT.minLines} 個以上，這一列才會出現。`));}}}
 {const _dt=drawTrial;drawTrial=function(box,mk,T){_dt(box,mk,T);drawField(box,mk,T)}}
 // -- save and load the field trials with the world (older saves start with none)
 {const _s=hhSave;hhSave=function(){const o=_s();o.met=HH.met;o.fth=HH.fth||{};return o}}
