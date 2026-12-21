@@ -6482,7 +6482,7 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
    p(T(`Partial resistance is many genes of small effect, and no single race overcomes it, so it is what a line keeps on the day its R gene stops working. At or below ${FT_DURABLE.good.toFixed(2)} of the susceptible check counts as real partial resistance and above ${FT_DURABLE.some.toFixed(2)} as almost none; both cut-offs are rules of thumb, not tests.`,`部分抗性由很多效應小的基因組成，單一生理小種不會把它突破，所以 R 基因失效的那天，品系剩下的就是它。低於或等於感病對照的 ${FT_DURABLE.good.toFixed(2)} 倍算是紮實的部分抗性，高於 ${FT_DURABLE.some.toFixed(2)} 倍算幾乎沒有；兩個分界都是經驗法則，不是檢定。`));
    endSect();}}
  // yield potential and protection: the same lines where disease was heaviest and where it was lightest
- if(r.press){const PR=r.press,fm=v=>(v*sc.k).toFixed(sc.d),where=PR.at.map(v=>T(`${ftLoc(v.loc).en} year ${v.year}`,`第 ${v.year} 年的${ftLoc(v.loc).zh}`)).join(T(', ','、'));
+ if(r.press){const PR=r.press,fm=v=>(v*sc.k).toFixed(sc.d),wlist=PR.at.map(v=>T(`${ftLoc(v.loc).en} year ${v.year}`,`第 ${v.year} 年的${ftLoc(v.loc).zh}`)),where=wlist.length>4?wlist.slice(0,4).join(T(', ','、'))+T(` and ${wlist.length-4} more`,`等 ${wlist.length} 個`):wlist.join(T(', ','、'));
   sect(T('Where disease was heaviest, and where it was light','病最重的環境與病很輕的環境'));
   mkT([T('Entry','參試品系'),T('% of check, heavy disease','對照 %（病重）'),T('% of check, light disease','對照 %（病輕）'),T('Difference','差')],
    order.map(e=>{const d=e.pctHeavy-e.pctLight;return [[name(e),e.pctHeavy.toFixed(0),e.pctLight.toFixed(0),(Math.abs(d)<0.05?'0':(d>0?'+':'')+d.toFixed(0))],e.role?'hhCk':null]}),'hhPress');
