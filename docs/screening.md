@@ -227,6 +227,17 @@ environment. Tapping a heading opens it.
   between resistance that fails all at once and resistance that only wears thin, and it is why breeders ask for
   partial resistance behind every R gene. In the test runs a wheat line with 4 of the 6 partial resistance alleles
   reads about 0.52 and one with none reads about 1.00, so the 0.60 cut-off asks for about half of them.
+- **Where disease was heaviest, and where it was light**: a line can beat the check because it yields more
+  anywhere, or because it keeps what the disease takes from everyone else, and those are worth different things.
+  The report ranks the trial's environments by the susceptible yield check's own disease rating, splits them into
+  the heavier half and the lighter half, and gives each line as a percent of the check grown in those same
+  environments, so the weather that came with the disease cancels out. It needs at least 4 environments and a gap
+  of at least 0.15 between the halves in the check's rating, on the 0 to 1 scale; both numbers are guesses, the
+  gap about the width of one rating class and 4 the smallest number that leaves a mean on each side. The check's
+  own yield drop between the halves is printed as the usual estimate of what the disease cost, with the caveat
+  that it is an upper bound, since the weather that favoured the disease lowered yields on its own as well. In
+  the test runs a partly resistant, lower-yielding soybean line reads about 75% of the check where disease was
+  light and about 98% where it was heaviest, while a susceptible high-yielding line reads the same in both.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
