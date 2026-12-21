@@ -277,6 +277,17 @@ environment. Tapping a heading opens it.
   where it fitted best, anything still held against it, and how many packets of breeder seed are in hand. This
   round adds no new numbers: every figure is read from the player's own trial record, and where only the last
   few trials are still kept the page says so instead of guessing.
+- **Growing the seed up the certification classes**: a released variety starts as breeder seed, and under your
+  released varieties a button grows it on one class at a time, breeder to foundation to registered to certified,
+  which is the class a grower buys. Each class is one field generation grown under inspection. Two game numbers,
+  both guesses for playability: an increase sows 1 packet and harvests 4, so three steps leave more seed than
+  they cost without filling the pack. The real figures are not guesses and the game states them: the Food and
+  Agriculture Organization's seed production manual gives wheat at 44 to 49 kilograms harvested for each
+  kilogram sown at ordinary seed rates, and 98 to 157 at the thin rates seed fields use, because a thin stand
+  tillers more and multiplies faster; the same manual says four to five generations are commonly used for wheat
+  from the breeder's lot to the grower's bag, which is what these three steps come to. Multiplication differs
+  widely between crops, and a packet of potato stands for seed tubers, which multiply far more slowly. The check
+  is the game run, which grows a released variety to certified and counts the packets.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

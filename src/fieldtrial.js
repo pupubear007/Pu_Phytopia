@@ -817,3 +817,23 @@ export function stagePredict(records) {
   }
   return out;
 }
+
+/* The seed classes, and growing a variety's seed up through them. A released variety does not reach growers in
+   one step: the breeder's own small lot is multiplied through the certification classes, each class one field
+   generation grown under inspection, with a tag of its own colour on the bag. The classes here are the ones
+   North American seed certification uses: breeder seed, kept by the programme that made the variety; foundation
+   seed, the first increase from it; registered seed, the increase from that; and certified seed, the class that
+   growers buy. The Food and Agriculture Organization's seed production manual says four to five generations are
+   commonly used for wheat, which is what three increases from breeder to certified comes to.
+   How fast seed multiplies in the field is not a guess: the same manual gives wheat at 44 to 49 kilograms
+   harvested for each kilogram sown at ordinary seed rates, and 98 to 157 at the low rates seed fields use,
+   because a thin stand tillers more and multiplies faster. It differs from crop to crop, and a packet of potato
+   stands for seed tubers, which multiply far more slowly.
+   out 4: packets harvested from the one packet an increase sows. This is a game number, a guess, set so that
+       growing a variety to certified seed is three steps and leaves the player with more seed than they started
+       with rather than with a full inventory; the real ratio above would be forty packets or more. Range of use:
+       every crop and every class. The check is the game run, which grows a released variety to certified and
+       counts the packets.
+   cost 1: the packet an increase sows, also a game number. */
+export const SEED_CLASS = ['breeder', 'foundation', 'registered', 'certified'];
+export const SEED_INC = { out: 4, cost: 1 };

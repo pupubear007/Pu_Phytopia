@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
 fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
@@ -103,6 +103,13 @@ for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('potato',st,['ln'+cl]);cons
 const seedId='ln'+cl,wasMode=T.INV.mode;T.INV.mode='survival';while(T.invCount(seedId)>2)T.invRemove(seedId,1);
 T.hhRelease(seedId);console.log('release with',T.invCount(seedId),'seed packets of the line:',T.HH.bst.released,'released (expected 0)');
 T.INV.mode=wasMode;T.hhRelease(seedId);
+// growing the released variety's seed up the certification classes
+{const LN=T.HH.lines.find(x=>'ln'+x.n===seedId),was=T.INV.mode;
+ for(let k=0;k<3;k++)T.INV.s[T.INV.s.length-1-k]=null;   // the run fills the pack, so free a few slots first
+ T.invAdd(seedId,2);const before=T.invCount(seedId);      // creative mode, so the sown packet is not taken
+ for(let k=0;k<4;k++)T.hhSeedIncrease(seedId);
+ console.log('seed increase: class',T.hhSeedClass(LN),'(expected certified), packets',before,'->',T.invCount(seedId),'after 3 increases plus a fourth that should refuse');
+ T.INV.mode=was;}
 T.hhFieldTrial('potato','pyt',['ln'+pl.n]);
 {const last=T.HH.met[0],ow=last.entries.filter(e=>e.role==='own');
  console.log('your released variety in the next trial:',ow.length?ow.map(e=>e.id+' '+e.pct.toFixed(0)+'% of the yield check').join(', '):'none (expected one)');}
