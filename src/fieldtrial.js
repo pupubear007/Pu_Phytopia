@@ -98,8 +98,50 @@ export const STAGES = {
   pyt: { en: 'Preliminary yield trial', zh: '初級產量試驗', short: { en: 'Preliminary', zh: '初級' }, locs: 2, years: 1, reps: 2, seed: 1 },
   ayt: { en: 'Advanced yield trial', zh: '高級產量試驗', short: { en: 'Advanced', zh: '高級' }, locs: 4, years: 2, reps: 3, seed: 2 },
   elite: { en: 'Elite multi-location trial', zh: '菁英多點試驗', short: { en: 'Elite', zh: '菁英' }, locs: 6, years: 3, reps: 4, seed: 3 },
+  strip: { en: 'On-farm strip trial', zh: '農場大區條狀試驗', short: { en: 'On-farm', zh: '農場' }, locs: 6, years: 1, reps: 1, seed: 3, strip: true, farms: 2 },
 };
-export const STAGE_ORDER = ['pyt', 'ayt', 'elite'];
+export const STAGE_ORDER = ['pyt', 'ayt', 'elite', 'strip'];
+
+/* On-farm strip trials. Before a variety is released, programs and seed companies put it out on growers' own
+   fields: one long strip of the new line beside one of the farmer's usual variety, a strip the width of the
+   farmer's planter and the length of the field, harvested with the farmer's combine. There is no replication
+   within a farm, so a single farm proves nothing; the evidence is the count of farms where the line won, which
+   is why these trials are reported as "better at 7 of 9 farms" rather than with a least significant difference.
+   They also answer a question small plots cannot: whether the variety still performs under a farmer's own
+   management, at field scale, in a field the program did not choose.
+   cv 1.6: plot variation is multiplied by this in a strip trial, because a strip crosses whatever the field
+       holds and the farmer sows, sprays and harvests it with farm machinery. A guess; on-farm strip trials are
+       usually reported with coefficients of variation around one and a half to two times those of small-plot
+       trials. Range of use: the strip stage of every crop. The check is the field trial test, which prints the
+       strip stage beside the others.
+   mgmt 0.1: how much the yield level of a farm moves up or down because of the grower's own management, as a
+       standard deviation of the farm's yield level. A guess; it stands for sowing date, fertiliser, spraying and
+       harvest done the farmer's way rather than the program's, and it moves every entry on that farm together,
+       so it does not bias the comparison, only the spread between farms.
+   The stage runs 2 farms at each of the 6 locations, 12 in one season, after the elite trial, and costs 3 seed packets
+   a line, as the elite trial does, because a strip covers far more ground than a plot even though the game keeps
+   the number small. Twelve farms is a real on-farm network's size and it is also what the sign test needs: with
+   12 farms a line has to win at 10 to be convincing, where 6 farms would ask for all 6. With one strip a farm,
+   no coefficient of variation can be worked out for a farm, and a farm is never dropped for being too variable;
+   a farm can still be lost before harvest. */
+export const STRIP = { cv: 1.6, mgmt: 0.1 };
+
+/* The sign test on the count of environments an entry won. With no replication the count is the evidence, so the
+   report says how many wins it takes before the count alone means something: the two-sided probability of that
+   many or more wins, when the line and the check are truly equal and each environment is a coin toss, has to be
+   0.05 or less. That is the sign test, the oldest and least demanding test there is; it uses only the direction
+   of each difference, not its size, so it needs no assumption about the spread. */
+export function signTest(k, n) {
+  if (!n || k == null) return null;
+  const c = (nn, kk) => { let v = 1; for (let i = 0; i < kk; i++) v = v * (nn - i) / (i + 1); return v };
+  let tail = 0; for (let i = k; i <= n; i++) tail += c(n, i);
+  return Math.min(1, 2 * tail / 2 ** n);
+}
+/* The fewest wins out of n that the sign test calls convincing at 5%. */
+export function signNeed(n) {
+  for (let k = Math.ceil(n / 2); k <= n; k++) if (signTest(k, n) <= 0.05) return k;
+  return null;
+}
 export const MAX_ENTRIES = 8;
 
 /* Effects that are drawn at random. All are standard deviations as a fraction of the plot's yield (guesses).
@@ -416,14 +458,17 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const lodges = AGRO.lodge.crops.includes(crop), hasMat = AGRO.mat[crop] != null, Q = QUALITY[crop];
   const years = Array.from({ length: S.years }, () => drawYear(rnd));
   const envs = [];
-  for (let yi = 0; yi < years.length; yi++) for (const loc of locs) {
+  for (let yi = 0; yi < years.length; yi++) for (const loc of locs) for (let fm = 1; fm <= (S.farms || 1); fm++) {
     const Y = years[yi], wet = clamp(Y.wet + 0.3 * (rnd() - 0.5), 0, 1);
-    const prod = loc.prod * Y.prod * (1 - 0.3 * loc.dry * clamp((0.4 - wet) / 0.4, 0, 1)) * (1 - 0.2 * loc.wet * clamp((wet - 0.75) / 0.25, 0, 1));
+    /* on a strip trial each farm is managed by its own grower, so the yield level of a farm moves up or down
+       on top of the location and the year (see STRIP.mgmt) */
+    const mg = S.strip ? Math.max(0.5, 1 + STRIP.mgmt * gauss(rnd)) : 1;
+    const prod = mg * loc.prod * Y.prod * (1 - 0.3 * loc.dry * clamp((0.4 - wet) / 0.4, 0, 1)) * (1 - 0.2 * loc.wet * clamp((wet - 0.75) / 0.25, 0, 1));
     const RS = RACE_SHIFT[d], boom = Math.min(BOOM.cap, 1 + BOOM.per * (deployed || 0));
     const race = !!(RS && C.rGene && rnd() < boom * (loc.id === 'south' ? RS.south : RS.other));
     const same = rnd() < ROT.same;                                  // the field grew the same crop last year
     const P = clamp(pressure(loc, d, wet) * (same ? (ROT.mult[d] || 1) : 1), 0, 1);
-    envs.push({ loc: loc.id, year: yi + 1, wet, prod, P, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
+    envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []));
@@ -445,7 +490,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (hasMat) mt[i][e].push(md + AGRO.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + F.cv * gauss(rnd))));
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + F.cv * (S.strip ? STRIP.cv : 1) * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
@@ -686,7 +731,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
   return {
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
     years: years.map(Y => ({ wet: r2(Y.wet), prod: r3(Y.prod) })),
-    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, wet: r2(v.wet), P: r2(v.P), race: v.race, prev: v.prev, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null, q: agro && agro.qt ? Math.round(100 * mean(agro.qt.map(row => mean(row[e])))) / 100 : null })),
+    envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, farm: v.farm == null ? null : v.farm, wet: r2(v.wet), P: r2(v.P), race: v.race, prev: v.prev, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null, q: agro && agro.qt ? Math.round(100 * mean(agro.qt.map(row => mean(row[e])))) / 100 : null })),
     entries: all.map((A, i) => ({
       id: A.id, role: A.role,
       cell: cell[i].map(r2), dis: dis[i].map(r3),
@@ -699,6 +744,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
     })),
+    strip: !!STAGES[stage].strip, signNeed: signNeed(envs.length),
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),

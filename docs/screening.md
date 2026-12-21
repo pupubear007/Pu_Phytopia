@@ -53,6 +53,7 @@ The model is in `src/fieldtrial.js`; `node tools/fieldtrial_test.mjs` runs hundr
 | Preliminary yield trial | 2 | 1 | 2 | 1 |
 | Advanced yield trial | 4 | 2 | 3 | 2 |
 | Elite multi-location trial | 6 | 3 | 4 | 3 |
+| On-farm strip trial | 6 locations, 2 farms each | 1 | 1 (one strip a farm) | 3 |
 
 Each stage has more environments and reps than the one before, as in real programs (real elite trials often have 10 to
 30 locations; the game stops at 6 so the table fits). Up to 8 of your lines go in one trial. The yield check (the common
@@ -238,6 +239,22 @@ environment. Tapping a heading opens it.
   that it is an upper bound, since the weather that favoured the disease lowered yields on its own as well. In
   the test runs a partly resistant, lower-yielding soybean line reads about 75% of the check where disease was
   light and about 98% where it was heaviest, while a susceptible high-yielding line reads the same in both.
+- **On-farm strip trials**: a fourth stage after the elite trial, the last step real programs and seed companies
+  take before a release. One long strip of each entry goes on a grower's own field beside the farmer's usual
+  variety, the width of the planter and the length of the field, sown and harvested with farm machinery: 2 farms
+  at each of the 6 locations, 12 in one season. There is no replication on a farm, so no coefficient of variation
+  can be worked out for a farm and no farm is dropped for being too variable, though a farm can still be lost
+  before harvest. Two numbers are guesses: plot variation is multiplied by 1.6, because on-farm strips are
+  usually reported with coefficients of variation one and a half to two times a small plot trial's, and the yield
+  level of each farm moves by a standard deviation of 0.1 for the grower's own management, which shifts every
+  entry on that farm together and so does not bias the comparison. In the test runs the least significant
+  difference is about 12 to 19% of the mean at this stage against 6 to 8% in the elite trial, which is the point:
+  strips are closer to a real farm and much less precise.
+- **The sign test on how many environments a line won**: the report says how many wins out of this trial's
+  environments it takes before the count alone means anything, which is the two-sided sign test at the 5% level
+  (10 of 12, 9 of 10, all 6 of 6). It uses only which of the two won in each environment, never by how much,
+  which is why it needs no assumption about the spread. There is no new number here: 5% is the level the rest of
+  the report already uses.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
