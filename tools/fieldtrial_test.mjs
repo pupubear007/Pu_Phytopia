@@ -71,6 +71,16 @@ for (const crop of Object.keys(FIELD)) {
           `; a reading in ${(100 * all.length / (N * ids.length)).toFixed(0)}% of line-trials; by line ${ids.map(i => `${i} ${mean(bh[i].map(v => v.ratio)).toFixed(2)}`).join(', ')}`;
       })(),
       (() => {
+        const pr = res.map(r => r.press).filter(Boolean);
+        if (!pr.length) return res[0].envs.length >= 4 ? 'heavy and light halves: never far enough apart to show' : '';
+        const ent = res.filter(r => r.press).map(r => r.entries.filter(e => !e.role));
+        const dif = ent.flat().map(e => e.pctHeavy - e.pctLight);
+        return want('gap between the halves in the check\'s rating (0 to 1)', mean(pr.map(v => v.disHeavy - v.disLight)), 0.15, 0.9) + '; ' +
+          want('yield the check lost in the heavier half (%)', mean(pr.map(v => v.ckCost)), -5, 60) +
+          `; shown in ${(100 * pr.length / N).toFixed(0)}% of trials; test lines gain ${mean(dif).toFixed(0)} points of check where disease was heaviest` +
+          `; by line ${res[0].entries.filter(e => !e.role).map((e, i) => `${e.id} ${mean(ent.map(a => a[i].pctHeavy)).toFixed(0)}% heavy vs ${mean(ent.map(a => a[i].pctLight)).toFixed(0)}% light`).join(', ')}`;
+      })(),
+      (() => {
         const ev = res.flatMap(r => r.envs).filter(e => e.prev);
         if (!ev.length) return '';
         const same = ev.filter(e => e.prev === 'same'), brk = ev.filter(e => e.prev !== 'same');

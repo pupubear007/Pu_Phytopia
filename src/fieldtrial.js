@@ -180,6 +180,26 @@ export const BOOM = { per: 0.6, cap: 3 };
        the rating where the gene held and where it broke, and holds the ratio inside 0 to 1.5. */
 export const DURABLE = { good: 0.6, some: 0.85, minCk: 0.1 };
 
+/* Yield potential and protection. A line can out-yield the check for two quite different reasons: it yields more
+   anywhere, or it keeps what the disease takes from everyone else. Breeders and pathologists separate the two by
+   comparing the same entries where disease was heavy and where it was light, which is what a sprayed strip beside
+   an unsprayed one is for. The trial already carries the evidence: the susceptible yield check's own disease
+   rating says how much disease each environment had. So the report ranks the environments by that rating, splits
+   them into the heavier half and the lighter half, and gives each line's percent of the check in each half.
+   Percent of check is used rather than yield because it compares a line with the check grown in the same
+   environments, so the weather that came with the disease cancels out.
+   gap 0.15: the two halves have to differ by this much in the check's rating, on the 0 to 1 scale, before the
+       split is shown; below that the trial did not really meet two kinds of environment. A guess, 15 points on
+       the scale the report prints, which is about the width of one rating class.
+   minEnvs 4: at least two environments each side, so neither half is a single plot's luck. A guess, the smallest
+       number that leaves a mean on each side.
+   The yield the check lost between the halves is printed as well, which is the classic estimate of what the
+   disease cost, with the caveat the report states: the weather that favoured the disease lowered yields too, so
+   it is an upper bound rather than a clean measurement.
+   Range of use: every crop, any trial with at least 4 environments that met both kinds. The check is the field
+   trial test, which prints the gap between the halves and each line's two percentages. */
+export const DSPLIT = { gap: 0.15, minEnvs: 4 };
+
 /* Disease nursery: a small inoculated planting grown beside the advanced and elite trials, as breeding programs run
    one (a rust nursery, a white mold nursery, a late blight nursery). Inoculum is applied and spreader rows of a
    susceptible variety are planted around it, so every entry meets heavy disease every year and nothing escapes by
@@ -506,6 +526,30 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
       e.behind = { held: Math.round(1000 * held) / 1000, broke: Math.round(1000 * broke) / 1000,
         ck: Math.round(1000 * ckBroke) / 1000, ratio: Math.round(100 * broke / ckBroke) / 100,
         races: race.length, clean: clean.length };
+    }
+  }
+
+  /* Yield potential and protection: the environments split into the half where the susceptible check showed most
+     disease and the half where it showed least, with each line's percent of check in each. See DSPLIT above. */
+  {
+    const ck = r2.entries.find(e => e.role === 'yield') || r2.entries[0];
+    const n = r2.envs.length;
+    if (n >= DSPLIT.minEnvs && ck) {
+      const byDis = r2.envs.map((E, e) => e).sort((a, b) => ck.dis[b] - ck.dis[a]);
+      const half = Math.floor(n / 2), heavy = byDis.slice(0, half), light = byDis.slice(n - half);
+      const dH = mean(heavy.map(e => ck.dis[e])), dL = mean(light.map(e => ck.dis[e]));
+      if (dH - dL >= DSPLIT.gap) {
+        const yH = mean(heavy.map(e => ck.cell[e])), yL = mean(light.map(e => ck.cell[e]));
+        const pct = (e, ix, base) => Math.round(1000 * mean(ix.map(i => e.cell[i])) / base) / 10;
+        r2.press = {
+          heavy: heavy.length, light: light.length,
+          disHeavy: Math.round(1000 * dH) / 1000, disLight: Math.round(1000 * dL) / 1000,
+          ckHeavy: Math.round(100 * yH) / 100, ckLight: Math.round(100 * yL) / 100,
+          ckCost: Math.round(1000 * (1 - yH / yL)) / 10,
+          at: heavy.map(e => ({ loc: r2.envs[e].loc, year: r2.envs[e].year })),
+        };
+        for (const e of r2.entries) { e.pctHeavy = pct(e, heavy, yH); e.pctLight = pct(e, light, yL); }
+      }
     }
   }
 
