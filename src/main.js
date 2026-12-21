@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,BOOM as FT_BOOM,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6472,6 +6472,15 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
   if(esc.length)p(T('Low in the trial but high in the nursery, so the disease simply never reached them where they grew: ','在試驗裡病很輕、在接種圃裡卻很重，表示它們只是在田間躲過了病害：')+esc.map(e=>bwName(e.id)).join(T(', ','、'))+T('. That is an escape, not resistance.','。這是逃避，不是抗病。'));
   if(half!=null)p(T(`Reads as: below halfway between the two checks in the nursery counts as resistant, above it as susceptible. Halfway is a rule of thumb, not a test.`,`判讀：在接種圃裡低於兩個對照的中間點算抗病，高於算感病。中間點是經驗法則，不是檢定。`));}
  endSect();
+ // what is behind the R gene: the same line where the gene held and where a new race broke through
+ {const bh=order.filter(e=>e.behind);
+  if(bh.length){const gene=r.crop==='wheat'?'Lr':'Rpi',b0=bh[0].behind,fm=v=>(v*sc.k).toFixed(sc.d);
+   sect(T(`Behind the ${gene} gene`,`${gene} 基因後面有什麼`));
+   mkT([T('Entry','參試品系'),T(sc.short.en+' (gene working)',sc.short.zh+'（基因有效）'),T(sc.short.en+' (gene broken)',sc.short.zh+'（基因被突破）'),T('Share of susceptible check','占感病對照'),T('Reads as','判讀')],
+    bh.map(e=>[[bwName(e.id),fm(e.behind.held),fm(e.behind.broke),e.behind.ratio.toFixed(2),T(ftBehind(e.behind.ratio)[0],ftBehind(e.behind.ratio)[1])]]),'hhBehind');
+   p(T(`The gene held in ${b0.clean} environment${b0.clean>1?'s':''} and a new race broke through in ${b0.races}. Where it broke through, the yield check (which has no R gene) rated ${fm(b0.ck)}, so that is what full disease looked like there, and each line above is read as a share of it.`,`基因在 ${b0.clean} 個環境守住，在 ${b0.races} 個環境被新生理小種突破。被突破的那些環境裡，沒有 R 基因的產量對照評分是 ${fm(b0.ck)}，那就是當地病害全開的樣子，上表每個品系都以它為分母。`));
+   p(T(`Partial resistance is many genes of small effect, and no single race overcomes it, so it is what a line keeps on the day its R gene stops working. At or below ${FT_DURABLE.good.toFixed(2)} of the susceptible check counts as real partial resistance and above ${FT_DURABLE.some.toFixed(2)} as almost none; both cut-offs are rules of thumb, not tests.`,`部分抗性由很多效應小的基因組成，單一生理小種不會把它突破，所以 R 基因失效的那天，品系剩下的就是它。低於或等於感病對照的 ${FT_DURABLE.good.toFixed(2)} 倍算是紮實的部分抗性，高於 ${FT_DURABLE.some.toFixed(2)} 倍算幾乎沒有；兩個分界都是經驗法則，不是檢定。`));
+   endSect();}}
  // maturity, lodging and quality: the agronomic and quality notes beside yield
  {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null,hasQ=ck.q!=null,QL=FT_QLAB[r.crop],beet=r.crop==='beet';
   const hd=r.matWord==='heading';   // reports saved before heading was used keep the word maturity

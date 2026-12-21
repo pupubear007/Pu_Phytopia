@@ -60,6 +60,17 @@ for (const crop of Object.keys(FIELD)) {
           `; environments with a new race: none released ${a0.toFixed(0)}%, one ${a1.toFixed(0)}%, two ${a2.toFixed(0)}%`;
       })(),
       (() => {
+        if (!['wheat', 'potato'].includes(crop)) return '';
+        const bh = {};
+        for (const r of res) for (const e of r.entries) if (e.behind) (bh[e.id] = bh[e.id] || []).push(e.behind);
+        const ids = Object.keys(bh);
+        if (!ids.length) return 'behind the gene: no trial met both kinds of environment';
+        const all = ids.flatMap(i => bh[i]);
+        return want('behind the gene: rating where a race broke through, as a share of the susceptible check', mean(all.map(v => v.ratio)), 0, 1.5) + '; ' +
+          want('rating where a race broke through, minus where the gene held', mean(all.map(v => v.broke - v.held)), 0, 1) +
+          `; a reading in ${(100 * all.length / (N * ids.length)).toFixed(0)}% of line-trials; by line ${ids.map(i => `${i} ${mean(bh[i].map(v => v.ratio)).toFixed(2)}`).join(', ')}`;
+      })(),
+      (() => {
         const ev = res.flatMap(r => r.envs).filter(e => e.prev);
         if (!ev.length) return '';
         const same = ev.filter(e => e.prev === 'same'), brk = ev.filter(e => e.prev !== 'same');
