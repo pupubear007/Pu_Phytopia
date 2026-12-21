@@ -43,7 +43,7 @@ for (const crop of Object.keys(FIELD)) {
     const S = STAGES[st];
     const lines = [
       want('check yield / typical farm average', mean(ck), 0.85, 1.15),
-      want('CV % median', q(cv, 0.5), 4, 15),
+      cv.length ? want('CV % median', q(cv, 0.5), 4, 15) : 'CV n/a (one strip a farm, so no within-farm error)',
       lsdPct.length ? want('LSD % of mean median', q(lsdPct, 0.5), 2, st === 'pyt' ? 400 : 30) : 'LSD n/a',
       h2.length ? `heritability (on ${res[0].h2on === 'lines' ? 'the test lines' : 'all entries'}) median ${q(h2, 0.5).toFixed(2)} (10% to 90%: ${q(h2, 0.1).toFixed(2)} to ${q(h2, 0.9).toFixed(2)})` : 'heritability n/a',
       `top entry changes between environments in ${(100 * cross).toFixed(0)}% of trials`,
@@ -54,7 +54,7 @@ for (const crop of Object.keys(FIELD)) {
       res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
       (() => {
         if (!['wheat', 'potato'].includes(crop)) return '';
-        const run = dep => { let r = 0, n = 0; for (let t = 0; t < Math.min(N, 100); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, dep); r += x.envs.filter(e => e.race).length; n += x.envs.length; } return 100 * r / n; };
+        const run = dep => { let r = 0, n = 0; for (let t = 0; t < Math.max(300, Math.min(N, 300)); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, dep); r += x.envs.filter(e => e.race).length; n += x.envs.length; } return 100 * r / n; };
         const a0 = run(0), a1 = run(1), a2 = run(2);
         return want('new race after releasing 2 R-gene varieties, times the rate with none', a2 / Math.max(a0, 0.01), 1.2, 3.5) +
           `; environments with a new race: none released ${a0.toFixed(0)}%, one ${a1.toFixed(0)}%, two ${a2.toFixed(0)}%`;
@@ -120,11 +120,19 @@ for (const crop of Object.keys(FIELD)) {
         return want('interaction split shares add up to 100%', mean(sum), 99, 101) +
           `; split available in ${(100 * sp.length / N).toFixed(0)}% of trials; between locations ${q(sp.map(v => v.pGl), 0.5).toFixed(0)}%, between years ${q(sp.map(v => v.pGy), 0.5).toFixed(0)}%, place and year together ${q(sp.map(v => v.pRest), 0.5).toFixed(0)}% (medians); verdict ${Object.entries(add).map(([k, v]) => `${k} ${(100 * v / sp.length).toFixed(0)}%`).join(', ')}`;
       })(),
+      (() => {
+        if (!S.strip) return '';
+        const nE = mean(res.map(r => r.envs.length));
+        const wins = res.flatMap(r => r.entries.filter(e => !e.role).map(e => e.envsAboveCheck));
+        return want('farms in the strip trial, after any lost before harvest', nE, S.locs * S.farms - 2, S.locs * S.farms) +
+          `; a line has to win at ${res[0].signNeed} of ${res[0].envs.length} for the sign test at 5%` +
+          `; test lines won at ${mean(wins).toFixed(1)} farms on average`;
+      })(),
       (() => { const f = res.map(r => Object.keys(r.fits || {}).length); return S.years > 1 ? `entries with a location they beat the check in every year: ${mean(f).toFixed(1)} of ${res[0].entries.length - 1}` : ''; })(),
       AGRO.mat[crop] == null ? '' : `maturity vs the yield check, days: ${res[0].entries.slice(1).map((e, i) => `${e.id} ${(mean(res.map(r => r.entries[i + 1].mat - r.entries[0].mat))).toFixed(1)}`).join(', ')}`,
     ].filter(Boolean);
     const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}, erratic ${(100 * mean(res.map(r => r.entries[i].fit != null && r.entries[i].fit < 0.5 ? 1 : 0))).toFixed(0)}%`);
-    console.log(`\n${crop} · ${S.en} (${S.locs} locations × ${S.years} years × ${S.reps} reps)\n  ${lines.join('\n  ')}\n  mean % of check and stability slope: ${per.join(' | ')}`);
+    console.log(`\n${crop} · ${S.en} (${S.strip ? `${S.locs} locations × ${S.farms} farms, one strip each` : `${S.locs} locations × ${S.years} years × ${S.reps} reps`})\n  ${lines.join('\n  ')}\n  mean % of check and stability slope: ${per.join(' | ')}`);
   }
 }
 console.log(bad ? `\n${bad} number(s) out of range` : '\nall numbers in range');
