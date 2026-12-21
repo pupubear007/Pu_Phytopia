@@ -781,3 +781,39 @@ export function behindWord(ratio) {
   if (ratio <= DURABLE.some) return ['a little', '有一點'];
   return ['almost none', '幾乎沒有'];
 }
+
+/* How well one stage predicted the next, over the player's own record. Every programme faces this question:
+   the preliminary trial is small, so how much is its ranking worth? The answer is measured, not assumed: take
+   the lines that have been through both of two neighbouring stages, and correlate their percent of the check in
+   the earlier stage with their percent of the check in the later one. A real figure to hold it against:
+   in a winter wheat programme at Nebraska the correlation between preliminary (F3:6) and advanced (F3:7) yield
+   trial performance was 0.36, 0.37 and 0.11 in three successive years (Belamkar et al. 2018, G3 8:2735-2747),
+   so even a well-run programme's early trials predict the later ones only loosely.
+   minLines 4: the fewest lines through both stages before a correlation is shown. A guess, and the smallest
+       number that says anything at all; with three points one line moves the answer from -1 to 1. Range of use:
+       any pair of neighbouring stages of one crop. The check is the field trial test, which runs a cohort
+       through every stage and prints the correlations.
+   The count beside it is plainer and needs no statistics: of the lines that beat the check in the earlier
+   stage, how many still beat it in the later one. */
+export const PREDICT = { minLines: 4 };
+export function stagePredict(records) {
+  const out = [];
+  const meanOf = (a, st) => { const v = a.filter(x => x.stage === st).map(x => x.pct); return v.length ? mean(v) : null };
+  for (let i = 0; i + 1 < STAGE_ORDER.length; i++) {
+    const from = STAGE_ORDER[i], to = STAGE_ORDER[i + 1], xs = [], ys = [];
+    let of = 0, kept = 0;
+    for (const a of Object.values(records || {})) {
+      if (!Array.isArray(a)) continue;
+      const x = meanOf(a, from), y = meanOf(a, to);
+      if (x == null || y == null) continue;
+      xs.push(x); ys.push(y);
+      if (x > 100) { of++; if (y > 100) kept++; }
+    }
+    if (xs.length < PREDICT.minLines) continue;
+    const mx = mean(xs), my = mean(ys);
+    let sx = 0, sy = 0, sxy = 0;
+    for (let k = 0; k < xs.length; k++) { sx += (xs[k] - mx) ** 2; sy += (ys[k] - my) ** 2; sxy += (xs[k] - mx) * (ys[k] - my) }
+    out.push({ from, to, n: xs.length, r: sx > 0 && sy > 0 ? Math.round(100 * sxy / Math.sqrt(sx * sy)) / 100 : null, of, kept });
+  }
+  return out;
+}

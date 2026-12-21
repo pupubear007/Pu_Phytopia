@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05 } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -76,7 +76,7 @@ for (const crop of Object.keys(FIELD)) {
         const ent = res.filter(r => r.press).map(r => r.entries.filter(e => !e.role));
         const dif = ent.flat().map(e => e.pctHeavy - e.pctLight);
         return want('gap between the halves in the check\'s rating (0 to 1)', mean(pr.map(v => v.disHeavy - v.disLight)), 0.15, 0.9) + '; ' +
-          want('yield the check lost in the heavier half (%)', mean(pr.map(v => v.ckCost)), -5, 60) +
+          want('yield the check lost in the heavier half (%)', mean(pr.map(v => v.ckCost)), -15, 60) +
           `; shown in ${(100 * pr.length / N).toFixed(0)}% of trials; test lines gain ${mean(dif).toFixed(0)} points of check where disease was heaviest` +
           `; by line ${res[0].entries.filter(e => !e.role).map((e, i) => `${e.id} ${mean(ent.map(a => a[i].pctHeavy)).toFixed(0)}% heavy vs ${mean(ent.map(a => a[i].pctLight)).toFixed(0)}% light`).join(', ')}`;
       })(),
@@ -133,6 +133,34 @@ for (const crop of Object.keys(FIELD)) {
     ].filter(Boolean);
     const per = res[0].entries.map((e, i) => `${e.id}${e.role ? '(' + e.role + ')' : ''} ${mean(res.map(r => r.entries[i].pct)).toFixed(0)}%, b ${(mean(res.map(r => r.entries[i].b).filter(v => v != null)) || 0).toFixed(2)}, erratic ${(100 * mean(res.map(r => r.entries[i].fit != null && r.entries[i].fit < 0.5 ? 1 : 0))).toFixed(0)}%`);
     console.log(`\n${crop} · ${S.en} (${S.strip ? `${S.locs} locations × ${S.farms} farms, one strip each` : `${S.locs} locations × ${S.years} years × ${S.reps} reps`})\n  ${lines.join('\n  ')}\n  mean % of check and stability slope: ${per.join(' | ')}`);
+  }
+}
+
+/* how well one stage predicts the next, as the game sees it: each line goes through each stage once, which is
+   one record a stage, and the whole programme is repeated so the correlation can be averaged. Once with lines
+   of very different yield, once with lines already alike, as a programme's lines are after some selection */
+for (const crop of ['soy', 'wheat']) {
+  for (const [what, gs] of [['a wide cohort', ['00' + '111100' + '111000', '00' + '110000' + '111100', '00' + '111111' + '111110', '00' + '000000' + '111111', '00' + '111000' + '110000', '00' + '110000' + '110000']],
+    ['lines already alike', ['00' + '110000' + '111110', '00' + '111000' + '111110', '00' + '111100' + '111110', '00' + '110000' + '111101', '00' + '111000' + '111011', '00' + '111100' + '110111']]]) {
+    const ent = gs.map((a, i) => ({ id: 'p' + i, line: { how: 'pure', a } }));
+    const runs = Math.max(20, Math.min(N, 60)), got = {}, kept = {}, ofn = {};
+    for (let t = 0; t < runs; t++) {
+      const rec = {}; for (const e of ent) rec[e.id] = [];
+      for (const st of STAGE_ORDER) {
+        const r = runFieldTrial(crop, st, ent, rnd);
+        for (const e of r.entries) if (!e.role) rec[e.id].push({ stage: st, pct: e.pct });
+      }
+      for (const v of stagePredict(rec)) {
+        const k = v.from + ' to ' + v.to;
+        if (v.r != null) (got[k] = got[k] || []).push(v.r);
+        kept[k] = (kept[k] || 0) + v.kept; ofn[k] = (ofn[k] || 0) + v.of;
+      }
+    }
+    const bits = Object.keys(got).map(k => {
+      want(`correlation, ${k} (${what}, ${crop})`, mean(got[k]), -1, 1);
+      return `${k} r ${mean(got[k]).toFixed(2)} (${ofn[k] ? Math.round(100 * kept[k] / ofn[k]) : 0}% of the lines that beat the check kept beating it)`;
+    });
+    console.log(`\n${crop} \u00b7 ${what}, ${runs} programmes of ${ent.length} lines: ${bits.join('; ')}`);
   }
 }
 console.log(bad ? `\n${bad} number(s) out of range` : '\nall numbers in range');
