@@ -6602,6 +6602,45 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
 // weighted by each trial's number of environments (a larger trial says more)
 /* Your released varieties of this crop, oldest first: what each one did in its own trials and the step up from the
    one before. Real programs call that step genetic gain. */
+/* The release proposal. Before a variety is released, a programme writes it up for the body that approves
+   releases (a state or national variety review board, a seed certification agency, a plant variety protection
+   application): where the variety came from, how it yielded against the checks and in how many environments,
+   what it does against the diseases, when it comes in, whether it stands, how it grades, where it fits, and how
+   much seed there is. The game writes the same page out of the record it already keeps, so nothing here is a new
+   number: every figure comes from the player's own trials. */
+function ftProposal(crop,id){const T=hhT,L=hhLineOf(id),C=CROP_INFO[crop],F=FIELD[crop],d=ftDis(crop),sc=FT_SCALE[d],QL=FT_QLAB[crop];
+ const dp=crop==='wheat'||crop==='soy'?2:1,a=(HH.fth||{})[id]||[],out=[];
+ out.push(T(`Release proposal: ${C.en} '${L&&L.rel?L.rel:''}'`,`品種發表申請書：${C.zh}「${L&&L.rel?L.rel:''}」`));
+ out.push(T('Origin: ','來源：')+(L&&L.parents?L.parents:T('not recorded','沒有記錄'))+(L&&L.gen?T(`, selected to ${L.gen}`,`，選到 ${L.gen} 代`):''));
+ // yield, stage by stage, weighted by environments
+ out.push('',T('Yield against the yield check','對產量對照的表現'));
+ for(const st of FT_STAGE_ORDER){const rec=a.filter(x=>x.stage===st);if(!rec.length)continue;
+  const E=rec.reduce((s,x)=>s+x.envs,0),pct=rec.reduce((s,x)=>s+x.pct*x.envs,0)/E,w=rec.reduce((s,x)=>s+(x.wins||0),0),cl=rec.filter(x=>x.call==='adv').length;
+  const S=FT_STAGES[st];
+  out.push(T(`  ${S.en}: ${pct.toFixed(0)}% of check over ${E} ${S.strip?'farms':'environments'} in ${rec.length} trial${rec.length>1?'s':''}, ahead of the check at ${w} of them, clearly ahead in ${cl}`,
+   `  ${S.zh}：${rec.length} 個試驗、${E} 個${S.strip?'農場':'環境'}，為對照的 ${pct.toFixed(0)}%，其中 ${w} 個高於對照，${cl} 個試驗明顯勝過對照`))}
+ // the most recent trial that holds this variety, for the traits beside yield
+ const rep=(HH.met||[]).find(r=>r.crop===crop&&r.entries.some(e=>e.id===id)),e=rep&&rep.entries.find(x=>x.id===id),ck=rep&&(rep.entries.find(x=>x.role==='yield')||rep.entries[0]);
+ if(e&&ck){const S=FT_STAGES[rep.stage];
+  out.push('',T(`Traits beside yield, from the ${S.en.toLowerCase()} unless a line says otherwise`,`產量以外的性狀，除非該行另有說明，都來自${S.zh}`));
+  out.push(T(`  ${sc.short.en} in the trial: ${(e.dmean*sc.k).toFixed(sc.d)}, against ${(ck.dmean*sc.k).toFixed(sc.d)} for the check`,`  試驗中的${sc.short.zh}：${(e.dmean*sc.k).toFixed(sc.d)}，對照是 ${(ck.dmean*sc.k).toFixed(sc.d)}`));
+  const nrep=(HH.met||[]).find(r=>r.crop===crop&&r.nursery&&r.nursery.rate&&r.entries.some(x=>x.id===id));
+  if(nrep){const nd=Object.fromEntries(nrep.nursery.rate.map(x=>[x.id,x.dis])),nck=nrep.entries.find(x=>x.role==='yield')||nrep.entries[0];
+   if(nd[id]!=null)out.push(T(`  ${sc.short.en} in the inoculated nursery beside the ${FT_STAGES[nrep.stage].en.toLowerCase()}: ${(nd[id]*sc.k).toFixed(sc.d)}, against ${(nd[nck.id]*sc.k).toFixed(sc.d)} for the check`,`  ${FT_STAGES[nrep.stage].zh}的接種圃${sc.short.zh}：${(nd[id]*sc.k).toFixed(sc.d)}，對照是 ${(nd[nck.id]*sc.k).toFixed(sc.d)}`))}
+  const brep=(HH.met||[]).find(r=>r.crop===crop&&(r.entries.find(x=>x.id===id)||{}).behind),be=brep&&brep.entries.find(x=>x.id===id).behind;
+  if(be)out.push(T(`  With the gene broken by a new race it still rated ${(be.broke*sc.k).toFixed(sc.d)}, ${be.ratio.toFixed(2)} of the susceptible check: ${ftBehind(be.ratio)[0]}`,`  基因被新生理小種突破時仍為 ${(be.broke*sc.k).toFixed(sc.d)}，是感病對照的 ${be.ratio.toFixed(2)} 倍：${ftBehind(be.ratio)[1]}`));
+  if(e.mat!=null&&ck.mat!=null)out.push(T(`  ${rep.matWord==='heading'?'Heading':'Maturity'}: ${e.mat.toFixed(0)} days, ${Math.abs(e.mat-ck.mat)<0.5?'the same as':(e.mat>ck.mat?(e.mat-ck.mat).toFixed(0)+(Math.round(e.mat-ck.mat)===1?' day later than':' days later than'):(ck.mat-e.mat).toFixed(0)+(Math.round(ck.mat-e.mat)===1?' day earlier than':' days earlier than'))} the check`,`  ${rep.matWord==='heading'?'抽穗期':'成熟期'}：${e.mat.toFixed(0)} 天，${Math.abs(e.mat-ck.mat)<0.5?'和對照一樣':(e.mat>ck.mat?'比對照晚 '+(e.mat-ck.mat).toFixed(0)+' 天':'比對照早 '+(ck.mat-e.mat).toFixed(0)+' 天')}`));
+  if(e.lod!=null&&ck.lod!=null)out.push(T(`  Lodging: ${e.lod.toFixed(1)} on the 1 to 9 scale, check ${ck.lod.toFixed(1)}`,`  倒伏：1 到 9 級中的 ${e.lod.toFixed(1)}，對照 ${ck.lod.toFixed(1)}`));
+  if(e.q!=null&&ck.q!=null&&QL)out.push(T(`  ${QL.en}: ${QL.f(e.q)}, check ${QL.f(ck.q)} (${QL.how.en})`,`  ${QL.zh}：${QL.f(e.q)}，對照 ${QL.f(ck.q)}（${QL.how.zh}）`));
+  if(e.b!=null)out.push(T(`  Stability slope b ${e.b.toFixed(2)}: ${ftStabShort(e.b,e.fit)[0]}`,`  穩定度斜率 b ${e.b.toFixed(2)}：${ftStabShort(e.b,e.fit)[1]}`));
+  const fit=rep.fits&&rep.fits[id];
+  if(fit)out.push(T(`  Best fitted at ${ftLoc(fit.loc).en}, where it beat the check in every year by ${fit.gain.toFixed(dp)} t/ha on average`,`  最適合${ftLoc(fit.loc).zh}，在那裡每一年都勝過對照，平均高 ${fit.gain.toFixed(dp)} t/ha`));
+  if(e.flags&&e.flags.length)out.push(T(`  Still open: ${e.flags.map(f=>({lodge:'lodges more than the check',mat:'comes in late for the area',qual:'grades below the check',grade:'falls under the market floor',dis:'reads susceptible in the nursery'})[f]).join('; ')}`,`  尚未解決：${e.flags.map(f=>({lodge:'比對照容易倒伏',mat:'對當地來說太晚熟',qual:'分級比對照差',grade:'低於市場底線',dis:'在接種圃判讀為感病'})[f]).join('、')}`));
+  else out.push(T('  Nothing held against it besides yield in that trial','  在那個試驗裡，除了產量以外沒有其他缺點'));}
+ else out.push('',T('No trial of this variety is still on record for the traits beside yield; only the last few trials are kept.','這個品種的試驗紀錄已經不在，所以沒有產量以外的數值；遊戲只保留最近幾個試驗。'));
+ out.push('',T(`Seed: ${invCount(id)} packet${invCount(id)===1?'':'s'} of breeder seed in hand. Certified seed follows one or two seasons of increase.`,`種子：手上有 ${invCount(id)} 包育種家種子。驗證種子還要再繁殖一到兩季。`));
+ out.push(T(`Typical farm yield for ${C.en.toLowerCase()} in this game: ${F.farm.toFixed(dp)} t/ha.`,`這個遊戲裡${C.zh}的一般農場產量：${F.farm.toFixed(dp)} t/ha。`));
+ return out}
 function ftReleases(box,mk,T,h,p,crop,ids){
  if(!ids.length)return;
  const wpct=id=>{const a=(HH.fth||{})[id]||[],E=a.reduce((s,x)=>s+x.envs,0);return E?a.reduce((s,x)=>s+x.pct*x.envs,0)/E:null};
@@ -6615,6 +6654,13 @@ function ftReleases(box,mk,T,h,p,crop,ids){
   for(const v of [bwName(R.id),String(R.n),R.pct==null?'—':R.pct.toFixed(0),step])tr.append(mk('td',null,v));
   t.append(tr);if(R.pct!=null)prev=R.pct}
  w.append(t);box.append(w);
+ // the release proposal for each variety, as a programme writes it for the board that approves releases
+ for(const R of rows){const dd=mk('details','hhSect');
+  dd.append(mk('summary',null,T(`Release proposal for ${bwName(R.id)}`,`${bwName(R.id)} 的發表申請書`)));
+  const lines=ftProposal(crop,R.id),ta=mk('textarea','hhCopy hhWrap');
+  ta.readOnly=true;ta.rows=Math.min(18,lines.length+1);ta.value=lines.join('\n');ta.onfocus=()=>ta.select();
+  dd.append(ta);box.append(dd)}
+ p(T('A programme writes a page like this for the board that approves a release, and a seed company writes one for its growers: where the variety came from, how it yielded against the check and over how many environments, what it does against the disease, when it comes in, whether it stands, how it grades, where it fits and how much seed there is. Every figure above comes from your own trials. The text can be selected and copied.','育種計畫要為審查發表的委員會寫一頁這樣的東西，種子公司也會為農民寫一份：品種的來源、對照比較下的產量和環境數、對病害的表現、成熟期、倒伏、分級、適合的地點，以及手上有多少種子。上面每個數字都來自你自己的試驗。文字可以選取複製。'));
  p(T('Each variety is measured as it was in its own trials, against the yield check. The step between releases is what breeding programs call genetic gain: for hard red spring wheat in the northern plains it has run about 18 kg per hectare a year, near 0.6%, over 1968 to 2023, and reported soybean gains are about 20 to 30 kg per hectare a year. A few percent between your releases is a real step, and a release that only matches the one before is not progress.','每個品種用它自己當年試驗的成績，對照產量對照來計算。兩次發表之間的差距就是育種計畫說的遺傳進展：美國北部平原的硬紅春小麥從 1968 到 2023 年大約是每年每公頃 18 公斤，接近 0.6%，黃豆的報告大約是每年每公頃 20 到 30 公斤。你的兩次發表之間差幾個百分點就是實在的進步，如果新品種只跟上一個打平，那就沒有前進。'));}
 function drawFieldHistory(box,mk,T,h,p){const crop=FT.crop,all=Object.keys(HH.fth||{}).filter(id=>{const a=HH.fth[id];return a.length&&a[0].crop===crop});
  const relOf=id=>{const L=hhLineOf(id);return L&&L.rel?L:null};
