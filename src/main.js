@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6610,9 +6610,15 @@ function hhSeedIncrease(id){const T=hhT,L=hhLineOf(id);if(!L||!L.rel)return;
  if(((L.inc)|0)>=FT_SEED_CLASS.length-1){bwNote(T(`${bwName(id)} is already certified seed`,`${bwName(id)} 已經是驗證種子了`));return}
  if(!hhHas([[id,FT_SEED_INC.cost]])){bwNote(T(`A seed increase sows ${FT_SEED_INC.cost} packet of ${bwName(id)}`,`一次種子繁殖要種下 ${FT_SEED_INC.cost} 包 ${bwName(id)}`));return}
  if(!hhAtBench())return;
- hhTake([[id,FT_SEED_INC.cost]]);L.inc=((L.inc)|0)+1;invAdd(id,FT_SEED_INC.out);
- const w=hhClassWord(hhSeedClass(L));
- bwNote(T(`Grown on: ${bwName(id)} is now ${w[0]}, ${FT_SEED_INC.out} packets from the one sown`,`繁殖完成：${bwName(id)} 現在是${w[1]}，種下 1 包收到 ${FT_SEED_INC.out} 包`));
+ hhTake([[id,FT_SEED_INC.cost]]);invAdd(id,FT_SEED_INC.out);
+ /* the lot goes to the laboratory before it can carry the next class's tag: germination and off-types against
+    that class's standard (see SEED_STD in fieldtrial.js) */
+ const nxt=FT_SEED_CLASS[Math.min(FT_SEED_CLASS.length-1,((L.inc)|0)+1)],lot=ftSeedTest(L.crop,nxt);
+ L.lot={germ:lot.germ,off:lot.off,ok:lot.ok,cls:nxt};
+ const nw=hhClassWord(nxt),read=T(`germination ${lot.germ.toFixed(0)}% (standard ${(100*FT_SEED_STD.germ).toFixed(0)}%), other varieties ${lot.off.toFixed(2)}% (standard ${lot.std.toFixed(2)}%)`,`發芽率 ${lot.germ.toFixed(0)}%（標準 ${(100*FT_SEED_STD.germ).toFixed(0)}%），異型株 ${lot.off.toFixed(2)}%（標準 ${lot.std.toFixed(2)}%）`);
+ if(lot.ok){L.inc=((L.inc)|0)+1;
+  bwNote(T(`Grown on: ${bwName(id)} passed the seed test and is now ${nw[0]}, ${FT_SEED_INC.out} packets from the one sown. ${read}`,`繁殖完成：${bwName(id)} 通過種子檢查，現在是${nw[1]}，種下 1 包收到 ${FT_SEED_INC.out} 包。${read}`));}
+ else bwNote(T(`${bwName(id)}: the lot missed the standard for ${nw[0]}, so it keeps its class. You have the ${FT_SEED_INC.out} packets, but they cannot carry that tag; grow another lot. ${read}`,`${bwName(id)}：這批種子沒有達到${nw[1]}的標準，等級維持不變。收到的 ${FT_SEED_INC.out} 包還在，但不能掛那個標籤；再繁殖一批吧。${read}`));
  if(typeof drawBwInv==='function')drawBwInv()}
 /* The release proposal. Before a variety is released, a programme writes it up for the body that approves
    releases (a state or national variety review board, a seed certification agency, a plant variety protection
@@ -6651,7 +6657,8 @@ function ftProposal(crop,id){const T=hhT,L=hhLineOf(id),C=CROP_INFO[crop],F=FIEL
   else out.push(T('  Nothing held against it besides yield in that trial','  在那個試驗裡，除了產量以外沒有其他缺點'));}
  else out.push('',T('No trial of this variety is still on record for the traits beside yield; only the last few trials are kept.','這個品種的試驗紀錄已經不在，所以沒有產量以外的數值；遊戲只保留最近幾個試驗。'));
  {const cw=hhClassWord(hhSeedClass(L)),left=FT_SEED_CLASS.length-1-((L&&L.inc)|0);
-  out.push('',T(`Seed: ${invCount(id)} packet${invCount(id)===1?'':'s'} of ${cw[0]} in hand`+(left>0?`, ${left} increase${left>1?'s':''} short of certified seed.`:', the class growers buy.'),`種子：手上有 ${invCount(id)} 包${cw[1]}`+(left>0?`，離驗證種子還差 ${left} 次繁殖。`:'，這就是農民買的等級。')));}
+  if(L&&L.lot)out.push('',T(`Last seed test: germination ${L.lot.germ.toFixed(0)}%, other varieties ${L.lot.off.toFixed(2)}%, ${L.lot.ok?'met':'missed'} the standard for ${hhClassWord(L.lot.cls)[0]}`,`最近一次種子檢查：發芽率 ${L.lot.germ.toFixed(0)}%、異型株 ${L.lot.off.toFixed(2)}%，${L.lot.ok?'符合':'未達'}${hhClassWord(L.lot.cls)[1]}的標準`));
+ out.push('',T(`Seed: ${invCount(id)} packet${invCount(id)===1?'':'s'} of ${cw[0]} in hand`+(left>0?`, ${left} increase${left>1?'s':''} short of certified seed.`:', the class growers buy.'),`種子：手上有 ${invCount(id)} 包${cw[1]}`+(left>0?`，離驗證種子還差 ${left} 次繁殖。`:'，這就是農民買的等級。')));}
  out.push(T(`Typical farm yield for ${C.en.toLowerCase()} in this game: ${F.farm.toFixed(dp)} t/ha.`,`這個遊戲裡${C.zh}的一般農場產量：${F.farm.toFixed(dp)} t/ha。`));
  return out}
 function ftReleases(box,mk,T,h,p,crop,ids){
@@ -6673,6 +6680,7 @@ function ftReleases(box,mk,T,h,p,crop,ids){
   const nx=hhClassWord(FT_SEED_CLASS[Math.min(FT_SEED_CLASS.length-1,((R.L.inc)|0)+1)]);
   const b=mk('button','bwiBtn',T(`Grow ${bwName(R.id)} on to ${nx[0]}`,`把 ${bwName(R.id)} 繁殖成${nx[1]}`));
   b.onclick=()=>hhSeedIncrease(R.id);box.append(b)}
+ p(T(`A lot is tested in the laboratory before it can carry the next class's tag: germination has to be at least ${(100*FT_SEED_STD.germ).toFixed(0)}%, and other varieties in the lot at most ${(100*FT_SEED_STD.off.foundation).toFixed(2)}% for foundation seed, ${(100*FT_SEED_STD.off.registered).toFixed(2)}% for registered and ${(100*FT_SEED_STD.off.certified).toFixed(2)}% for certified. Those are the Oklahoma Crop Improvement Association's standards for wheat. The off-type standard is tighter the earlier the class, which is the point of the classes, and it is harder to hold in a crop that does not pollinate itself, because its pollen comes from elsewhere. A lot that misses the standard keeps its old class; the seed is still yours, it just cannot carry that tag.`,`一批種子要掛上下一級的標籤，要先送實驗室檢查：發芽率至少 ${(100*FT_SEED_STD.germ).toFixed(0)}%，異型株最多：原原種 ${(100*FT_SEED_STD.off.foundation).toFixed(2)}%、原種 ${(100*FT_SEED_STD.off.registered).toFixed(2)}%、驗證種子 ${(100*FT_SEED_STD.off.certified).toFixed(2)}%。這是奧克拉荷馬州作物改良協會的小麥標準。等級越前面，異型株的標準越嚴，這正是分級的意義；而且不自花授粉的作物更難達到，因為花粉來自別處。沒通過的批次維持原本的等級；種子還是你的，只是不能掛那個標籤。`));
  p(T(`Seed reaches growers through the certification classes, each one a field generation grown under inspection: breeder seed, then foundation, then registered, then certified, which is the class a grower buys. Here an increase sows ${FT_SEED_INC.cost} packet and harvests ${FT_SEED_INC.out}; in a real seed field one kilogram of wheat seed returns 44 to 49, and 98 to 157 at the thin seed rates early generations are sown at, because a thin stand tillers more. The Food and Agriculture Organization's seed manual puts wheat at four to five generations from the breeder's lot to the grower's bag, which is what these three steps come to.`,`種子要經過驗證等級才會到農民手上，每一級都是在田間接受檢查的一個世代：育種家種子、原原種、原種，最後是農民買的驗證種子。在這裡繁殖一次種下 ${FT_SEED_INC.cost} 包、收 ${FT_SEED_INC.out} 包；真正的採種田裡，小麥 1 公斤種子可以收 44 到 49 公斤，用早期世代那種稀播的播種量甚至 98 到 157 公斤，因為稀播會多分蘗。聯合國糧農組織的種子手冊說，小麥從育種家的種子到農民的袋子通常是四到五個世代，也就是這裡的三個步驟。`));
  // the release proposal for each variety, as a programme writes it for the board that approves releases
  for(const R of rows){const dd=mk('details','hhSect');

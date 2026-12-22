@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -162,6 +162,21 @@ for (const crop of ['soy', 'wheat']) {
     });
     console.log(`\n${crop} \u00b7 ${what}, ${runs} programmes of ${ent.length} lines: ${bits.join('; ')}`);
   }
+}
+
+/* the seed lot test: germination and off-types against each class's standard */
+for (const crop of Object.keys(FIELD)) {
+  const bits = [];
+  for (const cls of ['foundation', 'registered', 'certified']) {
+    const n = 2000; let ok = 0, g = 0, o = 0;
+    for (let i = 0; i < n; i++) { const t = seedTest(crop, cls, rnd); g += t.germ; o += t.off; if (t.ok) ok++ }
+    if (cls === 'foundation') {
+      want(`seed lot germination % (${crop})`, g / n, 100 * SEED_STD.germ, 99);
+      want(`lots that pass as foundation seed, % (${crop})`, 100 * ok / n, 55, 95);
+    }
+    bits.push(`${cls} ${(100 * ok / n).toFixed(0)}% pass, off-types ${(o / n).toFixed(3)}%`);
+  }
+  console.log(`\n${crop} \u00b7 seed lot test: ${bits.join('; ')}`);
 }
 console.log(bad ? `\n${bad} number(s) out of range` : '\nall numbers in range');
 process.exit(bad ? 1 : 0);

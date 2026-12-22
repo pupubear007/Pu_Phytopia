@@ -107,8 +107,9 @@ T.INV.mode=wasMode;T.hhRelease(seedId);
 {const LN=T.HH.lines.find(x=>'ln'+x.n===seedId),was=T.INV.mode;
  for(let k=0;k<3;k++)T.INV.s[T.INV.s.length-1-k]=null;   // the run fills the pack, so free a few slots first
  T.invAdd(seedId,2);const before=T.invCount(seedId);      // creative mode, so the sown packet is not taken
- for(let k=0;k<4;k++)T.hhSeedIncrease(seedId);
- console.log('seed increase: class',T.hhSeedClass(LN),'(expected certified), packets',before,'->',T.invCount(seedId),'after 3 increases plus a fourth that should refuse');
+ let tries=0;while(T.hhSeedClass(LN)!=='certified'&&tries<12){T.hhSeedIncrease(seedId);tries++}
+ T.hhSeedIncrease(seedId);   // one more, which should be refused now that the lot is certified
+ console.log('seed increase: class',T.hhSeedClass(LN),'(expected certified) after',tries,'lots, some of which can fail the seed test; packets',before,'->',T.invCount(seedId));
  T.INV.mode=was;}
 T.hhFieldTrial('potato','pyt',['ln'+pl.n]);
 {const last=T.HH.met[0],ow=last.entries.filter(e=>e.role==='own');

@@ -288,6 +288,20 @@ environment. Tapping a heading opens it.
   from the breeder's lot to the grower's bag, which is what these three steps come to. Multiplication differs
   widely between crops, and a packet of potato stands for seed tubers, which multiply far more slowly. The check
   is the game run, which grows a released variety to certified and counts the packets.
+- **The seed lot test**: a lot is not certified because it was grown in the right field. Before it can carry the
+  next class's tag, a sample goes to the laboratory, and the game tests two things against real standards taken
+  from the Oklahoma Crop Improvement Association's certification standards for wheat, not guessed: germination
+  at least 85.00%, the same for every class, and other varieties in the lot at most 0.05% for foundation seed,
+  0.10% for registered and 0.20% for certified. The off-type standard tightens as the class gets earlier, which
+  is the point of the classes, and the same table also sets pure seed at 98%, weed seed at 0.10% and inert
+  matter at 2%, which the game does not model. What the game draws for a lot is guessed: germination from a
+  normal distribution with mean 0.92 and standard deviation 0.05, so a lot fails that standard about one time in
+  twelve; and off-types from an exponential distribution with a mean of 0.015% in a crop that pollinates itself
+  (soybean, wheat) and 0.03% in one that does not (potato, sugar beet, carrot), twice as many in the outcrossing
+  crops because their pollen comes from elsewhere, which is why those schemes need isolation distances. In the
+  test runs a selfing crop's lot passes as foundation seed about 89% of the time and an outcrossing crop's about
+  75%. A lot that misses the standard keeps its old class, and the seed stays in the pack; it just cannot carry
+  that tag, so another lot has to be grown. The release proposal shows the last reading.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
