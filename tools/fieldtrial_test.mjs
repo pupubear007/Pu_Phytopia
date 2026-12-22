@@ -89,6 +89,16 @@ for (const crop of Object.keys(FIELD)) {
           `; mean disease pressure after the same crop ${mp(same).toFixed(2)} vs ${mp(brk).toFixed(2)} after a break crop`;
       })(),
       (() => {
+        const mg = res.map(r => r.mega).filter(Boolean);
+        if (!mg.length) return 'which won where: no trial had two locations that could be split';
+        const ap = mean(mg.map(v => v.apparentPct)), va = mean(mg.map(v => v.gainPct));
+        return want('which won where: apparent gain from zoning (% of trial mean, never below 0)', ap, 0, 20) + '; ' +
+          want('validated gain, measured on the plots that did not choose the winner (%)', va, -4, 20) + '; ' +
+          want('validated gain minus apparent (never above 0 on average)', va - ap, -20, 0.5) +
+          `; locations split into zones in ${(100 * mean(mg.map(v => v.split ? 1 : 0))).toFixed(0)}% of trials, split by ${mg[0].by}` +
+          `; worst single validated gain ${Math.min(...mg.map(v => v.gainPct)).toFixed(1)}%`;
+      })(),
+      (() => {
         const nd = res.map(r => r.need).filter(Boolean);
         if (!nd.length) return '';
         return want(`environments needed for a ${Math.round(nd[0].pct * 100)}% difference (median)`, q(nd.map(v => v.envs), 0.5), S.locs * S.years >= 18 ? 10 : 10, 300) +

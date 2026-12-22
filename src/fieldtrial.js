@@ -242,6 +242,32 @@ export const DURABLE = { good: 0.6, some: 0.85, minCk: 0.1 };
    trial test, which prints the gap between the halves and each line's two percentages. */
 export const DSPLIT = { gap: 0.15, minEnvs: 4 };
 
+/* Which variety for which part of the growing area. A program that tests at several locations has to decide whether
+   to put one variety behind the whole area or to recommend a different one in different parts of it. The locations
+   that want the same variety are a mega-environment, and the question is whether the trial's locations fall into
+   more than one of them. Gauch and Zobel (1997) put it as a comparison of two strategies, which is what the report
+   does: grow the single best variety over the whole area, or grow each zone's own winner in its zone, and see what
+   the second adds.
+   Picking each location's winner from the same plots that then measure it would credit the zoning with the very
+   noise that suggested it, and that is how a table of location means misleads. So the plots of each entry at a
+   location are split in half, by replication, or by farm in a strip trial, which has one plot a farm: one half
+   chooses the winner, the other says what the choice yielded, then the halves swap and the two answers are
+   averaged. A location with only one plot of each entry, a strip location that lost a farm, cannot be split and
+   drops out; at least two locations have to remain. The validated gain can come out below zero, which is the trial
+   saying the zones were not there, and the report prints the apparent gain beside it so the difference is visible.
+   gap 0.02: the validated gain has to be at least this share of the trial's grand mean yield, 2%, before the report
+       calls the locations split. A guess, set where it is because splitting an area costs a program real work:
+       separate recommendations, separate seed stocks, separate extension advice, and in the game separate seed
+       increases. Below that bar the work is not worth it even if the gain is real.
+   minLocs 2: a zone has to hold at least two locations. A guess, and the smallest number that is a group at all;
+       one location topped by one entry is as easily the year's luck as a real zone.
+   Range of use: every crop and stage with at least two locations that can be split, the on-farm strip trial
+   included. The check is the field trial test, which prints both gains per crop and stage. What it looks for: the
+   apparent gain is never below zero, because a winner chosen on the plots that measure it cannot lose; the
+   validated gain falls well below the apparent one where the crossover is noise, and stays near it where the
+   crossover is real, which in this game is the crops whose test lines differ in disease resistance. */
+export const MEGA = { minLocs: 2, gap: 0.02 };
+
 /* Disease nursery: a small inoculated planting grown beside the advanced and elite trials, as breeding programs run
    one (a rust nursery, a white mold nursery, a late blight nursery). Inoculum is applied and spreader rows of a
    susceptible variety are planted around it, so every entry meets heavy disease every year and nothing escapes by
@@ -727,6 +753,52 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     }
   }
   const winners = envs.map((_, e) => { let best = 0; for (let i = 1; i < g; i++) if (cell[i][e] > cell[best][e]) best = i; return best; });
+  /* Which won where: group the locations by the entry that yields most there, then weigh one variety for the whole
+     area against each zone's own winner. The plots at a location are split into two halves (by replication, and by
+     farm in a strip trial): one half chooses each location's winner, the other half says what that choice yielded.
+     Both ways round, averaged. Choosing and measuring on the same plots would credit the zoning with the noise that
+     suggested it, so the apparent gain is reported beside the validated one, and the validated one may come out
+     below zero, which is the trial saying the zones were not there. */
+  let mega = null;
+  {
+    const pairsAt = L => { const out = []; envs.forEach((E, e) => { if (E.loc === L) for (let k = 0; k < r; k++) out.push([e, k]); }); return out; };
+    // a location needs two plots of each entry to be split in half, so a strip location left with one farm drops out
+    const locs = [...new Set(envs.map(E => E.loc))].filter(L => pairsAt(L).length >= 2);
+    const parts = locs.map(pairsAt);
+    if (locs.length >= 2 && g >= 2) {
+      const on = (i, ps) => mean(ps.map(([e, k]) => y[i][e][k]));
+      const halves = parts.map(ps => [ps.filter((_, n) => n % 2 === 0), ps.filter((_, n) => n % 2 === 1)]);
+      const topOn = sets => { let b = 0; for (let i = 1; i < g; i++) if (mean(sets.map(ps => on(i, ps))) > mean(sets.map(ps => on(b, ps)))) b = i; return b; };
+      // one fold: choose on side c, measure on the other
+      const fold = c => {
+        const pick = halves.map(h => { const ps = h[c]; let b = 0; for (let i = 1; i < g; i++) if (on(i, ps) > on(b, ps)) b = i; return b; });
+        const one = topOn(halves.map(h => h[c])), test = halves.map(h => h[1 - c]);
+        return { pick, one, zone: mean(test.map((ps, j) => on(pick[j], ps))), fix: mean(test.map(ps => on(one, ps))) };
+      };
+      const f0 = fold(0), f1 = fold(1);
+      const gain = ((f0.zone - f0.fix) + (f1.zone - f1.fix)) / 2;
+      // the apparent gain: winners chosen and measured on all the plots, which is what a table of location means shows
+      const lm = parts.map(ps => all.map((A, i) => on(i, ps)));
+      const topAt = j => { let b = 0; for (let i = 1; i < g; i++) if (lm[j][i] > lm[j][b]) b = i; return b; };
+      let one = 0;
+      for (let i = 1; i < g; i++) if (mean(lm.map(row => row[i])) > mean(lm.map(row => row[one]))) one = i;
+      const apparent = mean(lm.map((row, j) => row[topAt(j)])) - mean(lm.map(row => row[one]));
+      const by = new Map();
+      locs.forEach((L, j) => { const w = topAt(j); if (!by.has(w)) by.set(w, []); by.get(w).push(L); });
+      const zones = [...by.entries()].filter(([, ls]) => ls.length >= MEGA.minLocs)
+        .map(([w, ls]) => ({ win: all[w].id, role: all[w].role || null, locs: ls.slice(),
+          mean: r2(mean(ls.map(L => lm[locs.indexOf(L)][w]))),
+          over: r2(mean(ls.map(L => lm[locs.indexOf(L)][w] - lm[locs.indexOf(L)][one]))) }))
+        .sort((a, b) => b.locs.length - a.locs.length);
+      mega = {
+        locs: locs.length, of: [...new Set(envs.map(E => E.loc))].length, winners: by.size, one: all[one].id, oneRole: all[one].role || null,
+        oneMean: r2(mean(lm.map(row => row[one]))), gain: r2(gain), apparent: r2(apparent),
+        gainPct: gm > 0 ? r2(100 * gain / gm) : null, apparentPct: gm > 0 ? r2(100 * apparent / gm) : null,
+        need: r2(100 * MEGA.gap), minLocs: MEGA.minLocs, by: r > 1 ? 'reps' : 'farms',
+        split: gm > 0 && gain > MEGA.gap * gm && zones.length >= 2, zones,
+      };
+    }
+  }
   const ckWins = envs.map((_, e) => cell[ck][e]);
   return {
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
@@ -748,7 +820,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits,
+    split, fits, mega,
     need,
   };
 }
