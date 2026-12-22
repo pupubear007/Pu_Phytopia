@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -101,6 +101,19 @@ for (const crop of Object.keys(FIELD)) {
           want(`a test line is worth this much more than the check ($/ha a season)`, tot, -0.6 * P.per * FIELD[crop].farm, 0.6 * P.per * FIELD[crop].farm) +
           `; from quality ${fq.toFixed(0)} (${QPAY[crop] ? 'the buyer pays for quality' : 'the buyer does not pay for quality'})` +
           `; the whole crop at the United States farm average is worth $${(P.per * FIELD[crop].farm).toFixed(0)}/ha`;
+      })(),
+      (() => {
+        const P = PRICE[crop]; if (!P) return '';
+        const TC = trialCost(st, res[0].entries.length), LC = ladderCost();
+        const best = res.map(r => { const c = r.entries.find(e => e.role === 'yield') || r.entries[0];
+          return Math.max(...r.entries.filter(e => !e.role).map(e => worth(crop, e.mean - c.mean, e.q, c.q).total)); });
+        const win = best.filter(v => v > 0);
+        const area = win.map(v => LC.total / v);
+        // the plots of one line in this stage, and the ground its best line must cover to repay the whole ladder
+        return want(`cost: this stage costs this much for one line ($)`, TC.each, 50, 3000) +
+          `, the whole ladder ${LC.total} ($${COST.plot} a plot, $${COST.strip} a strip)` + '; ' +
+          (win.length ? want('hectares the best line must cover to repay the ladder (median)', q(area, 0.5), 0.01, 20000) +
+            `; a line beat the check in value in ${(100 * win.length / best.length).toFixed(0)}% of trials` : 'no line beat the check in value');
       })(),
       (() => {
         const mg = res.map(r => r.mega).filter(Boolean);
