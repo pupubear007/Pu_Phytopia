@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -87,6 +87,20 @@ for (const crop of Object.keys(FIELD)) {
         const mp = a => a.length ? mean(a.map(e => e.P)) : null;
         return want('fields following the same crop (%)', 100 * same.length / ev.length, 20, 40) +
           `; mean disease pressure after the same crop ${mp(same).toFixed(2)} vs ${mp(brk).toFixed(2)} after a break crop`;
+      })(),
+      (() => {
+        const P = PRICE[crop]; if (!P) return '';
+        const ck = res[0].entries.find(e => e.role === 'yield') || res[0].entries[0];
+        const w = [];
+        for (const r of res) { const c = r.entries.find(e => e.role === 'yield') || r.entries[0];
+          for (const e of r.entries) if (!e.role) w.push({ d: e.mean - c.mean, W: worth(crop, e.mean - c.mean, e.q, c.q) }); }
+        // the yield part is price times the yield difference, by definition: this catches a wrong conversion
+        const off = Math.max(...w.map(x => Math.abs(x.W.fromYield - x.d * P.per)));
+        const tot = mean(w.map(x => x.W.total)), fq = mean(w.map(x => x.W.fromQuality));
+        return want(`worth: yield part minus price times yield difference ($/ha, should be 0)`, off, 0, 0.02) + '; ' +
+          want(`a test line is worth this much more than the check ($/ha a season)`, tot, -0.6 * P.per * FIELD[crop].farm, 0.6 * P.per * FIELD[crop].farm) +
+          `; from quality ${fq.toFixed(0)} (${QPAY[crop] ? 'the buyer pays for quality' : 'the buyer does not pay for quality'})` +
+          `; the whole crop at the United States farm average is worth $${(P.per * FIELD[crop].farm).toFixed(0)}/ha`;
       })(),
       (() => {
         const mg = res.map(r => r.mega).filter(Boolean);

@@ -323,6 +323,78 @@ export const TARGET = { pct: 0.05, reps: 6 };
    packets of each line, so a release asks for a little more than one trial's worth, enough to be a real step
    without becoming a chore. It applies to every crop; for potato a packet stands for seed tubers, which is how
    that crop is multiplied. */
+
+/* What a new variety would be worth to the grower who plants it. Everything up to here is agronomy and statistics,
+   and a release committee also asks what the thing earns. The report prices the difference between a line and the
+   yield check in two parts: the extra tonnes, at the crop's price, and the quality, where the buyer pays for
+   quality at all.
+   The figures are worked for a grower whose yield is the United States farm average for that crop (the farm figure
+   in FIELD), not the trial's own yield level, so the answer does not swing with how good the trial's season was.
+   The quality part applies to the whole crop that grower sells, the yield gain included, because quality is paid on
+   every tonne that leaves the field, not only on the extra ones.
+   Prices, looked up on 2026-12-22 and not guesses. The first three are the United States average price received by
+   farmers in October 2026, from the USDA National Agricultural Statistics Service's Agricultural Prices report:
+   wheat $6.04 a bushel, soybeans $11.80 a bushel, potatoes $15.60 a hundredweight. Sugarbeets are $69.40 a short
+   ton, the 2024 figure from the same service's Crop Values summary, which had not yet published a 2025 price.
+   Carrots are $75.50 a hundredweight, the 2025 United States grower price in its Vegetables summary, fresh market
+   and processing together; that is a packed, shipping-point price, which is why it looks so much larger than a
+   field crop's. Each is converted to dollars a tonne with the usual weights: a bushel of wheat or soybeans is 60
+   pounds, a hundredweight is 100 pounds, a short ton is 2,000 pounds.
+   Range of use: every crop and every stage, wherever a trial has a yield check. The check is the field trial test,
+   which prints what each test line is worth per hectare and compares the yield part with price times the yield
+   difference. */
+export const PRICE = {
+  soy: { us: 11.80, unit: { en: 'a bushel', zh: '美元一蒲式耳' }, per: 433.6 },
+  wheat: { us: 6.04, unit: { en: 'a bushel', zh: '美元一蒲式耳' }, per: 221.9 },
+  potato: { us: 15.60, unit: { en: 'a hundredweight', zh: '美元一英擔' }, per: 343.9 },
+  beet: { us: 69.40, unit: { en: 'a short ton', zh: '美元一短噸' }, per: 76.5 },
+  carrot: { us: 75.50, unit: { en: 'a hundredweight', zh: '美元一英擔' }, per: 1664.5 },
+};
+
+/* How the buyer pays for quality, which differs sharply between these five crops and is the point of the section.
+   Wheat is the real published schedule a country elevator posts for hard red spring wheat: protein is paid against
+   a 14% base, at 25 cents a bushel for each point above it, which stops at one point, and 50 cents a bushel off for
+   each point below it, down to two points. Read on 2026-12-22 from the spring wheat protein premium and discount
+   schedule that Beardsley Farmers Elevator posts, effective 17 March 2025. The discount is twice the premium and
+   the premium caps: a miller needs the protein and will not pay for more than it can use, which is why breeding
+   wheat to hold 14% matters more than breeding it past 14%.
+   Potato and sugarbeet are paid for what can be got out of them rather than for water, so the game prices a tonne
+   in proportion to the quality reading against a base: 24.182% dry matter for potato, which is the game's own base
+   and the middle of the processing range, and 16% sucrose for sugarbeet, the usual content given for the crop.
+   That proportionality is the game's simplification, not a published schedule: real potato contracts carry
+   specific-gravity incentives that each processor sets privately, and a beet grower is paid on tonnage and on
+   extractable sugar together. Range of use: the two crops, every stage.
+   Soybean and carrot have no quality payment here, and that is not an omission. Commodity soybeans are bought on
+   weight and grade, not protein, outside an identity-preserved contract, and carrots are not paid on carotenoids.
+   A breeder can raise a trait nobody pays for and leave the grower's return unchanged, which the report says. */
+export const QPAY = {
+  wheat: { kind: 'step', base: 14, up: 0.25, down: 0.50, capUp: 1, capDown: 2, perT: 36.7437 },
+  potato: { kind: 'share', base: 24.182 },
+  beet: { kind: 'share', base: 16 },
+  soy: null, carrot: null, soyWhy: true,
+};
+
+/* What one line is worth against the yield check, per hectare of the grower's field, for one season.
+   dYield is the line's yield minus the check's, in tonnes a hectare; q and qCk are the two quality readings in the
+   crop's own unit. Returns the two parts and their sum in dollars. */
+export function worth(crop, dYield, q = null, qCk = null) {
+  const P = PRICE[crop]; if (!P) return null;
+  const tonnes = Math.max(0, FIELD[crop].farm + dYield), Q = QPAY[crop];
+  const fromYield = dYield * P.per;
+  let fromQuality = 0, paid = false;
+  if (Q && q != null && qCk != null) {
+    paid = true;
+    if (Q.kind === 'step') {
+      const pay = v => { const d = v - Q.base; return d >= 0 ? Math.min(d, Q.capUp) * Q.up : -Math.min(-d, Q.capDown) * Q.down; };
+      fromQuality = (pay(q) - pay(qCk)) * Q.perT * tonnes;        // dollars a bushel, turned into dollars a tonne
+    } else {
+      fromQuality = P.per * (q - qCk) / Q.base * tonnes;
+    }
+  }
+  const r2 = v => Math.round(v * 100) / 100;
+  return { fromYield: r2(fromYield), fromQuality: r2(fromQuality), total: r2(fromYield + fromQuality), paid, tonnes: r2(tonnes) };
+}
+
 export const SEED_RELEASE = 4;
 
 export const ROT = {

@@ -322,6 +322,36 @@ environment. Tapping a heading opens it.
   2 locations, since one location topped by one entry is as easily the year's luck. Range of use: every crop and
   stage with two locations that can be split. The check is the field trial test, which prints both gains per crop
   and stage, and the game run, which prints the zones of a wheat elite trial.
+- **What a variety is worth to the grower**: everything else in the field trial is agronomy and statistics, and a
+  release committee also asks what the thing earns. The report prices each line against the yield check in two
+  parts, the extra tonnes and the quality, for one season on one hectare of a grower's field, with that grower
+  taking the United States farm average yield so the answer does not swing with the trial's season. The quality
+  part applies to the whole crop that grower sells, because quality is paid on every tonne, not only the extra
+  ones. Prices, looked up on 2026-12-22 and not guesses: wheat $6.04 a bushel, soybeans $11.80 a bushel and
+  potatoes $15.60 a hundredweight, the United States average prices received by farmers in October 2026 from the
+  USDA National Agricultural Statistics Service's Agricultural Prices; sugarbeets $69.40 a short ton, the 2024
+  figure in the same service's Crop Values summary, which had not yet published a 2025 price; carrots $75.50 a
+  hundredweight, the 2025 United States grower price in its Vegetables summary, fresh market and processing
+  together, which is a packed shipping-point price and is why carrot figures run so much larger than a field
+  crop's. Converted at 60 pounds to a bushel of wheat or soybeans, 100 pounds to a hundredweight and 2,000 pounds
+  to a short ton, that is $222, $434, $344, $77 and $1,665 a tonne.
+  How the buyer pays for quality differs sharply between the five crops, which is the point of the section. Wheat
+  uses the real published schedule a country elevator posts for hard red spring wheat, read on 2026-12-22 from
+  Beardsley Farmers Elevator's protein premium and discount schedule effective 17 March 2025: protein against a
+  14% base, 25 cents a bushel more for each point above it and no more after one point, 50 cents off for each
+  point below it down to two points. The discount is twice the premium and the premium caps, so holding 14% is
+  worth more to a wheat breeder than passing it. Potato and sugarbeet are bought for what can be got out of them
+  rather than for water, so the game prices a tonne in proportion to the quality reading against a base, 24.182%
+  dry matter for potato and 16% sucrose for sugarbeet; those two bases are real, the proportionality is the game's
+  simplification, because real potato contracts carry private specific-gravity incentives and a beet grower is
+  paid on tonnage and extractable sugar together by the cooperative's own formula. Soybean and carrot have no
+  quality payment, and that is not an omission: commodity soybeans are bought on weight and grade rather than
+  protein outside an identity-preserved contract, and carrots are not paid on carotenoids. A breeder can raise a
+  trait nobody pays for and leave the grower's return exactly where it was. Lodging, maturity and the disease
+  rating stay out of the figures, though all three cost money, because what they cost depends on the season and
+  the farm. Range of use: every crop and stage with a yield check. The check is the field trial test, which prices
+  the test lines and confirms the yield part equals the price times the yield difference, and the game run, which
+  prints what each wheat line is worth. The release proposal carries the figure too.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

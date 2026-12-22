@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab};\n'+src.slice(end);
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftWorth};\n'+src.slice(end);
 fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
@@ -99,6 +99,10 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
   else console.log('which won where:',M.locs,'of',M.of,'locations, split by',M.by+';',M.winners,'different winners; top everywhere',M.one+';',
    'apparent gain',M.apparentPct+'%','validated',M.gainPct+'%',M.apparentPct>=M.gainPct?'(apparent is the larger, as it must be)':'(WRONG: validated above apparent)',
    '; zones',M.zones.map(z=>z.win+' at '+z.locs.join('/')).join(' | ')||'none with 2+ locations',';',M.split?'locations treated as separate zones':'one zone')}
+ {const we=T.HH.met.find(x=>x.crop==='wheat'&&x.stage==='elite');
+  if(we&&T.ftWorth){const ck=we.entries.find(e=>e.role==='yield')||we.entries[0];
+   console.log('worth to a grower:',we.entries.filter(e=>!e.role).map(e=>{const W=T.ftWorth('wheat',e.mean-ck.mean,e.q,ck.q);
+    return e.id+' $'+W.total.toFixed(0)+'/ha ('+W.fromYield.toFixed(0)+' yield, '+W.fromQuality.toFixed(0)+' quality)'}).join(' | '))}}
  T.FT.crop='wheat';T.INV.tab='breed';T.drawBwInv()}
 // a clone line from a potato that has Rpi and high yield, then release it
 pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});
