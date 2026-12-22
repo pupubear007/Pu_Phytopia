@@ -95,6 +95,10 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
  T.hhFieldTrial('wheat','elite',['ln'+a]);console.log('elite before a preliminary trial:',(T.HH.fth['ln'+a]||[]).length,'trials on record (expected 0)');
  for(const st of ['pyt','ayt','elite'])T.hhFieldTrial('wheat',st,['ln'+a,'ln'+(a+1),'ln'+(a+2)]);T.hhFieldTrial('potato','pyt',['ln'+pl.n]);T.hhFieldTrial('potato','ayt',['ln'+pl.n]);
  const r=T.HH.met[1];console.log('field trials:',T.HH.met.length,'latest',T.HH.met[0].crop,T.HH.met[0].stage,'| wheat elite:',r.entries.map(e=>`${e.id} ${e.mean}t/ha ${e.pct.toFixed(0)}% b=${e.b}`).join(' | '),'CV',r.cv,'LSD',r.lsd,'h2',r.h2,r.h2on,'races',r.envs.filter(v=>v.race).length);
+ {const we=T.HH.met.find(x=>x.crop==='wheat'&&x.stage==='elite')||r,M=we.mega;if(!M)console.log('which won where: no reading (a location could not be split)');
+  else console.log('which won where:',M.locs,'of',M.of,'locations, split by',M.by+';',M.winners,'different winners; top everywhere',M.one+';',
+   'apparent gain',M.apparentPct+'%','validated',M.gainPct+'%',M.apparentPct>=M.gainPct?'(apparent is the larger, as it must be)':'(WRONG: validated above apparent)',
+   '; zones',M.zones.map(z=>z.win+' at '+z.locs.join('/')).join(' | ')||'none with 2+ locations',';',M.split?'locations treated as separate zones':'one zone')}
  T.FT.crop='wheat';T.INV.tab='breed';T.drawBwInv()}
 // a clone line from a potato that has Rpi and high yield, then release it
 pl.how='self';const cl=T.HH.lines.length+1;T.HH.lines.push({n:cl,crop:'potato',how:'pure',a:'10000000111111',gen:'clone',parents:'test'});

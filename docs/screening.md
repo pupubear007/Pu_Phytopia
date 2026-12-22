@@ -302,6 +302,26 @@ environment. Tapping a heading opens it.
   test runs a selfing crop's lot passes as foundation seed about 89% of the time and an outcrossing crop's about
   75%. A lot that misses the standard keeps its old class, and the seed stays in the pack; it just cannot carry
   that tag, so another lot has to be grown. The release proposal shows the last reading.
+- **Which variety for which part of the area**: a program testing at several locations has to decide whether to put
+  one variety behind the whole area or recommend a different one in different parts of it. The locations that want
+  the same variety are a mega-environment, and Gauch and Zobel (1997) put the question as a comparison of two
+  strategies, which is what the report does: grow the single best variety everywhere, or grow each zone's own
+  winner in its zone, and see what the second adds. The trap is that picking each location's winner from the same
+  plots that then measure it credits the zoning with the noise that suggested it, which is how a table of location
+  means misleads. So the plots of each entry at a location are split in half, by replication, or by farm in a strip
+  trial, which has one plot a farm: one half chooses the winner, the other says what the choice yielded, then the
+  halves swap and the two answers are averaged. A location that cannot be split, a strip location that lost a farm,
+  drops out, and at least two locations have to remain. The report prints the apparent gain beside the validated
+  one. The apparent gain can never fall below zero; the validated one can, and that is the trial saying the zones
+  were not there. In the test runs the apparent gain averages 1 to 6% of the trial's mean yield while the validated
+  gain averages about 0.5 to 1% in wheat, where the test lines differ little in resistance, and stays near the
+  apparent figure in soybean, where they differ enough for the crossover to be real; in strip trials, with one plot
+  a farm, the validated gain averages below zero. Two guesses: the validated gain has to reach 2% of the trial mean
+  before the report calls the locations split, because splitting an area costs a program separate recommendations,
+  separate seed stocks, separate advice and, in the game, separate seed increases; and a zone has to hold at least
+  2 locations, since one location topped by one entry is as easily the year's luck. Range of use: every crop and
+  stage with two locations that can be split. The check is the field trial test, which prints both gains per crop
+  and stage, and the game run, which prints the zones of a wheat elite trial.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
