@@ -837,3 +837,38 @@ export function stagePredict(records) {
    cost 1: the packet an increase sows, also a game number. */
 export const SEED_CLASS = ['breeder', 'foundation', 'registered', 'certified'];
 export const SEED_INC = { out: 4, cost: 1 };
+
+/* The seed lot test. A seed lot is not certified because it was grown in the right field: a sample goes to a
+   laboratory and the lot has to meet the standard for the class it is being certified as. Two of those standards
+   are in the game, both real numbers taken from the Oklahoma Crop Improvement Association's certification
+   standards for wheat (read from its published table, not guessed):
+     germination at least 85.00%, the same for foundation, registered and certified seed; and
+     other varieties at most 0.05% in foundation seed, 0.10% in registered and 0.20% in certified.
+   The off-type standard is the one that tightens as the class gets earlier, which is the point of the classes:
+   the purity a programme hands over is held tighter than the purity a grower buys. The same table also sets
+   pure seed at 98%, weed seed at 0.10% and inert matter at 2%, which the game does not model.
+   What the game draws for a lot, all guesses:
+   germMean 0.92 and germSd 0.05: the germination of a lot grown with ordinary care, as a mean and a standard
+       deviation on the 0 to 1 scale. Set so that a lot clears the 85% standard most of the time and fails about
+       one time in ten, which is enough for the standard to mean something without making the step a chore.
+   offSelf 0.00015 and offOut 0.0003: the mean share of off-type plants in a lot, for a crop that pollinates
+       itself (soybean, wheat) and for one that does not (potato, sugar beet, carrot), drawn from an exponential
+       distribution so that most lots are clean and a few are not. Twice as many off-types in an outcrossing
+       crop is a guess in the direction every certification scheme points: those crops need isolation distances,
+       and their standards are the harder ones to hold. The two means are set against the 0.05% foundation
+       standard, so that a selfing crop's lot clears it about nineteen times in twenty and an outcrossing crop's
+       about four times in five.
+   Range of use: every crop and every class, each time a lot is grown on. The check is the field trial test,
+   which draws many lots per crop and class and prints the pass rate and the mean readings. */
+export const SEED_STD = { germ: 0.85, off: { breeder: 0.0005, foundation: 0.0005, registered: 0.001, certified: 0.002 } };
+export const SEED_LOT = { germMean: 0.92, germSd: 0.05, offSelf: 0.00015, offOut: 0.0003 };
+/* One lot's laboratory reading, against the standard for the class it is being certified as. */
+export function seedTest(crop, cls, rnd = Math.random) {
+  const C = CROP_INFO[crop] || {}, selfing = !!C.self;
+  const germ = clamp(SEED_LOT.germMean + SEED_LOT.germSd * gauss(rnd), 0, 1);
+  const off = -(selfing ? SEED_LOT.offSelf : SEED_LOT.offOut) * Math.log(1 - rnd());
+  const std = SEED_STD.off[cls] != null ? SEED_STD.off[cls] : SEED_STD.off.certified;
+  const okG = germ >= SEED_STD.germ, okO = off <= std;
+  return { germ: Math.round(1000 * germ) / 10, off: Math.round(10000 * off) / 100, std: Math.round(10000 * std) / 100,
+    ok: okG && okO, why: okG ? (okO ? null : 'off') : 'germ' };
+}
