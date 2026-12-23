@@ -104,6 +104,8 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
    console.log('worth to a grower:',we.entries.filter(e=>!e.role).map(e=>{const W=T.ftWorth('wheat',e.mean-ck.mean,e.q,ck.q);
     return e.id+' $'+W.total.toFixed(0)+'/ha ('+W.fromYield.toFixed(0)+' yield, '+W.fromQuality.toFixed(0)+' quality)'}).join(' | '));
    const LC=T.ftLadderCost(),TC=T.ftTrialCost(we.stage,we.entries.length,we.envs.length,we.reps);
+   if(we.blk)console.log('the field: CV',we.blk.cv,'with the blocks,',we.blk.cvNo,'without; blocking worth',we.blk.eff,'times the precision,',we.blk.cut+'% off the error;',
+    we.nn?'neighbour adjustment slope '+we.nn.b+', error '+we.nn.cut+'%':'too few plots in a block for the neighbour adjustment');
    const bw=Math.max(...we.entries.filter(e=>!e.role).map(e=>T.ftWorth('wheat',e.mean-ck.mean,e.q,ck.q).total));
    console.log('cost of the plots: this trial $'+TC.total+' ('+TC.plots+' plots an entry, $'+TC.each+' each), the four stages $'+LC.total+' a line;',
     bw>0?'the best line repays that on '+Math.ceil(LC.total/bw)+' hectares':'no line is worth more than the check')}}
