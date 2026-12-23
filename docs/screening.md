@@ -352,6 +352,26 @@ environment. Tapping a heading opens it.
   the farm. Range of use: every crop and stage with a yield check. The check is the field trial test, which prices
   the test lines and confirms the yield part equals the price times the yield difference, and the game run, which
   prints what each wheat line is worth. The release proposal carries the figure too.
+- **What the testing cost, and the ground it takes to repay it**: the other side of the ledger from what a variety
+  is worth, and the argument for running the trials at all. Two guesses: $25 for one small yield plot for a
+  season, standing for the seed, the sowing, the season's care, the plot combine pass, the weighing and getting
+  the number into the book, which applies to every crop and every stage but the on-farm strips; and $75 for one
+  strip at a grower's farm, three times a plot, because a strip is a field-length pass with the farmer's own
+  machinery and somebody from the program has to drive out to each farm to lay it out and take the weights. At
+  those two numbers and the trial sizes the game uses, carrying one line through all four stages costs $3,400 of
+  plot work: $100 in the preliminary trial, $600 in the advanced, $1,800 in the elite and $900 in the on-farm
+  strips. That counts the plots alone, with no salaries, land, buildings, crossing or laboratory, and the report
+  says so. The check is the field trial test, which prints each stage's cost for one line and the area the best
+  line must cover before its worth to the grower repays the whole ladder: about 16 to 37 hectares in wheat and
+  soybean, 5 to 9 in sugar beet, and under a hectare in potato and carrot, which are worth far more a hectare.
+  The yardstick for whether $3,400 is the right order is a real program, and it is where the lesson lands: Garber,
+  Alwang and Norton (2022) put the public small grains breeding program at Virginia Tech at about $800,000 a year
+  at the top of their estimate, $500,000 of operating budget plus three breeders, against gross benefits to
+  farmers of about $5 million a year and a net benefit of $4.2 million, which is $1.4 million for each breeder.
+  The game's trials are far smaller than a real program's, whose preliminary trial alone holds hundreds of lines,
+  so the plot bill here is a small fraction of that; what carries over is the shape of the answer, which is that
+  a variety grown over a district repays its testing many times in its first season. The release proposal carries
+  the figure too.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

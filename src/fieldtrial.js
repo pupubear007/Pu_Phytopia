@@ -395,6 +395,48 @@ export function worth(crop, dYield, q = null, qCk = null) {
   return { fromYield: r2(fromYield), fromQuality: r2(fromQuality), total: r2(fromYield + fromQuality), paid, tonnes: r2(tonnes) };
 }
 
+
+/* What the testing cost, and how much ground a variety has to cover before it pays for it. Round 31 priced what a
+   line is worth to a grower; this is the other side of the ledger, and it is the argument for running the trials
+   at all. The cost counted here is the plots and nothing else: no salaries, no land, no buildings, no crossing
+   and no laboratory, which is why it comes out far below what a real program spends in a year.
+   plot 25: what one small yield plot costs a program for a season, in dollars. A guess. It stands for the seed,
+       the sowing, the season's care, the plot combine pass, the weighing and getting the number into the book,
+       shared out over a trial. Range of use: every crop, every stage but the on-farm strip trial.
+   strip 75: what one strip at a grower's farm costs, three times a plot. A guess, set higher because a strip is a
+       field-length pass with the farmer's own machinery and somebody from the program has to drive out to each
+       farm to lay it out and take the weights. Range of use: the strip stage of every crop.
+   At these two numbers and the trial sizes the game uses, carrying one line through all four stages costs about
+   $3,400 of plot work: $100 in the preliminary trial, $600 in the advanced, $1,800 in the elite and $900 in the
+   on-farm strips. The check is the field trial test, which prints each stage's cost for one line and the area a
+   variety must cover before its worth to the grower repays that.
+   The yardstick for whether this is the right order is a real program. Garber, Alwang and Norton (2022) put the
+   public small grains breeding program at Virginia Tech at about $800,000 a year at the top of their estimate,
+   $500,000 of operating budget plus three breeders, against gross benefits to farmers of about $5 million a year
+   and a net benefit of $4.2 million a year, or $1.4 million for each breeder. The game's trials are far smaller
+   than a real program's, whose preliminary trial alone holds hundreds of lines, so the plot bill here is a small
+   fraction of that; what carries over is the shape of the answer, which is that a variety grown over a district
+   repays its testing many times in its first season. */
+export const COST = { plot: 25, strip: 75 };
+
+/* What one line's own plots cost in a trial, and what the whole trial cost. entries is how many entries share it;
+   envs and reps default to the stage's own design. */
+export function trialCost(stage, entries = 1, envs = null, reps = null) {
+  const S = STAGES[stage]; if (!S) return null;
+  const n = envs == null ? S.locs * S.years * (S.farms || 1) : envs;
+  const r = reps == null ? S.reps : reps;
+  const per = S.strip ? COST.strip : COST.plot;
+  const each = n * r * per;
+  return { plots: n * r, per, each, entries, total: each * entries, strip: !!S.strip };
+}
+
+/* What it costs in plots to carry one line through every stage, at the trial sizes the game uses. */
+export function ladderCost() {
+  const by = {}; let total = 0;
+  for (const st of STAGE_ORDER) { const c = trialCost(st, 1); by[st] = c.each; total += c.each; }
+  return { by, total };
+}
+
 export const SEED_RELEASE = 4;
 
 export const ROT = {

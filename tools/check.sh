@@ -8,8 +8,14 @@ cd "$ROOT" || exit 2
 ESLINT=/opt/node-tools/node_modules/.bin/eslint
 status=0
 
-echo "== node --check src/main.js"
-if node --check src/main.js; then echo "syntax: ok"; else echo "syntax: FAILED"; exit 1; fi
+# Every file in src/ is an ES module, and "node --check FILE" parses as a script, which lets a few real
+# errors through (an extra bracket inside a template literal is one). Piping the file in with
+# --input-type=module parses it the way the browser will.
+echo "== syntax, as ES modules"
+for f in src/*.js; do
+  if node --input-type=module --check < "$f" 2>/tmp/hhsyn.txt; then echo "  $f ok"; else echo "  $f FAILED"; head -4 /tmp/hhsyn.txt; exit 1; fi
+done
+echo "syntax: ok"
 
 echo "== eslint"
 json="$("$ESLINT" -c "$ROOT/eslint.config.mjs" src/main.js -f json 2>/dev/null)"
