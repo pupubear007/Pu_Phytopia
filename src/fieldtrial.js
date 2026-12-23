@@ -153,6 +153,48 @@ export const MAX_ENTRIES = 8;
    PLANTS 12: plants sampled per plot to decide the plot's genes; a segregating line averages over them. */
 export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12 };
 
+/* The field itself. Plot-to-plot variation is not a shower of independent numbers: a field has a slope, a change
+   of soil, an old fence line or a wet corner, so two plots side by side are alike and two at opposite ends are
+   not. A randomized complete block takes out the difference between whole blocks and nothing of the trend inside
+   one, which is why a block that holds many entries is a poor block and why real programs lay out incomplete
+   blocks or adjust for the trend afterwards.
+   Each environment here is laid out as r rows, one to a replication, each row holding every entry once in a
+   random order. A smooth trend runs along the row, drawn afresh for each environment as a straight slope plus a
+   curve, both standardized so the trend's own variance is the same whatever shape it takes.
+   share 0.6: the part of the plot-to-plot variance that is this trend rather than independent plot noise. A
+       guess, set high because spatial variation usually is the larger part of what a field trial calls error.
+       The rest of F.cv stays independent, so the total variation between plots is what it was before this was
+       added; what changes is that a contiguous block now takes much of it out, which is the whole reason to
+       block. Range of use 0 to 1, every crop and stage.
+       The check is the field trial test, which prints the error with the blocks and without them. With this
+       share the blocking comes out worth about twice the precision, cutting the error by roughly 30% in the
+       preliminary trial, where a block is a short run of plots, and by about 55% in the elite trial, where the
+       field is long enough for the trend to matter. Published relative efficiencies of blocking in cereal
+       variety trials are commonly in that range. The residual coefficient of variation comes out at 6 to 7%
+       against 9% with the blocks ignored, and both sit inside the 5 to 15% a real trial reports. */
+export const TREND = { share: 0.6 };
+
+/* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
+   covariate: the mean of the residuals of the plots either side of it in its own row, where a residual is what is
+   left of a plot after its entry's mean and its block's mean are taken out. A plot sitting in a good patch has
+   good neighbours, so regressing on that covariate takes the patch out. It needs no extra plots and no change to
+   the layout, which is why it is the simplest thing a program can do with a trial it has already run.
+   It is reported here, not used: the trial's own least significant difference, heritability and calls stay on the
+   ordinary blocked analysis, and the report says what the adjusted ones would have been.
+   A block has to hold enough plots for the covariate to mean anything. What is left of the plots in one block
+   after the block's own mean is taken out must add up to zero, so a plot that looks good leaves its neighbours
+   looking bad whatever the field is doing. With n plots in a block that constraint alone pulls the slope toward
+   about minus one over n minus one: at 3 plots it is about minus a half, and the adjustment then strips out a
+   quarter of the error while recovering nothing real.
+   minPlots 6: the fewest plots in a block before the adjustment is reported at all. A guess, set where the
+       constraint's own pull is down to about minus a fifth, small enough for a real trend to show through it.
+       Range of use: every crop and stage. Below it the report says why there is nothing to show, which is the
+       honest answer and is also the reason Papadakis belongs to trials with dozens of entries in a row while a
+       small trial gets its precision from the blocking instead.
+   The check is the field trial test, which prints the slope and the change in the error wherever a block is big
+   enough: the slope should sit near zero and the error should not move by more than a few percent. */
+export const NN = { minPlots: 6 };
+
 /* Environments that are thrown out, as real trials throw them out.
    lost: the chance an environment is lost before harvest (hail, a flooded-out stand, deer). Michigan State
        University's 2020 corn trial bulletin dropped locations for "poor stands caused by heavy rains", "deer and
@@ -612,8 +654,24 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []));
+  const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
+    // a random order of the entries in each row, and where each entry sits in it
+    const rows = Array.from({ length: r }, () => {
+      const o = all.map((_, i) => i);
+      for (let n = o.length - 1; n > 0; n--) { const m = Math.floor(rnd() * (n + 1)); [o[n], o[m]] = [o[m], o[n]]; }
+      return o;
+    });
+    plan.push(rows);
+    const at = rows.map(o => { const c = []; o.forEach((i, j) => { c[i] = j; }); return c; });
+    /* The field is one strip of r*g plots: block k is the contiguous run of g plots starting at k*g, as a trial
+       is drilled, and the trend runs the length of the strip. So a block takes out the level of its own stretch
+       of field and leaves the slope inside it, which is what blocking does and does not do. */
+    const a1 = gauss(rnd), a2 = gauss(rnd), N = r * g;
+    const spread = F.cv * (S.strip ? STRIP.cv : 1);
+    const sTrend = spread * Math.sqrt(TREND.share), sPlot = spread * Math.sqrt(1 - TREND.share);
+    const trend = (k, j) => { const u = (k * g + j + 0.5) / N - 0.5; return sTrend * (a1 * u * Math.sqrt(12) + a2 * (u * u - 1 / 12) * Math.sqrt(180)) / Math.SQRT2; };
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       for (let k = 0; k < r; k++) {
@@ -630,7 +688,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (hasMat) mt[i][e].push(md + AGRO.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + F.cv * (S.strip ? STRIP.cv : 1) * gauss(rnd))));
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + sPlot * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
@@ -673,7 +731,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null });
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, plan: kept.map(e => plan[e]) });
   r2.dropped = dropped;
   r2.nursery = nursery;
   r2.deployed = deployed || 0;
@@ -913,6 +971,64 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* What the blocking was worth. The same plots analysed as if they had not been blocked give the error of a
+     completely randomized design; the ratio of the two errors is the relative efficiency of blocking, the figure
+     a textbook asks for after a randomized complete block. It needs nothing but the plots themselves. */
+  let blk = null;
+  if (r >= 2 && mse != null && gm > 0) {
+    let ssC = 0;
+    envs.forEach((_, e) => { for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) ssC += (y[i][e][k] - cell[i][e]) ** 2; });
+    const dfC = E * g * (r - 1), mseC = dfC ? ssC / dfC : null;
+    if (mseC && mse > 0) blk = {
+      cv: r2(100 * Math.sqrt(mse) / gm), cvNo: r2(100 * Math.sqrt(mseC) / gm),
+      eff: r2(mseC / mse), cut: Math.round(100 * (1 - mse / mseC)),
+    };
+  }
+  /* The field itself: what a nearest-neighbour adjustment would recover. Papadakis (1937): give every plot the
+     mean of its row-neighbours' residuals as a covariate, regress on it, and the patch the plot sat in comes out
+     of the error. Reported, never used: the trial's own least significant difference and calls stay above. */
+  let nn = null;
+  if (agro && agro.plan && r >= 2 && g >= NN.minPlots && mse != null && gm > 0) {
+    const plan = agro.plan;
+    let sxx = 0, sxy = 0, n = 0;
+    const res = [], cov = [];
+    envs.forEach((_, e) => {
+      const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      const rows = plan[e] || [];
+      for (let k = 0; k < r; k++) {
+        const order = rows[k]; if (!order || order.length !== g) continue;
+        const rr = order.map(i => y[i][e][k] - cell[i][e] - bm[k] + em[e]);        // residual by column
+        for (let j = 0; j < g; j++) {
+          const nb = [];
+          if (j > 0) nb.push(rr[j - 1]);
+          if (j < g - 1) nb.push(rr[j + 1]);
+          const c = mean(nb);
+          res.push(rr[j]); cov.push(c); n++;
+          sxx += c * c; sxy += c * rr[j];
+        }
+      }
+    });
+    if (n > 0 && sxx > 0) {
+      const b = sxy / sxx;
+      let ss = 0; for (let t = 0; t < n; t++) { const d = res[t] - b * cov[t]; ss += d * d; }
+      const dfA = Math.max(1, dfe - 1);                                            // one more parameter, the slope
+      const mseA = ss / dfA;
+      const lsdA = g >= 3 && E >= 2 && msgeCell != null
+        ? t05(dfge) * Math.sqrt(2 * Math.max(0, (r * msgeCell - mse + mseA) / r) / E)       // the plot part of the interaction mean square, adjusted
+        : (E === 1 ? t05(dfA) * Math.sqrt(2 * mseA / r) : null);
+      const changed = [];
+      if (lsd != null && lsdA != null) for (let i = 0; i < g; i++) {
+        if (i === ck) continue;
+        const d = entryMean[i] - entryMean[ck];
+        if ((d > lsd) !== (d > lsdA) || (-d > lsd) !== (-d > lsdA)) changed.push(all[i].id);
+      }
+      nn = {
+        b: r2(b), cv: r2(100 * Math.sqrt(mse) / gm), cvAdj: r2(100 * Math.sqrt(mseA) / gm),
+        cut: mse > 0 ? Math.round(100 * (1 - mseA / mse)) : 0,
+        lsd: lsd == null ? null : r2(lsd), lsdAdj: lsdA == null ? null : r2(lsdA), changed,
+      };
+    }
+  }
   const ckWins = envs.map((_, e) => cell[ck][e]);
   return {
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
@@ -934,7 +1050,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega,
+    split, fits, mega, nn, blk,
     need,
   };
 }

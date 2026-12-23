@@ -116,6 +116,26 @@ for (const crop of Object.keys(FIELD)) {
             `; a line beat the check in value in ${(100 * win.length / best.length).toFixed(0)}% of trials` : 'no line beat the check in value');
       })(),
       (() => {
+        const bk = res.map(r => r.blk).filter(Boolean);
+        if (!bk.length) return 'the field: one replication, so blocking cannot be weighed';
+        /* The neighbour adjustment needs a block of at least NN.minPlots, which the few test entries above do
+           not give, so it gets its own run with six lines: eight plots to a block with the checks. */
+        const wide = ['11000000111110', '00111100111111', '11111100111110', '00111110111100', '11110000111111', '00111111111000']
+          .map((a, i) => ({ id: 'nn' + i, line: { how: 'pure', a } }));
+        let nn = res.map(r => r.nn).filter(Boolean), from = 'this trial';
+        if (!nn.length && crop === 'wheat') {
+          from = 'a run of six lines'; nn = [];
+          for (let t = 0; t < Math.min(N, 200); t++) { const x = runFieldTrial(crop, st, wide, rnd); if (x.nn) nn.push(x.nn); }
+        }
+        return want('the field: blocking is worth this many times the precision', mean(bk.map(v => v.eff)), 1.1, 6) + '; ' +
+          want('CV with the blocks (%)', mean(bk.map(v => v.cv)), 3, 15) +
+          `, without them ${mean(bk.map(v => v.cvNo)).toFixed(1)}%, so blocking cuts the error by ${mean(bk.map(v => v.cut)).toFixed(0)}%` +
+          (nn.length ? `; from ${from}, ` + want('the neighbour adjustment\'s slope (near zero)', mean(nn.map(v => v.b)), -0.2, 0.4) + ' and ' +
+            want('the error it takes out (%)', mean(nn.map(v => v.cut)), -8, 8) +
+            `, changing a call in ${(100 * mean(nn.map(v => (v.changed.length ? 1 : 0)))).toFixed(0)}% of trials` :
+            `; the neighbour adjustment is not reported here: ${res[0].entries.length} entries, so a block holds fewer than the ${res[0].entries.length < 6 ? 6 : 6} plots it needs`);
+      })(),
+      (() => {
         const mg = res.map(r => r.mega).filter(Boolean);
         if (!mg.length) return 'which won where: no trial had two locations that could be split';
         const ap = mean(mg.map(v => v.apparentPct)), va = mean(mg.map(v => v.gainPct));

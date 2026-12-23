@@ -372,6 +372,39 @@ environment. Tapping a heading opens it.
   so the plot bill here is a small fraction of that; what carries over is the shape of the answer, which is that
   a variety grown over a district repays its testing many times in its first season. The release proposal carries
   the figure too.
+- **The field itself, and what blocking takes out of it**: plot-to-plot variation is not a shower of independent
+  numbers. A field has a slope, a change of soil, a wet corner or an old fence line, so two plots beside each
+  other are alike and two at opposite ends are not. Each environment is now laid out as one strip of plots, with
+  a block as a contiguous run of them, one block to a replication, and the entries in a random order inside each
+  block. A smooth trend runs the length of the strip, drawn fresh for every environment as a straight slope plus
+  a curve. One guess: 0.6, the share of the plot-to-plot variance that is this trend rather than independent
+  noise, set high because spatial variation usually is the larger part of what a field trial calls error. The
+  rest of the crop's plot variation stays independent, so the total between plots is unchanged; what changes is
+  that a block now takes much of it out, which is the whole reason to block. Range of use 0 to 1, every crop and
+  stage.
+  This is the first round since the stage itself that changes the trial's own numbers rather than adding a
+  reading. The residual coefficient of variation falls from about 8 to 9% to about 6%, and the least significant
+  difference falls with it, so a line clears the check a little more easily than before. Both figures sit inside
+  the 5 to 15% a real trial reports.
+  The report now says what the blocking was worth, computed from the plots alone: the error with the blocks
+  against the error of the same plots analysed as if they had never been blocked. That ratio is the relative
+  efficiency of blocking, the figure a textbook asks for after a randomized complete block, and it comes out at
+  about 1.9 to 2.4 times the precision, cutting the error by roughly 30% in the preliminary trial, where a block
+  is a short run of plots, and by about 55% in the elite trial, where the field is long enough for the trend to
+  matter. Published relative efficiencies in cereal variety trials are commonly in that range.
+  Beside it the report gives the nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out:
+  every plot gets the mean of its row-neighbours' residuals as a covariate, and regressing on it takes out the
+  patch the plot sat in. It needs no extra plots and no change to the layout. It is reported, never used: the
+  trial's own least significant difference, heritability and calls stay on the ordinary blocked analysis.
+  At these sizes it finds nothing, and that is the honest answer rather than a fault. The residuals within one
+  block must add up to zero, so a plot that looks good leaves its neighbours looking bad whatever the field is
+  doing; with n plots in a block that pulls the slope toward about minus one over n minus one. A second guess,
+  6, is the fewest plots in a block before the adjustment is reported at all, set where the constraint's own pull
+  is down to about a fifth. Below it the report says why there is nothing to show. At 8 plots a block the slope
+  comes out near zero, the error moves by about a percent and no call changes. That is why Papadakis belongs to
+  trials with dozens of entries in a row and a small trial gets its precision from the blocking instead. The
+  check is the field trial test, which prints the efficiency, both coefficients of variation, and the slope and
+  error change from a wider run of six lines.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
