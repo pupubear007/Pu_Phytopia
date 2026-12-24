@@ -195,6 +195,40 @@ export const TREND = { share: 0.6 };
    enough: the slope should sit near zero and the error should not move by more than a few percent. */
 export const NN = { minPlots: 6 };
 
+/* Finer blocks, fitted after the fact. Round 33 showed what the blocking was worth and why a block that holds
+   many entries is a poor block: the trend inside one is left in the error. The fix a program plans for is an
+   incomplete block design, where a replication is cut into several small blocks and only some of the entries go
+   in each, so every block is a short run of field. An alpha-lattice is the usual one.
+   A trial already run can still be cut that way afterwards. The entries were randomized along the replication,
+   so taking the contiguous runs inside it as blocks is a valid, if unbalanced, incomplete block design. Entry
+   and block are then no longer orthogonal, so the means have to be fitted rather than averaged: the analysis
+   sweeps entry, replication and block effects in turn until they settle, which is what a least squares fit of
+   the same model comes to. The entry means that come out are adjusted means, and they are not the raw ones.
+   Reported, not used, as the neighbour adjustment is: the trial's own figures stay on the complete blocks.
+   minPlots 3: the fewest plots in a sub-block. A guess. Below it a block carries almost nothing after its own
+       mean is taken out, and the fit spends more degrees of freedom than it recovers. Range of use: every crop
+       and stage with enough entries, which is 6 or more, since the design needs at least two sub-blocks.
+   The number of sub-blocks is not a guess but the usual rule: an alpha design aims at a block size near the
+   square root of the number of entries, so the game takes the nearest whole number of blocks to that and makes
+   them as equal as it can.
+   The check is the field trial test, which prints the efficiency of the finer blocks over the complete ones and
+   how far the adjusted entry means move. The efficiency should come out above 1, since the finer blocks can only
+   take more of the field out, and the means should move by a little, not by a lot. */
+export const SUBBLOCK = { minPlots: 3 };
+
+/* The sub-blocks of one replication: s contiguous runs of the g positions, as equal as they go. */
+export function subBlocks(g) {
+  if (g < 2 * SUBBLOCK.minPlots) return null;
+  // as many blocks as the square-root rule asks for, but never so many that one falls under minPlots
+  let s = Math.max(2, Math.round(Math.sqrt(g)));
+  while (s > 2 && Math.floor(g / s) < SUBBLOCK.minPlots) s--;
+  if (Math.floor(g / s) < SUBBLOCK.minPlots) return null;
+  const size = Math.floor(g / s), extra = g % s, out = [];
+  let at = 0;
+  for (let b = 0; b < s; b++) { const n = size + (b < extra ? 1 : 0); out.push([at, at + n]); at += n; }
+  return out;
+}
+
 /* Environments that are thrown out, as real trials throw them out.
    lost: the chance an environment is lost before harvest (hail, a flooded-out stand, deer). Michigan State
        University's 2020 corn trial bulletin dropped locations for "poor stands caused by heavy rains", "deer and
@@ -1029,6 +1063,52 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* Finer blocks fitted after the fact: cut each replication into contiguous sub-blocks and sweep entry,
+     replication and sub-block effects until they settle. Reported, never used. */
+  let ib = null;
+  if (agro && agro.plan && r >= 2 && mse != null && gm > 0) {
+    const cuts = subBlocks(g);
+    if (cuts) {
+      const nSub = cuts.length;
+      let ss = 0, dfS = 0;
+      const moved = all.map(() => 0);
+      let ok = true;
+      envs.forEach((_, e) => {
+        const rows = (agro.plan[e] || []);
+        if (rows.length !== r || rows.some(o => !o || o.length !== g)) { ok = false; return; }
+        // val[k][j] = the yield of the plot in replication k, position j
+        const val = rows.map((order, k) => order.map(i => y[i][e][k]));
+        const gme = mean(val.flat());
+        let ge = all.map(() => 0), re = Array.from({ length: r }, () => 0), be = rows.map(() => cuts.map(() => 0));
+        for (let it = 0; it < 40; it++) {
+          // entries
+          ge = all.map((_, i) => {
+            const v = [];
+            rows.forEach((order, k) => { const j = order.indexOf(i); const b = cuts.findIndex(([a, z]) => j >= a && j < z); v.push(val[k][j] - gme - re[k] - be[k][b]); });
+            return mean(v);
+          });
+          re = rows.map((order, k) => mean(order.map((i, j) => { const b = cuts.findIndex(([a, z]) => j >= a && j < z); return val[k][j] - gme - ge[i] - be[k][b]; })));
+          be = rows.map((order, k) => cuts.map(([a, z]) => mean(order.slice(a, z).map((i, n) => val[k][a + n] - gme - ge[i] - re[k]))));
+        }
+        rows.forEach((order, k) => order.forEach((i, j) => {
+          const b = cuts.findIndex(([a, z]) => j >= a && j < z);
+          const d = val[k][j] - gme - ge[i] - re[k] - be[k][b];
+          ss += d * d;
+        }));
+        dfS += r * g - 1 - (g - 1) - (r - 1) - r * (nSub - 1);
+        all.forEach((_, i) => { moved[i] += (gme + ge[i]) - cell[i][e]; });
+      });
+      if (ok && dfS > 0) {
+        const mseS = ss / dfS;
+        ib = {
+          blocks: nSub, size: cuts.map(([a, z]) => z - a), of: g,
+          cv: r2(100 * Math.sqrt(mse) / gm), cvSub: r2(100 * Math.sqrt(mseS) / gm),
+          eff: r2(mse / mseS), cut: mse > 0 ? Math.round(100 * (1 - mseS / mse)) : 0,
+          move: r2(mean(moved.map((v, i) => Math.abs(v / E)))), gm: r2(gm),
+        };
+      }
+    }
+  }
   const ckWins = envs.map((_, e) => cell[ck][e]);
   return {
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
@@ -1050,7 +1130,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk,
+    split, fits, mega, nn, blk, ib,
     need,
   };
 }

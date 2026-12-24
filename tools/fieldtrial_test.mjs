@@ -116,6 +116,18 @@ for (const crop of Object.keys(FIELD)) {
             `; a line beat the check in value in ${(100 * win.length / best.length).toFixed(0)}% of trials` : 'no line beat the check in value');
       })(),
       (() => {
+        const ib = res.map(r => r.ib).filter(Boolean);
+        if (!ib.length) return res[0].reps < 2 ? 'finer blocks: one plot a farm, so a replication cannot be cut'
+          : `finer blocks: ${res[0].entries.length} entries, too few to cut a replication into two blocks of 3`;
+        /* The efficiency is a ratio of two mean squares, so a thin trial can throw a huge one; the median is the
+           figure to hold to a range, with the worst single trial printed beside it. */
+        return want('finer blocks: their efficiency on top of the replications (median)', q(ib.map(v => v.eff), 0.5), 1.02, 3) + '; ' +
+          want('CV with the finer blocks (%)', mean(ib.map(v => v.cvSub)), 3, 15) +
+          `, against ${mean(ib.map(v => v.cv)).toFixed(1)}% on the complete blocks; ${ib[0].blocks} blocks of ${ib[0].size.join(' and ')} plots` + '; ' +
+          want('how far the fitted entry means move (% of the trial mean)', 100 * mean(ib.map(v => v.move / v.gm)), 0, 6) +
+          `; the worst single trial's efficiency is ${Math.min(...ib.map(v => v.eff)).toFixed(2)}, which can fall below 1 because the finer blocks spend degrees of freedom`;
+      })(),
+      (() => {
         const bk = res.map(r => r.blk).filter(Boolean);
         if (!bk.length) return 'the field: one replication, so blocking cannot be weighed';
         /* The neighbour adjustment needs a block of at least NN.minPlots, which the few test entries above do

@@ -405,6 +405,28 @@ environment. Tapping a heading opens it.
   trials with dozens of entries in a row and a small trial gets its precision from the blocking instead. The
   check is the field trial test, which prints the efficiency, both coefficients of variation, and the slope and
   error change from a wider run of six lines.
+- **Finer blocks, fitted after the fact**: the previous entry showed what the blocking was worth and why a block
+  that holds many entries is a poor block, since the trend inside one is left in the error. The fix a program
+  plans for is an incomplete block design, where a replication is cut into several small blocks and only some of
+  the entries go in each; an alpha-lattice is the usual one. A trial already run can still be cut that way
+  afterwards, because the entries were randomized along the replication, so the contiguous runs inside it are a
+  valid if unbalanced incomplete block design. Entry and block then overlap, so the means have to be fitted
+  rather than averaged: the analysis sweeps entry, replication and block effects in turn until they settle,
+  which is what a least squares fit of the same model comes to, and the entry means that come out are adjusted
+  means rather than the raw ones. Reported, never used, as the neighbour adjustment is.
+  The number of blocks is the usual rule rather than a guess: an alpha design aims at a block size near the
+  square root of the number of entries, so the game takes the nearest whole number of blocks to that and makes
+  them as equal as it can, dropping to fewer blocks rather than let one fall short. One guess, 3, is the fewest
+  plots in a sub-block, because below that a block carries almost nothing once its own mean is out and the fit
+  spends more degrees of freedom than it recovers. Range of use: every crop and stage with 6 entries or more and
+  2 replications or more, which leaves the on-farm strip trial out.
+  Measured over the test runs, the finer blocks are worth about 1.15 to 1.45 times the precision on top of what
+  the replications already gave, cutting another 15 to 30% off the error, and the fitted entry means sit a few
+  tenths of a percent to about 2% of the trial mean away from the plain averages, most in the preliminary trial
+  and least in the elite. A single trial's figure can fall below 1, as low as about 0.7 in a preliminary trial,
+  because the finer blocks spend degrees of freedom and a field that happens to be even gives nothing back for
+  them. The check is the field trial test, which holds the median efficiency to a range and prints the worst
+  single trial beside it.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
