@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -160,6 +160,72 @@ for (const crop of Object.keys(FIELD)) {
         return want('selection: what came back, against the breeder\'s equation', mP === 0 ? 1 : mR / mP, 0.6, 1.5) + '; ' +
           want('and against the raw lead, which it should not beat by much', mS === 0 ? 1 : mR / mS, 0.4, 1.3) +
           `; lead ${mS.toFixed(3)}, predicted ${mP.toFixed(3)}, came back ${mR.toFixed(3)} t/ha over ${S.length} rounds of picking ${half} of ${entries.length}`;
+      })(),
+      (() => {
+        /* The record combined into one estimate, shrunk by how much of it is real. The check is against the
+           truth: each line's percent of the check over many trials of the whole cohort is taken as what the
+           line is really worth, then short uneven records are built from fresh trials and both figures are
+           held against that truth.
+           It is run twice, because the method has a boundary and the game sits on the wrong side of it. On the
+           crop's own test lines, which differ a great deal, the shrunk figure comes out about even with the
+           plain weighted percent: the plain mean is already close to right and the pull only adds error, which
+           is why the game shows the column and does not use it. On six lines made genuinely alike, where most
+           of what separates them is the trial, the same arithmetic cuts the error by a fifth or more. Both are
+           held to a range, because what would be wrong is the first helping a lot or the second not helping.
+           Truth and records are both taken at this one stage. A line's percent of the check is not the same
+           from stage to stage, because the later stages stand at locations that carry more disease, which
+           round 38 measured, so a record spanning the stages has no single figure to be held against. In the
+           game a record does span them, and the shrinking is the same arithmetic either way; it is only the
+           check here that needs one estimand. This runs once a crop for the time it takes. */
+        if (st !== 'ayt' || entries.length < 3) return '';
+        /* This block runs trials of its own, and every other check here draws from one shared stream of random
+           numbers, so drawing from it would move their figures and could fail one of them on sampling alone.
+           It therefore keeps a stream of its own, left on the same seed every time, and the rest of the test
+           reads exactly as it did before this block existed. */
+        let s2 = 20261225;
+        const rnd2 = () => { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296 };
+        const runs = Math.max(20, Math.min(N, 60));
+        const truth = {};
+        for (let t = 0; t < runs; t++) { const r = runFieldTrial(crop, st, entries, rnd2);
+          for (const e of r.entries) if (!e.role) (truth[e.id] = truth[e.id] || []).push(e.pct) }
+        const TR = Object.fromEntries(Object.entries(truth).map(([k, v]) => [k, mean(v)]));
+        let sp = 0, sh = 0, got = 0, movedIn = 0, wlo = 1, whi = 0;
+        for (let k = 0; k < runs; k++) {
+          const trials = [];
+          for (let t = 0; t < 3; t++) trials.push(runFieldTrial(crop, st, entries, rnd2));
+          const rec = {};
+          for (const e of entries) { const use = trials.filter(() => rnd2() < 0.6);
+            rec[e.id] = (use.length ? use : [trials[0]]).map(r => { const x = r.entries.find(q => q.id === e.id);
+              return { crop, stage: r.stage, envs: r.envs.length, pct: x.pct } }) }
+          const po = pooled(rec); if (!po) continue;
+          got++; if (po.moved.length) movedIn++;
+          for (const L of po.lines) { if (TR[L.id] == null) continue;
+            sp += (L.pct - TR[L.id]) ** 2; sh += (L.est - TR[L.id]) ** 2;
+            wlo = Math.min(wlo, L.w); whi = Math.max(whi, L.w) }
+        }
+        if (!got || sp === 0) return 'combining the record: no record could be pooled';
+        // the same arithmetic on six lines that are genuinely alike, which is the case it was built for
+        const same = LINES[crop][0][1];
+        const alike = [0, 1, 2, 3, 4, 5].map(i => ({ id: 'alike' + i, line: { how: 'pure', a: same } }));
+        const tA = {};
+        for (let t = 0; t < runs; t++) { const r = runFieldTrial(crop, st, alike, rnd2);
+          for (const e of r.entries) if (!e.role) (tA[e.id] = tA[e.id] || []).push(e.pct) }
+        const TA = Object.fromEntries(Object.entries(tA).map(([k, v]) => [k, mean(v)]));
+        let ap = 0, ah = 0;
+        for (let k = 0; k < runs; k++) {
+          const trials = [];
+          for (let t = 0; t < 3; t++) trials.push(runFieldTrial(crop, st, alike, rnd2));
+          const rec = {};
+          for (const e of alike) { const use = trials.filter(() => rnd2() < 0.6);
+            rec[e.id] = (use.length ? use : [trials[0]]).map(r => { const x = r.entries.find(q => q.id === e.id);
+              return { crop, stage: st, envs: r.envs.length, pct: x.pct } }) }
+          const po = pooled(rec); if (!po) continue;
+          for (const L of po.lines) { if (TA[L.id] == null) continue;
+            ap += (L.pct - TA[L.id]) ** 2; ah += (L.est - TA[L.id]) ** 2 }
+        }
+        return want('combining the record: error of the shrunk figure against the plain one, on lines that differ', sh / sp, 0.7, 1.4)
+          + '; ' + want('and on six lines that are alike, where it should help', ap > 0 ? ah / ap : 1, 0.3, 0.95)
+          + `; over ${got} records reliability ran ${wlo.toFixed(2)} to ${whi.toFixed(2)} and the order changed in ${movedIn} of them`;
       })(),
       (() => {
         /* Choosing on more than yield. Three ways of choosing are read off the same trial: the best on yield,

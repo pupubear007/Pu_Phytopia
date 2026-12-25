@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays};\n'+src.slice(end);
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled};\n'+src.slice(end);
 fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
@@ -113,6 +113,9 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
     :'plots scored out: none');
    {const own=we.entries.filter(e=>!e.role),pick=[...own].sort((a,b)=>b.mean-a.mean).slice(0,Math.max(1,Math.floor(own.length/2))).map(e=>e.id),CW=T.ftWays('wheat',we,pick.length,pick);
     console.log(CW?'choosing: '+CW.ways.map(w=>w.key+' '+w.ids.join('/')+' lead '+w.lead+' lodge '+w.lodge+' mat '+w.mat+' q '+w.q+' $'+w.value+' flagged '+w.flags).join(' | '):'choosing: no group to choose from');}
+   {const rec=Object.fromEntries(Object.entries(T.HH.fth||{}).filter(([,a])=>a.length&&a[0].crop==='wheat')),PO=T.ftPooled(rec);
+    console.log(PO?'combining the record: bounce sd '+PO.sd+', lines apart sd '+PO.gsd+', df '+PO.df+'; '+PO.lines.map(L=>L.id+' n'+L.n+' E'+L.E+' '+L.pct+' -> '+L.est+' (w '+L.w+')').join(' | ')+(PO.moved.length?'; order moves for '+PO.moved.join(', '):'; order unchanged')
+     :'combining the record: too few lines or trials to pool yet');}
    console.log(we.ib?'finer blocks: '+we.ib.blocks+' of '+we.ib.size.join(' and ')+' plots; CV '+we.ib.cv+' -> '+we.ib.cvSub+', worth '+we.ib.eff+' times more; fitted means move '+we.ib.move+' t/ha'
     :'finer blocks: '+we.entries.length+' entries, too few to cut a replication');
    const bw=Math.max(...we.entries.filter(e=>!e.role).map(e=>T.ftWorth('wheat',e.mean-ck.mean,e.q,ck.q).total));
