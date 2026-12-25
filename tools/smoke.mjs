@@ -106,6 +106,7 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
    const LC=T.ftLadderCost(),TC=T.ftTrialCost(we.stage,we.entries.length,we.envs.length,we.reps);
    if(we.blk)console.log('the field: CV',we.blk.cv,'with the blocks,',we.blk.cvNo,'without; blocking worth',we.blk.eff,'times the precision,',we.blk.cut+'% off the error;',
     we.nn?'neighbour adjustment slope '+we.nn.b+', error '+we.nn.cut+'%':'too few plots in a block for the neighbour adjustment');
+   console.log('locations: stood at '+(we.locsIn||[]).join(', ')+(we.locsOut&&we.locsOut.length?'; not at '+we.locsOut.join(', '):'; every location in the area'));
    {const SH=T.ftShapes(we.stage,we.entries.length);
     console.log(SH?'shapes: '+SH.map(o=>o.key+' '+o.locs+'x'+o.reps+' '+o.allPlots+' plots $'+o.cost+' seed '+o.seed).join(', '):'shapes: a strip trial keeps its shape');}
    console.log(we.misses?'plots scored out: '+we.misses.n+' of '+we.misses.plots+', '+we.misses.pct+'% of the error degrees of freedom'

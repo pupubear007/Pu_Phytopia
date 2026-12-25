@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6387,7 +6387,7 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
    interaction). The model and its numbers are in src/fieldtrial.js; tools/fieldtrial_test.mjs checks them. */
 HH_NOTES.field=['Field trials','田間試驗','A line that looks good in one field may not hold up elsewhere. Breeders grow lines at several locations for several years, in blocks with the check varieties, and advance a line only when it beats the check by more than the least significant difference (LSD) across all of them.','在一塊田表現好的品系，到別的地方不一定撐得住。育種家會把品系種在好幾個地點、試好幾年，和對照品種一起分區集排列，只有在所有環境平均起來比對照高出最小顯著差（LSD）以上，才會讓它晉級。'];
 HH_NOTE_ORDER.splice(HH_NOTE_ORDER.indexOf('trial')+1,0,'field');
-const FT={crop:null,stage:'pyt',sel:new Set(),shape:'plan'};
+const FT={crop:null,stage:'pyt',sel:new Set(),shape:'plan',locs:null};
 const ftKeep=fn=>{const st=BWI.scrollTop;fn();drawBwInv();BWI.scrollTop=st};
 const ftLines=crop=>hhLineIds().filter(id=>id.startsWith('ln')&&hhLineOf(id).crop===crop);
 const ftCrops=()=>Object.keys(FIELD).filter(c=>ftLines(c).length);
@@ -6397,7 +6397,7 @@ function ftStageOk(id,stage){const i=FT_STAGE_ORDER.indexOf(stage);if(i<=0)retur
  return ((HH.fth||{})[id]||[]).some(x=>FT_STAGE_ORDER.indexOf(x.stage)>=i-1)}
 function hhFieldTrial(crop,stage,ids,shapeKey){const S=FT_STAGES[stage],T=hhT;if(!S||!ids.length)return;
  // the shape the player paid for: the stage's own design, one more location, or one more replication
- const SH=(ftShapes(stage,ids.length)||[]).find(o=>o.key===shapeKey)||null;
+ const SH=(ftShapes(stage,ids.length,FT.locs)||[]).find(o=>o.key===shapeKey)||null;
  const notYet=ids.filter(id=>!ftStageOk(id,stage));
  if(notYet.length){const prev=FT_STAGES[FT_STAGE_ORDER[FT_STAGE_ORDER.indexOf(stage)-1]];
   bwNote(T(`${notYet.map(id=>bwName(id)).join(', ')} must go through the ${prev.en.toLowerCase()} first`,`${notYet.map(id=>bwName(id)).join('、')} 要先做過${prev.zh}`));return}
@@ -6410,7 +6410,7 @@ function hhFieldTrial(crop,stage,ids,shapeKey){const S=FT_STAGES[stage],T=hhT;if
  HH.met.unshift(r);if(HH.met.length>6)HH.met.length=6;HH.bst.field=(HH.bst.field||0)+1;
  // each line's record across trials, kept apart from the last 6 full reports (12 trials per line at most)
  if(!HH.fth)HH.fth={};for(const e of r.entries){if(e.role)continue;const c=ftCall(r,e),a=HH.fth[e.id]||(HH.fth[e.id]=[]);
-  a.unshift({at:r.at,crop,stage,envs:r.envs.length,pct:e.pct,wins:e.envsAboveCheck,call:c?c[2]:null});if(a.length>12)a.length=12}
+  a.unshift({at:r.at,crop,stage,envs:r.envs.length,pct:e.pct,wins:e.envsAboveCheck,call:c?c[2]:null,locs:r.locsIn||null});if(a.length>12)a.length=12}
  const best=r.entries.filter(e=>!e.role).sort((a,b)=>b.mean-a.mean)[0];
  hhCard(hhL(S)+' · '+T(CROP_INFO[crop].en,CROP_INFO[crop].zh),T(`${r.envs.length} environments, ${r.entries.length} entries. Best of your lines: ${bwName(best.id)}, ${best.pct.toFixed(0)}% of the check. The full table is in the Breeding tab under Field trials.`,`${r.envs.length} 個環境，${r.entries.length} 個參試品系。你的品系中最好的是 ${bwName(best.id)}，對照的 ${best.pct.toFixed(0)}%。完整表格在育種分頁的「田間試驗」。`),true);
  hhNote('field');sfx('pop',player.pos,.5);bwSave()}
@@ -6649,17 +6649,30 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
   p(T(`Checks planted for you: ${ck}. Up to ${FT_MAX} of your lines per trial.`,`會自動種的對照：${ck}。每個試驗最多 ${FT_MAX} 個你的品系。`));
   /* how big to build the trial. A programme decides this, and the two ways of growing it are not worth the
      same: a location adds environments, a replication only adds plots at the ones you already have. */
-  const nEnt=Math.max(1,FT.sel.size)+ftChecks(FT.crop).length,SHP=ftShapes(FT.stage,nEnt),SG=FT_STAGES[FT.stage],dol=v=>'$'+Math.round(v).toLocaleString('en-US');
+  const nEnt=Math.max(1,FT.sel.size)+ftChecks(FT.crop).length,SHP=ftShapes(FT.stage,nEnt,FT.locs),SG=FT_STAGES[FT.stage],dol=v=>'$'+Math.round(v).toLocaleString('en-US');
   if(SHP){if(!SHP.some(o=>o.key===FT.shape))FT.shape='plan';
    const srow=mk('div','bwiRec');srow.style.gridTemplateColumns='auto 1fr';
    srow.append(mk('span','bwiTip',T('How big to build it','試驗要做多大')));
-   const hs=mk('select',null),word={plan:{en:'As the stage is planned',zh:'照這個階段原本的規劃'},wide:{en:'One more location',zh:'多一個地點'},deep:{en:'One more replication',zh:'多一個重複'}};
+   const hs=mk('select',null),word={plan:{en:'As the stage is planned',zh:'照這個階段原本的規劃'},wide:{en:'One more location',zh:'多一個地點'},deep:{en:'One more replication',zh:'多一個重複'},narrow:{en:'One fewer location',zh:'少一個地點'}};
    for(const o of SHP){const w=word[o.key],op=mk('option',null,T(`${w.en}: ${o.locs} locations × ${SG.years} year${SG.years>1?'s':''} × ${o.reps} reps, ${o.seed} seed packet${o.seed>1?'s':''} per line`,`${w.zh}：${o.locs} 個地點 × ${SG.years} 年 × ${o.reps} 重複，每個品系 ${o.seed} 包種子`));op.value=o.key;if(o.key===FT.shape)op.selected=true;hs.append(op)}
    hs.onchange=()=>ftKeep(()=>{FT.shape=hs.value});srow.append(hs);box.append(srow);
    const cur=SHP.find(o=>o.key===FT.shape)||SHP[0],base=SHP[0];
+   /* which locations, not only how many. A programme names the places the variety is meant for, and the trial
+      answers for those and no others; the list is the order the trial fills from. */
+   {const lrow=mk('div','hhFtPick');
+    for(const L of FT_LOCS){const lab=mk('label',null),cb=mk('input');cb.type='checkbox';
+     const on=cur.locIds.includes(L.id);cb.checked=on;
+     cb.onchange=()=>ftKeep(()=>{const now=new Set(cur.locIds);if(cb.checked)now.add(L.id);else now.delete(L.id);
+      FT.locs=FT_LOCS.map(x=>x.id).filter(id=>now.has(id))});
+     lab.append(cb,document.createTextNode(' '+T(L.en,L.zh)+' ('+T(L.what.en,L.what.zh)+')'));lrow.append(lab)}
+    box.append(lrow);
+    const over=cur.locIds.length,nm=ids=>ids.map(i2=>T(ftLoc(i2).en,ftLoc(i2).zh)).join(T(', ','、'));
+    p(T(`The trial takes ${cur.locs} location${cur.locs>1?'s':''}, and it will stand at ${nm(cur.locIds)}. Tick the ones you want: tick too few and the rest are filled from the top of the list, too many and the first ${cur.locs} are used. A trial answers for the places it grew in and no others, so the ones you leave out are places you will have no evidence for when the variety comes up for release. Choosing the kind locations flatters a line, and choosing the hard ones is where a resistant line shows what it is worth.`,`這個試驗用 ${cur.locs} 個地點，會種在${nm(cur.locIds)}。勾選你要的：勾太少時會從清單上面依序補足，勾太多時只取前 ${cur.locs} 個。試驗只能回答它實際種過的地方，所以沒選的地方，等到要發表品種時你就沒有證據。挑好種的地點會讓品系看起來比較好，挑難的地點才看得出抗病品系真正的價值。`));
+    if(cur.envs<2)p(T(`With one location and one year this trial has a single environment. It cannot tell a line apart from the place it stood in, so its least significant difference is measured against the plot error alone and reads smaller than a trial over several environments, while saying less.`,`只有一個地點、一年，這個試驗就只有一個環境。它無法把品系和它所在的地點分開，所以最小顯著差只能用小區誤差來算，數字看起來比多環境的試驗小，但說明力更低。`));
+    if(over>cur.locs)p(T(`You have ticked ${over}; the trial will use the first ${cur.locs}.`,`你勾了 ${over} 個；試驗會用前 ${cur.locs} 個。`));}
    p(T(`That is ${cur.allPlots} plots at ${cur.envs} location-seasons, counting the ${ftChecks(FT.crop).length} checks, about ${dol(cur.cost)} in all: ${dol(FT_COST.plot)} a plot, and ${dol(FT_COST.site)} for each location-season before a plot is sown, for the land, the travel and the cooperator's time.${cur.key==='plan'?'':` The trial as planned would be ${dol(base.cost)}.`}`,`這是 ${cur.envs} 個地點年、共 ${cur.allPlots} 個小區（含 ${ftChecks(FT.crop).length} 個對照），合計約 ${dol(cur.cost)}：每個小區 ${dol(FT_COST.plot)}，另外每個地點年在還沒播種之前就要 ${dol(FT_COST.site)}，包括土地、交通和合作農民的時間。${cur.key==='plan'?'':`照原本規劃的話是 ${dol(base.cost)}。`}`));
    p(T(`A location and a replication do not buy the same thing. A location adds an environment, which cuts both the plot error and the part of a line's error that comes from reacting differently to different places; a replication only cuts the plot error at the places you already have. So where lines do react differently, the wider trial gives the smaller least significant difference for the same plots, and where they do not, the two come out level and the replication is the cheaper of the two because it uses no new ground.`,`多一個地點和多一個重複買到的東西不一樣。多一個地點是多一個環境，可以同時減少小區誤差，以及品系在不同地點反應不同所帶來的那一部分誤差；多一個重複只能減少你已經有的那些地點的小區誤差。所以當品系在不同地點反應確實不同時，同樣的小區數下，比較寬的試驗會得到比較小的最小顯著差；當反應沒有差別時，兩者差不多，而多一個重複比較便宜，因為不用再開一塊地。`));
-   if(SHP.length<3)p(T(`There is no wider trial to buy at this stage: it already runs at every location.`,`這個階段沒有「更寬」可以買了：所有地點都已經在試驗裡。`));}
+   if(!SHP.some(o=>o.key==='wide'))p(T(`There is no wider trial to buy at this stage: it already runs at every location. A narrower one is still yours to choose, and it is cheaper.`,`這個階段沒有「更寬」可以買：所有地點都已經在試驗裡。但你還是可以選比較窄的，而且比較便宜。`));}
   const b=mk('button','bwiBtn',T('Plant the trial','開始試驗'));b.disabled=!near;b.onclick=()=>{const sel=ids.filter(id=>FT.sel.has(id));if(!sel.length){bwNote(T('Tick at least one line','至少勾一個品系'));return}ftKeep(()=>hhFieldTrial(FT.crop,ss.value,sel,FT.shape))};
   box.append(b);if(!near)p(T('Stand within 4 m of a lab bench to plant a trial.','要站在實驗桌旁邊（4 公尺內）才能開始試驗。'))}
  if(!HH.met.length)return;
@@ -6707,6 +6720,13 @@ function ftProposal(crop,id){const T=hhT,L=hhLineOf(id),C=CROP_INFO[crop],F=FIEL
   const S=FT_STAGES[st];
   out.push(T(`  ${S.en}: ${pct.toFixed(0)}% of check over ${E} ${S.strip?'farms':'environments'} in ${rec.length} trial${rec.length>1?'s':''}, ahead of the check at ${w} of them, clearly ahead in ${cl}`,
    `  ${S.zh}：${rec.length} 個試驗、${E} 個${S.strip?'農場':'環境'}，為對照的 ${pct.toFixed(0)}%，其中 ${w} 個高於對照，${cl} 個試驗明顯勝過對照`))}
+ /* where the evidence comes from. A trial answers for the places it stood in, so the proposal names them and
+    names the ones it has nothing to say about, which is the first thing a release committee asks. */
+ {const seen=new Set();for(const x of a)for(const id2 of (x.locs||[]))seen.add(id2);
+  if(seen.size){const miss=FT_LOCS.map(L=>L.id).filter(id2=>!seen.has(id2)),nm=ids=>ids.map(i2=>T(ftLoc(i2).en,ftLoc(i2).zh)).join(T(', ','、'));
+   out.push('',T(`Where it was tested: ${nm([...seen])}`,`試驗地點：${nm([...seen])}`));
+   out.push(miss.length?T(`  Not tested at ${nm(miss)}, so this proposal speaks for the area it was grown in and not for ${miss.length>1?'those places':'that one'}.`,`  沒有在${nm(miss)}試過，所以這份申請書只能代表它實際種過的區域，不能代表那些地方。`)
+    :T(`  That is every location in the area, so the proposal speaks for the whole of it.`,`  這已經涵蓋整個區域的所有地點，所以這份申請書可以代表整個區域。`))}}
  // the most recent trial that holds this variety, for the traits beside yield
  const rep=(HH.met||[]).find(r=>r.crop===crop&&r.entries.some(e=>e.id===id)),e=rep&&rep.entries.find(x=>x.id===id),ck=rep&&(rep.entries.find(x=>x.role==='yield')||rep.entries[0]);
  if(e&&ck){const S=FT_STAGES[rep.stage];

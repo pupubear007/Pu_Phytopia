@@ -571,19 +571,26 @@ export const COST = { plot: 25, strip: 75, site: 400 };
    replications rather than few locations at six.
    wide: one more location, at the same replications. Only where the crop has a location left to use.
    deep: one more replication, at the same locations.
-   Both add plots, so both cost one more seed packet of every entry; the wider one also costs a site.
+   narrow: one fewer location. Cheaper in seed as well as money, and the place left out is one the programme
+       will have no evidence for when the variety comes up for release, which the proposal says plainly.
+   The two larger shapes each cost one more seed packet of every entry; the wider one also costs a site.
    Range of use: every crop and every stage but the on-farm strips, whose shape is the grower's field.
    The check is the field trial test, which runs each shape and holds the standard error of an entry mean, so
    that the wider trial comes out at or below the deeper one. */
-export function trialShapes(stage, entries = 1) {
+export function trialShapes(stage, entries = 1, locIds = null) {
   const S = STAGES[stage]; if (!S || S.strip) return null;
   const out = [{ key: 'plan', locs: S.locs, reps: S.reps, seed: S.seed }];
   if (S.locs < LOCATIONS.length) out.push({ key: 'wide', locs: S.locs + 1, reps: S.reps, seed: S.seed + 1 });
   out.push({ key: 'deep', locs: S.locs, reps: S.reps + 1, seed: S.seed + 1 });
+  // one fewer location: cheaper, and a place the programme will have no evidence for
+  if (S.locs > 1) out.push({ key: 'narrow', locs: S.locs - 1, reps: S.reps, seed: Math.max(1, S.seed - 1) });
+  // the locations the player named, cut or filled out to the shape's count, first of the list where none is named
+  const named = (locIds || []).filter(id => LOCATIONS.some(L => L.id === id));
+  const fill = n => { const a = named.slice(0, n); for (const L of LOCATIONS) { if (a.length >= n) break; if (!a.includes(L.id)) a.push(L.id); } return a; };
   // plots is one entry's plots; the bill is every entry's plots plus a site charge for each location-season
   return out.map(o => {
     const envs = o.locs * S.years, plots = envs * o.reps;
-    return { ...o, envs, plots, allPlots: plots * entries,
+    return { ...o, envs, plots, allPlots: plots * entries, locIds: fill(o.locs),
       cost: plots * entries * COST.plot + envs * COST.site };
   });
 }
@@ -769,7 +776,12 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
      default, and a strip trial keeps its shape, because a farm's field is not the programme's to divide. */
   const nLoc = shape && !S.strip ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
   const nRep = shape && !S.strip ? Math.max(1, shape.reps) : S.reps;
-  const g = all.length, locs = LOCATIONS.slice(0, nLoc), r = nRep;
+  /* which locations, not only how many. A programme names the places a variety is meant for, its target
+     population of environments, and the trial answers for those places and no others. Where the shape names
+     none, the trial takes the first of the list, as it always did. */
+  const named = shape && shape.locIds && !S.strip
+    ? shape.locIds.map(id => LOCATIONS.find(L => L.id === id)).filter(Boolean) : [];
+  const g = all.length, locs = named.length ? named.slice(0, nLoc) : LOCATIONS.slice(0, nLoc), r = nRep;
   const ckG = BASE_SEEDS[fieldChecks(crop)[0].id].g, checkMult = phenotype(crop, ckG).yieldMult, ckY = yieldScore(ckG), ckMat = matOf(crop, ckG, ckY);
   const lodges = AGRO.lodge.crops.includes(crop), hasMat = AGRO.mat[crop] != null, Q = QUALITY[crop];
   const years = Array.from({ length: S.years }, () => drawYear(rnd));
@@ -1241,8 +1253,12 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       entries: [...ents], df: dfe, dfFull: dfe + n,
       pct: dfe + n > 0 ? Math.round(1000 * n / (dfe + n)) / 10 : null };
   }
+  /* where the trial stood and where it did not. A trial answers for the places it was grown in; the ones left
+     out are the places the programme has no evidence for, which is what a release committee asks about. */
+  const inTrial = [...new Set(envs.map(v => v.loc))];
   const ckWins = envs.map((_, e) => cell[ck][e]);
   return {
+    locsIn: inTrial, locsOut: LOCATIONS.map(L => L.id).filter(id => !inTrial.includes(id)),
     misses,
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
     years: years.map(Y => ({ wet: r2(Y.wet), prod: r3(Y.prod) })),
