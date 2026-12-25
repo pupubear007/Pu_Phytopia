@@ -427,6 +427,39 @@ environment. Tapping a heading opens it.
   because the finer blocks spend degrees of freedom and a field that happens to be even gives nothing back for
   them. The check is the field trial test, which holds the median efficiency to a range and prints the worst
   single trial beside it.
+- **Plots scored out before harvest**: a real programme walks the trial before harvest and scores every plot for
+  condition. AHDB's Recommended List trials score each plot 1 to 4 and throw out the yield of any plot scored 1,
+  for a drilling fault, a washed-out patch, bird or deer damage or a harvest error; one of their Suffolk sites
+  had six plots excluded. So the game scores plots out too. The hole is then filled by Yates's missing plot
+  estimate (Yates 1933), still the method taught for a randomized complete block: the plot is given the value
+  that makes the error sum of squares as small as it can be, (r·B + g·T − G) / ((g − 1)(r − 1)), with B the block
+  total, T the entry total and G the trial total over the plots that are there, and with more than one hole the
+  estimates are found by going round them in turn until they settle. The estimate carries no information of its
+  own, so the error gives up one degree of freedom for each plot filled, and the entry means that use a filled
+  plot are pulled toward the fit, which widens the apparent spread between entries a little. This is the second
+  round after the field trend itself that moves the trial's own numbers rather than adding a reading beside them.
+  Two guesses. 2% is the chance a plot is scored out: AHDB give no rate, only 25,000 plots harvested a year and
+  whole trials rejected as well, and at 2% a 24-plot environment loses a plot about four times in ten, so most
+  trials show nothing and some show one or two. Range of use 0 to 0.1; above that the estimate is carrying the
+  trial. A tenth is the share of an environment's plots that can be scored out before the environment goes
+  instead, a guard rather than a rule, with two plots always allowed through because a tenth of the game's small
+  environments is one plot. Range of use 0.05 to 0.3. An environment also goes when an entry or a block loses
+  everything it had, or when the holes would take the last of the error's degrees of freedom, because an
+  environment with no error left measures nothing. The strip stage is left out of the inspection: a strip is a
+  field-length run harvested with the farmer's combine, and what goes wrong there takes the farm, which the
+  farm's own chance of being lost before harvest already covers.
+  Measured over the test runs, about 2% of the plots kept are filled, as the rate says; a preliminary trial that
+  loses one gives up an eighth of its error degrees of freedom, where an elite trial gives up about a thirtieth,
+  which is the real lesson; the error's coefficient of variation stays where it was, because the estimate is
+  fitted and must not blow the error up; and about one trial in a hundred to one in twenty drops an environment
+  for too many holes. The check is the field trial test, which holds the rate, the share of degrees of freedom
+  and the error's coefficient of variation to ranges.
+  One thing this round turned up in the previous round's work: the relative efficiency of blocking is a ratio of
+  two mean squares, and in the game's smallest trials, three entries in two replications, the denominator can be
+  tiny and the ratio absurd, over a thousand in one run of eight hundred. It was there before this round and the
+  loss of plots does not cause it (with the loss switched off the median is 1.32 and the largest 32). Two fixes:
+  the test now holds the median rather than the mean, as the finer blocks already did, and the report says the
+  figure is a direction rather than a measurement when fewer than 10 degrees of freedom stand behind it.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

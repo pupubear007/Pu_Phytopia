@@ -106,6 +106,8 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
    const LC=T.ftLadderCost(),TC=T.ftTrialCost(we.stage,we.entries.length,we.envs.length,we.reps);
    if(we.blk)console.log('the field: CV',we.blk.cv,'with the blocks,',we.blk.cvNo,'without; blocking worth',we.blk.eff,'times the precision,',we.blk.cut+'% off the error;',
     we.nn?'neighbour adjustment slope '+we.nn.b+', error '+we.nn.cut+'%':'too few plots in a block for the neighbour adjustment');
+   console.log(we.misses?'plots scored out: '+we.misses.n+' of '+we.misses.plots+', '+we.misses.pct+'% of the error degrees of freedom'
+    :'plots scored out: none');
    console.log(we.ib?'finer blocks: '+we.ib.blocks+' of '+we.ib.size.join(' and ')+' plots; CV '+we.ib.cv+' -> '+we.ib.cvSub+', worth '+we.ib.eff+' times more; fitted means move '+we.ib.move+' t/ha'
     :'finer blocks: '+we.entries.length+' entries, too few to cut a replication');
    const bw=Math.max(...we.entries.filter(e=>!e.role).map(e=>T.ftWorth('wheat',e.mean-ck.mean,e.q,ck.q).total));
