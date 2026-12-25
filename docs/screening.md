@@ -485,6 +485,31 @@ environment. Tapping a heading opens it.
   The strip stage keeps its shape, because a grower's field is not the programme's to divide. The check is the
   field trial test, which runs each shape and holds each of those three comparisons to a range.
   The trial report's cost paragraph now also names what the location-seasons cost, so the two screens agree.
+- **Which locations, not only how many**: the previous round let the player decide how big a trial to build.
+  This one lets them decide where it stands. A programme names the places a variety is meant for, its target
+  population of environments, and the trial answers for those places and no others. The panel now lists the six
+  locations with what each one is, the player ticks the ones they want, and the shape's count decides how many
+  of them are used; tick too few and the rest are filled from the top of the list, as the game always did.
+  A fourth shape comes with it, one fewer location, because the choice of where only bites when a stage can be
+  run narrower. It costs one seed packet less of every entry where the stage asks for more than one, and a
+  location-season less in money. At the elite stage, which already runs at every location, it is the only
+  choice besides more replications.
+  No new numbers. What the round adds is a consequence rather than a constant: each line's own record now keeps
+  the locations its trials stood at, and the release proposal names where the variety was tested and where it
+  was not, saying plainly that it speaks for the area it was grown in and not for the places left out. Running
+  the on-farm strip trials fills the gaps, because that stage goes to farms at every location, which is what
+  on-farm testing is for.
+  Measured over the test runs: the same lines read quite differently depending on where they stood. Taking the
+  three locations where a crop's own disease presses hardest against the three where it presses least moves a
+  test line's percent of check by −7 to +44 points, most of all in soybean under white mold. The sign depends
+  on whether the lines carry resistance the check lacks; the size is the lesson, because that figure is what a
+  release committee reads. The check is the field trial test, which runs both and holds the gap to a range.
+  Narrowing a trial turned out not to cost precision reliably, and that is worth stating: dropping a variable
+  location can tighten the least significant difference, measured at 0.9 to 1.25 of the plain trial's at the
+  advanced and elite stages. What narrowing certainly costs is coverage and money. One case is not comparable
+  at all: narrowing a preliminary trial leaves a single environment, whose least significant difference is
+  measured against plot error alone, so it reads smaller while saying less. The panel says so when the chosen
+  shape leaves one environment, and the test prints that case instead of holding it to a range.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

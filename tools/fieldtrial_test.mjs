@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -128,6 +128,27 @@ for (const crop of Object.keys(FIELD)) {
           `; the worst single trial's efficiency is ${Math.min(...ib.map(v => v.eff)).toFixed(2)}, which can fall below 1 because the finer blocks spend degrees of freedom`;
       })(),
       (() => {
+        /* Which locations, not only how many. The same lines are run at the three locations where this crop's
+           disease presses least and at the three where it presses most, both at the stage's own shape. The
+           trial answers for the places it stood in, so the two readings should differ: where the test lines
+           carry resistance the check lacks, the hard locations are where that shows. */
+        const SHL = trialShapes(st, res[0].entries.length); if (!SHL) return '';
+        const key = { wheat: 'rust', soy: 'wm', potato: 'blight', beet: 'rot', carrot: 'ctv' }[crop];
+        const byDz = [...LOCATIONS].sort((a, b) => (a.dz[key] || 0) - (b.dz[key] || 0));
+        const n = Math.min(SHL[0].locs, 3);
+        const easy = byDz.slice(0, n).map(L => L.id), hard = byDz.slice(-n).map(L => L.id);
+        const runAt = ids => { const o = { ...SHL[0], locs: ids.length, locIds: ids }; const v = [];
+          for (let t = 0; t < Math.min(N, 120); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, 0, o);
+            const e = x.entries.find(y => !y.role); if (e) v.push(e.pct); } return mean(v); };
+        const pe = runAt(easy), ph = runAt(hard);
+        /* The gap runs either way and it is large. Where the test lines carry resistance the check lacks, the
+           hard locations are where that shows and the figure climbs; where they do not, or where the kind
+           locations happen to be the productive ones, it falls. What the range holds is that the choice moves
+           the figure a release committee reads, by tens of points, which is the lesson. */
+        return want('locations: a test line\'s percent of check at the hardest places for this crop\'s disease, minus the same at the kindest', ph - pe, -15, 55) +
+          ` (${ph.toFixed(1)}% at ${hard.join(', ')}, ${pe.toFixed(1)}% at ${easy.join(', ')})`;
+      })(),
+      (() => {
         const SH = trialShapes(st, res[0].entries.length);
         if (!SH) return 'shapes: a strip trial keeps its shape, because a farm\'s field is not the programme\'s to divide';
         /* Run each shape the player can buy. A location adds an environment, a replication does not, and the
@@ -140,13 +161,20 @@ for (const crop of Object.keys(FIELD)) {
           for (let t = 0; t < Math.min(N, 150); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, 0, o); if (x.lsd != null) L.push(x.lsd); }
           return { o, lsd: L.length ? q(L, 0.5) : null };
         });
-        const plan = got[0], wide = got.find(x => x.o.key === 'wide'), deep = got.find(x => x.o.key === 'deep');
+        const plan = got[0], wide = got.find(x => x.o.key === 'wide'), deep = got.find(x => x.o.key === 'deep'), narrow = got.find(x => x.o.key === 'narrow');
         if (!plan.lsd) return 'shapes: too few entries for a least significant difference, so the shapes cannot be compared';
         const cash = v => '$' + v.toLocaleString('en-US');
         const parts = [];
         if (wide && wide.lsd) parts.push(want('shapes: the wider trial\'s least significant difference, against the plain one', wide.lsd / plan.lsd, 0.5, 1) + ` (${cash(wide.o.cost)} against ${cash(plan.o.cost)})`);
         else parts.push(`shapes: no wider trial at this stage, because all ${SH[0].locs} locations are already in it`);
         if (deep && deep.lsd) parts.push(want('the deeper trial against the plain one (it should barely move)', deep.lsd / plan.lsd, 0.7, 1.15) + ` (${cash(deep.o.cost)})`);
+        /* Narrowing is not reliably less precise, and that is the point: it reliably costs coverage and money,
+           not the figure. Dropping a variable location can even tighten the least significant difference, and
+           where narrowing leaves a single environment the figure is not comparable at all, because a trial with
+           one environment is tested against plot error and cannot see a line reacting to the place. */
+        if (narrow && narrow.lsd) parts.push(narrow.o.envs < 2
+          ? `the narrower trial leaves one environment, so its ${narrow.lsd.toFixed(3)} against the plain ${plan.lsd.toFixed(3)} is not comparable: one environment is tested against plot error alone (${cash(narrow.o.cost)})`
+          : want('the narrower trial against the plain one (it costs coverage, not reliably precision)', narrow.lsd / plan.lsd, 0.5, 1.6) + ` (${cash(narrow.o.cost)} and ${plan.o.locs - narrow.o.locs} location fewer)`);
         if (wide && deep && wide.lsd && deep.lsd) {
           const big = plan.o.envs >= 4;
           parts.push(big ? want('the wider trial against the deeper one (1 or below: the location is worth at least the replication)', wide.lsd / deep.lsd, 0.7, 1.02)
