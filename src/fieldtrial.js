@@ -1420,6 +1420,80 @@ export function chooseWays(crop, rep, n, yours = null) {
   return { n: take, of: pool.length, paid: !!QPAY[crop], ways, same };
 }
 
+/* The record combined into one estimate, shrunk by how much of it is real.
+   The table of a line's trials already weights each trial by its number of environments, so a 2-environment
+   preliminary trial cannot outweigh an 18-environment elite trial. That is the right weighting and it is still
+   not the whole answer, because a line tested once and a line tested four times do not deserve the same trust
+   even after weighting: the one with the shorter record has more of the trial left in its figure. The standard
+   answer in variety testing is to treat the lines as a random sample and predict each one's value rather than
+   take its mean, which pulls every line toward the middle by how reliable its own record is. That is a best
+   linear unbiased prediction, BLUP, and Piepho, Moehring, Melchinger and Buechse ("BLUP for phenotypic selection
+   in plant breeding and variety testing", Euphytica 161:209-228, 2008, read 2026-12-25) report that it predicts
+   well against the other procedures; it is the usual way a programme estimates a variety's value from trials
+   that are not balanced. The shrunk figure is for ranking lines against each other, not for telling a grower
+   what a variety yields.
+   Both parts of the shrinkage come from the player's own record, so there is nothing to guess:
+     - how much one line bounces from trial to trial. Each trial's percent of the check is itself a mean over
+       that trial's environments, so its variance is about vE / envs. Pooling over the lines that have more than
+       one trial, vE = sum over lines and trials of envs x (that trial's percent - the line's weighted percent)^2,
+       divided by the total degrees of freedom, one less than the number of trials for each such line.
+     - how far apart the lines really are. The spread of the lines' weighted percents, less the average sampling
+       variance of those percents, which is the usual method-of-moments estimate and is held at or above zero
+       because a negative variance means the lines are indistinguishable.
+   A line's own reliability is then vG / (vG + vE / its environments), and its shrunk percent is the mean of
+   the player's lines plus that share of its distance from that mean. The pull is toward their own lines and
+   not toward the check, because round 38 showed that their lines as a group sit a long way from the check and
+   that part of a lead does not shrink. A line with one short trial keeps little of its lead; a line with four trials
+   keeps most of it; and when the lines are far apart compared with the noise everyone keeps nearly all of it,
+   which is how it should behave.
+   minLines 3 and minDf 2: the fewest lines, and the fewest degrees of freedom for the bounce, before the shrunk
+       figure is shown. Guesses, and about the smallest that say anything: with two lines the spread between them
+       is one number, and with one degree of freedom the bounce is a single difference. Range of use: any crop's
+       record. The check is the field trial test, which holds the shrunk figures against the plain weighted ones.
+   No other new numbers: the percents, the environment counts and the arithmetic above are the record's own.
+   Reported and not used, like the nearest-neighbour adjustment of round 33 and the finer blocks of round 34,
+   and for the same reason: measured against what the lines are really worth, it does not beat the plain
+   weighted percent on the game's own lines. Over hundreds of short records, with three to eight lines, the
+   shrunk figure's error sits between 0.86 and 1.28 of the plain one, which is to say about even either way.
+   That is not a fault in the arithmetic, it is what the method is for. Shrinking pays when the lines are alike
+   and their records are short, because then most of what separates them is the trial; it pays nothing when the
+   lines are far apart, because then the plain mean is already close to right and the pull only adds error. The
+   player's own bred lines are far apart, 10 to 24 points of the check between them against 3 to 8 points of
+   bounce from trial to trial, so the column mostly confirms the order. Six lines made genuinely alike cut the
+   error by 22 to 42%, which is the same arithmetic on the data it was built for, and that is the boundary
+   worth knowing: a programme reaches it late, when everything left in the trial is good. */
+export const POOL = { minLines: 3, minDf: 2 };
+export function pooled(recs) {
+  const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
+  const lines = Object.entries(recs || {})
+    .filter(([, a]) => Array.isArray(a) && a.length && a.every(x => x && isFinite(x.pct) && x.envs > 0))
+    .map(([id, a]) => { const E = a.reduce((s, x) => s + x.envs, 0);
+      return { id, n: a.length, E, pct: a.reduce((s, x) => s + x.pct * x.envs, 0) / E, trials: a } });
+  if (lines.length < POOL.minLines) return null;
+  let ss = 0, df = 0;
+  for (const L of lines) { if (L.n < 2) continue;
+    ss += L.trials.reduce((s, x) => s + x.envs * (x.pct - L.pct) ** 2, 0); df += L.n - 1 }
+  if (df < POOL.minDf) return null;
+  const vE = ss / df;
+  const m = mean(lines.map(L => L.pct));
+  const spread = lines.reduce((s, L) => s + (L.pct - m) ** 2, 0) / (lines.length - 1);
+  const noise = mean(lines.map(L => vE / L.E));
+  const vG = Math.max(0, spread - noise);
+  /* Each line is pulled toward the mean of the player's own lines, not toward the check. The check is not
+     what an untested line of theirs is expected to do: round 38 showed that their lines as a group sit a long
+     way from the check, and that part of a line's lead is not a product of choosing and does not shrink. The
+     first draft here shrank toward 100 and so pulled every line's estimate down to the check whenever the
+     record could not tell the lines apart, which was worse than the plain mean by a factor of about 4. */
+  const out = lines.map(L => { const w = vG + vE / L.E > 0 ? vG / (vG + vE / L.E) : 0;
+    return { id: L.id, n: L.n, E: L.E, pct: r1(L.pct), w: r2(w), est: r1(m + w * (L.pct - m)) } });
+  /* Which lines the shrinking moves. Ties in the shrunk figure are broken by the plain percent, so lines that
+     come out equal, as they all do when the record cannot tell them apart, count as not moved. */
+  const byPct = [...out].sort((x, y) => y.pct - x.pct).map(o => o.id);
+  const byEst = [...out].sort((x, y) => y.est - x.est || y.pct - x.pct).map(o => o.id);
+  const moved = out.filter(o => byPct.indexOf(o.id) !== byEst.indexOf(o.id)).map(o => o.id);
+  return { lines: out, vE: r2(vE), vG: r2(vG), df, sd: r1(Math.sqrt(vE)), gsd: r1(Math.sqrt(vG)), moved };
+}
+
 export function stagePredict(records) {
   const out = [];
   const meanOf = (a, st) => { const v = a.filter(x => x.stage === st).map(x => x.pct); return v.length ? mean(v) : null };

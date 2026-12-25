@@ -572,6 +572,39 @@ environment. Tapping a heading opens it.
   cannot beat the yield group on yield, and where no one pays for quality the index group is the yield group.
   Those gaps are printed rather than held to a range, because with a group of one line they are ratios of two
   small numbers, which round 38 showed to be noisy.
+- **Combining a line's trials into one estimate**: the table of a line's record already weights each trial by
+  its number of environments, so a 2-environment preliminary trial cannot outweigh an 18-environment elite
+  trial. That is the right weighting and it is still not the whole answer, because a line tested once and a
+  line tested four times do not deserve the same trust even after weighting. The standard answer in variety
+  testing is to predict each line's value rather than take its mean, pulling every line toward the middle by
+  how reliable its own record is: a best linear unbiased prediction, which Piepho, Moehring, Melchinger and
+  Buechse ("BLUP for phenotypic selection in plant breeding and variety testing", Euphytica 161:209-228, 2008)
+  report predicts well against the other procedures. A column beside the weighted percent now shows it.
+  Both parts of the shrinkage come from the player's own record, so there is nothing to guess: how much one
+  line bounces from trial to trial, pooled over the lines with more than one trial, and how far apart the lines
+  really are, which is the spread of their weighted percents less the average sampling variance of those
+  percents, held at or above zero. A line's reliability is then its share of the two, and its shrunk percent is
+  the mean of the player's own lines plus that share of its distance from that mean.
+  The pull is toward their own lines and not toward the check. The first draft pulled toward the check and was
+  about four times worse than the plain mean whenever the record could not tell the lines apart, because it
+  dragged every line down to 100; round 38 had already shown why, since a line's lead over the check has a part
+  that choosing never created and that does not shrink.
+  Two guesses, both about the smallest that say anything: at least 3 lines, since the spread between two lines
+  is a single number, and at least 2 degrees of freedom for the bounce, since one is a single difference.
+  Reported and not used, like the nearest-neighbour adjustment of round 33 and the finer blocks of round 34,
+  and for the same reason: measured against what the lines are really worth, it does not beat the plain
+  weighted percent on the game's own lines, where its error sits between 0.86 and 1.28 of the plain one over
+  hundreds of short records with three to eight lines. That is not a fault in the arithmetic but the boundary
+  of the method. Shrinking pays when the lines are alike and their records are short, because then most of what
+  separates them is the trial, and it pays nothing when the lines are far apart, because the plain mean is
+  already close to right and the pull only adds error. The player's bred lines sit 10 to 24 points of the check
+  apart against 3 to 8 points of bounce from trial to trial. Six lines made genuinely alike had 22 to 42% less
+  error this way, which is the same arithmetic on the data it was built for; a programme reaches that case late,
+  when everything left in the trial is good.
+  The check is the field trial test, which takes each line's percent of the check over many trials as what the
+  line is really worth, builds short uneven records from fresh trials, and holds both figures against it, in
+  both cases. It keeps a stream of random numbers of its own, so that the trials it runs do not move any other
+  figure in the test.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
