@@ -1327,6 +1327,39 @@ export function behindWord(ratio) {
    The count beside it is plainer and needs no statistics: of the lines that beat the check in the earlier
    stage, how many still beat it in the later one. */
 export const PREDICT = { minLines: 4 };
+/* What a round of selection should be worth, and what it was worth.
+   Picking the best lines out of a trial does not carry all of their advantage forward, because part of what
+   put them at the top was the trial itself. The breeder's equation says how much should carry: the response to
+   selection is the heritability times the selection differential, R = h²S, where S is how far the chosen lines
+   sat above the ones they were chosen from. The game can show both ends of it, because the chosen lines go on
+   to another trial in new fields, where the same yield check stands beside them again.
+   selectGain(rep, ids) measures S against the yield check, in tonnes a hectare and as a percentage of it, and
+   multiplies by that trial's own heritability. The check is the yardstick because it is the one entry that
+   appears in both trials, which is what lets the two readings be compared at all.
+   No new numbers: the heritability and the means are the trial's own. The check is the field trial test, which
+   selects the best lines of one trial, runs them again, and holds what came back against what was predicted. */
+export function selectGain(rep, ids) {
+  const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  if (!rep || !ids || !ids.length) return null;
+  const ck = rep.entries.find(e => e.role === 'yield') || rep.entries[0];
+  if (!ck) return null;
+  const pickd = rep.entries.filter(e => ids.includes(e.id));
+  const pool = rep.entries.filter(e => !e.role);
+  if (!pickd.length || !pool.length) return null;
+  /* The lead over the check has two parts, and only one of them shrinks. What the player's lines are worth as
+     a group carries in full, because it is not a product of choosing. What the chosen ones hold over the rest
+     of the player's own lines is the selection differential, and the heritability says how much of that was
+     the lines rather than the trial. So the prediction is base + h² × S, not h² × the whole lead. */
+  const base = mean(pool.map(e => e.mean - ck.mean));
+  const sel = mean(pickd.map(e => e.mean - ck.mean));
+  const S = sel - base, h2 = rep.h2 == null ? null : rep.h2;
+  const pred = h2 == null ? null : base + h2 * S;
+  const asPct = v => ck.mean > 0 ? r2(100 * v / ck.mean) : null;
+  return { n: pickd.length, of: pool.length, d: r3(sel), pct: asPct(sel),
+    base: r3(base), basePct: asPct(base), S: r3(S), sPct: asPct(S),
+    h2: h2 == null ? null : r2(h2), pred: pred == null ? null : r3(pred), predPct: pred == null ? null : asPct(pred) };
+}
+
 export function stagePredict(records) {
   const out = [];
   const meanOf = (a, st) => { const v = a.filter(x => x.stage === st).map(x => x.pct); return v.length ? mean(v) : null };

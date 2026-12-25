@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -56,7 +56,12 @@ for (const crop of Object.keys(FIELD)) {
         if (!['wheat', 'potato'].includes(crop)) return '';
         const run = dep => { let r = 0, n = 0; for (let t = 0; t < Math.max(300, Math.min(N, 300)); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, dep); r += x.envs.filter(e => e.race).length; n += x.envs.length; } return 100 * r / n; };
         const a0 = run(0), a1 = run(1), a2 = run(2);
-        return want('new race after releasing 2 R-gene varieties, times the rate with none', a2 / Math.max(a0, 0.01), 1.2, 3.5) +
+        /* A ratio of two small rates is a noisy estimator: measured over six seeds at 300 trials the base ran
+           8 to 12% and the ratio 2.0 to 2.5, while at 2000 trials the base settled at 10.2% and the ratio at
+           2.1 to 2.2. The cap in the model is 3. So the ratio is held loosely and the difference in
+           percentage points, which does not divide by a small number, is held beside it. */
+        return want('new race after releasing 2 R-gene varieties, percentage points above the rate with none', a2 - a0, 1, 30) + '; ' +
+          want('and as a multiple of that rate (the cap in the model is 3; this ratio is noisy)', a2 / Math.max(a0, 0.01), 1.2, 4.5) +
           `; environments with a new race: none released ${a0.toFixed(0)}%, one ${a1.toFixed(0)}%, two ${a2.toFixed(0)}%`;
       })(),
       (() => {
@@ -126,6 +131,35 @@ for (const crop of Object.keys(FIELD)) {
           `, against ${mean(ib.map(v => v.cv)).toFixed(1)}% on the complete blocks; ${ib[0].blocks} blocks of ${ib[0].size.join(' and ')} plots` + '; ' +
           want('how far the fitted entry means move (% of the trial mean)', 100 * mean(ib.map(v => v.move / v.gm)), 0, 6) +
           `; the worst single trial's efficiency is ${Math.min(...ib.map(v => v.eff)).toFixed(2)}, which can fall below 1 because the finer blocks spend degrees of freedom`;
+      })(),
+      (() => {
+        /* The breeder's equation on the game's own trials. Pick the best half of the lines out of one trial,
+           run the same stage again at the same locations, and see how much of their lead came back. The
+           prediction is the heritability times that lead, and the comparison is well posed only when the
+           second trial samples the same kind of environments; moving to the next stage's locations adds an
+           effect of its own, which the panel says and the locations check above measures. */
+        const half = Math.max(1, Math.floor(entries.length / 2));
+        if (entries.length < 2 || STAGES[st].strip) return 'selection: this stage cannot be re-run on its own lines for a selection reading';
+        const base = (trialShapes(st, entries.length) || [])[0] || null;
+        const S = [], P = [], R = [];
+        for (let t = 0; t < Math.min(N, 120); t++) {
+          const a = runFieldTrial(crop, st, entries, rnd, null, 0, base);
+          const keep = a.entries.filter(e => !e.role).sort((x, y) => y.mean - x.mean).slice(0, half).map(e => e.id);
+          const g = selectGain(a, keep); if (!g || g.pred == null) continue;
+          const b = runFieldTrial(crop, st, entries.filter(e => keep.includes(e.id)), rnd, null, 0, base);
+          const ck = b.entries.find(e => e.role === 'yield') || b.entries[0], t2 = b.entries.filter(e => !e.role);
+          if (!ck || !t2.length) continue;
+          S.push(g.d); P.push(g.pred); R.push(mean(t2.map(e => e.mean - ck.mean)));
+        }
+        if (!S.length) return 'selection: no trial gave a heritability, so the response could not be predicted';
+        const mS = mean(S), mP = mean(P), mR = mean(R);
+        /* The prediction is what the player's lines are worth as a group, which carries in full, plus the
+           heritability times what the chosen ones held over the player's other lines, which is the part that
+           was partly the trial. Against the raw lead the figure sits at or below 1 wherever the heritability
+           is short of 1, and where it is near 1 the two are the same thing and noise can push it over. */
+        return want('selection: what came back, against the breeder\'s equation', mP === 0 ? 1 : mR / mP, 0.6, 1.5) + '; ' +
+          want('and against the raw lead, which it should not beat by much', mS === 0 ? 1 : mR / mS, 0.4, 1.3) +
+          `; lead ${mS.toFixed(3)}, predicted ${mP.toFixed(3)}, came back ${mR.toFixed(3)} t/ha over ${S.length} rounds of picking ${half} of ${entries.length}`;
       })(),
       (() => {
         /* Which locations, not only how many. The same lines are run at the three locations where this crop's

@@ -510,6 +510,35 @@ environment. Tapping a heading opens it.
   at all: narrowing a preliminary trial leaves a single environment, whose least significant difference is
   measured against plot error alone, so it reads smaller while saying less. The panel says so when the chosen
   shape leaves one environment, and the test prints that case instead of holding it to a range.
+- **What a round of selection is worth**: the player picks the best lines out of a trial and sends them on, and
+  until now nothing said how much of their lead was real. The breeder's equation does: the response to
+  selection is the heritability times the selection differential. The panel now says it where the choice is
+  made, above the button that sends the lines on.
+  The lead over the yield check has two parts and only one of them shrinks. What the player's lines are worth
+  as a group did not come from choosing, so it carries in full. What the chosen ones hold over the player's
+  other lines is the differential, and part of that is the trial flattering them; the heritability of that
+  trial, already computed on an entry-mean basis, says how much of it was the lines. So the prediction is the
+  group's own lead plus the heritability times the differential, not the heritability times the whole lead.
+  Predicting the whole lead was the first draft and it was wrong: in soybean, where the lines sit well above
+  the check, it under-predicted by a factor of 2.6, because it shrank a part that choosing never created.
+  No new numbers. The heritability and the means are the trial's own.
+  Each round of selection is kept, up to twelve, and the record section now says what each was predicted to be
+  worth against what came back when those lines were grown again.
+  The check is the field trial test, which picks the best half of the lines out of a trial, runs the same stage
+  again at the same locations, and holds what came back against the prediction. Measured that way it lands at
+  0.6 to 1.5 of the prediction and at or a little below the raw lead, which is the shrinkage itself: at the
+  preliminary stage about four fifths of the apparent lead came back, with a heritability of 0.85 predicting
+  it. The second trial has to sample the same kind of environments for the comparison to be well posed, which
+  is why the test re-runs the same stage. In the game the lines move on to the next stage instead, in different
+  places, and that adds an effect of its own: measured preliminary to advanced, the lead was 13.9% of the
+  check, the prediction 12.3%, and 15.1% came back, because the advanced trial's locations carry more disease
+  than the preliminary one's and these lines are more resistant than the check. The panel says that the next
+  stage grows them somewhere else and that it can add to the prediction or take from it.
+  One existing check was made steadier while this round was built, without the model changing. The boom and
+  bust ratio of round 22 divides two small rates, and over six seeds at 300 trials the base rate ran 8 to 12%
+  and the ratio 2.0 to 2.5, while at 2000 trials the base settled at 10.2% and the ratio at 2.1 to 2.2. The
+  test now holds the difference in percentage points, which does not divide by a small number, and keeps the
+  ratio beside it with a looser range and the reason written down.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.
