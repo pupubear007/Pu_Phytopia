@@ -243,7 +243,69 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
   flood: { en: 'the stand drowned out', zh: '植株被水淹死了' },
   deer: { en: 'deer grazed the plots', zh: '鹿把小區吃了' },
   cv: { en: 'too variable to compare entries', zh: '變異太大，無法比較品系' },
+  plots: { en: 'too many plots scored out to analyse', zh: '太多小區被判除，無法分析' },
 } };
+
+/* Plots excluded at the pre-harvest inspection, and the estimate that fills the hole.
+   A real programme walks the trial before harvest and scores each plot for condition. AHDB's Recommended List
+   trials score every plot 1 to 4 and exclude the yield of any plot scored 1, for a drilling fault, a washed-out
+   patch, bird or deer damage or a harvest error; one Suffolk site in their account had six plots excluded. So the
+   hole is not a rarity to be designed away, it is part of running a trial.
+   lose 0.02: the chance each plot is scored out. A guess. AHDB give no rate, only that the trials harvest about
+       25,000 plots and that whole trials are rejected as well; at 2% a 24-plot environment loses a plot about
+       four times in ten, so most trials show nothing and some show one or two, which is how it reads in a real
+       season's reports. Range of use 0 to 0.1; above that the estimate below is being asked to carry the trial.
+   maxShare 0.1: more than a tenth of an environment's plots scored out and the environment goes, like a whole
+       trial rejected rather than analysed. A guess, and a guard rather than a rule; two plots are always allowed
+       through, because a tenth of the game's small environments is one plot and the second would then always
+       throw the environment away. At a 2% rate the guard fires in about one environment in a thousand.
+       Range of use 0.05 to 0.3.
+   The hole is filled by Yates's missing plot estimate (Yates 1933), the method still taught for a randomized
+   complete block: the plot is given the value that makes the error sum of squares as small as it can be,
+     (r·B + g·T − G) / ((g − 1)(r − 1)),
+   with B the block total, T the entry total and G the trial total, each over the plots that are there. With more
+   than one hole the estimates are found by going round them in turn until they settle. The estimate carries no
+   information of its own: it only lets the trial be analysed as though it were complete, so the error gives up
+   one degree of freedom for each plot filled, and the entry means that use a filled plot are pulled toward the
+   fit, which biases the spread between entries slightly upward.
+   A plot cannot be estimated with nothing to estimate it from. Where an entry loses every plot it has in an
+   environment, or a block loses every entry, the environment goes. It goes too when the holes would take the
+   last of the error's degrees of freedom, because an environment with no error left measures nothing; in the
+   game's smallest trials, three entries in two replications, that is the second hole. The inspection is a small-plot procedure, so
+   the strip stage is left out of it: a strip is a field-length run harvested with the farmer's combine, and what
+   goes wrong there takes the farm, which the farm's own chance of being lost before harvest already covers.
+   Range of use: every crop and stage. The check is the field trial test, which counts the plots filled and holds
+   the error's coefficient of variation and the heritability to the same ranges as before. */
+export const PLOT = { lose: 0.02, maxShare: 0.1, why: {
+  skip: { en: 'a gap in the drill row', zh: '播種行有缺口' },
+  wash: { en: 'a washed-out patch', zh: '有一塊被水沖掉' },
+  graze: { en: 'birds or deer', zh: '鳥或鹿吃掉一部分' },
+  combine: { en: 'a harvest error', zh: '收穫時出錯' },
+} };
+
+/* Fill the holes in one environment's plots by Yates's estimate, going round them until they settle.
+   rows[i][k] is the plot value; gone is the list of [i, k] to fill. Returns nothing; it writes into rows. */
+export function fillMissing(rows, gone, g, r) {
+  const there = rows.map(a => a.slice());
+  for (const [i, k] of gone) there[i][k] = null;
+  const have = [];
+  for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) if (there[i][k] != null) have.push(there[i][k]);
+  const start = have.length ? have.reduce((a, b) => a + b, 0) / have.length : 0;
+  for (const [i, k] of gone) rows[i][k] = start;
+  for (let pass = 0; pass < 20; pass++) {
+    let moved = 0;
+    for (const [i, k] of gone) {
+      let B = 0, T = 0, G = 0;
+      for (let a = 0; a < g; a++) for (let b = 0; b < r; b++) {
+        if (a === i && b === k) continue;
+        G += rows[a][b]; if (b === k) B += rows[a][b]; if (a === i) T += rows[a][b];
+      }
+      const v = Math.max(0, (r * B + g * T - G) / ((g - 1) * (r - 1)));
+      moved = Math.max(moved, Math.abs(v - rows[i][k])); rows[i][k] = v;
+    }
+    if (moved < 1e-9) break;
+  }
+}
 
 /* A year's weather. wet runs from 0 (drought) to 1 (very wet); each location gets the region's value ± 0.15.
    prod: the region's year-to-year swing, ±10% (a typical spread of state average yields between years).
@@ -726,14 +788,26 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
+    // plots scored out at the pre-harvest inspection, then filled by Yates's estimate
+    const gone = [], whyP = Object.keys(PLOT.why);
+    if (r >= 2) for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) if (rnd() < PLOT.lose) gone.push([i, k, whyP[Math.floor(rnd() * whyP.length)]]);
+    if (gone.length) {
+      const perEntry = all.map(() => 0), perBlock = Array.from({ length: r }, () => 0);
+      for (const [i, k] of gone) { perEntry[i]++; perBlock[k]++; }
+      // nothing left to estimate from: too many holes, one entry or one block wholly gone, or no error left
+      if (gone.length > Math.max(2, PLOT.maxShare * g * r) || perEntry.some(n => n >= r) || perBlock.some(n => n >= g)
+        || (g - 1) * (r - 1) - gone.length < 1) E.drop = 'plots';
+      else { fillMissing(y.map(row => row[e]), gone.map(([i, k]) => [i, k]), g, r); E.gone = gone.map(([i, k, w]) => ({ i, k, why: w })); }
+    }
     // lost before harvest, or too noisy to use
     const why = ['hail', 'flood', 'deer'];
-    if (rnd() < DROP.lost) E.drop = why[Math.floor(rnd() * why.length)];
+    if (E.drop) { /* already gone */ }
+    else if (rnd() < DROP.lost) E.drop = why[Math.floor(rnd() * why.length)];
     else {
       const cm = all.map((_, i) => mean(y[i][e])), bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
       const gmE = mean(cm);
       let sse = 0; for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) sse += (y[i][e][k] - cm[i] - bm[k] + gmE) ** 2;
-      const df = (g - 1) * (r - 1), cv = df > 0 && gmE > 0 ? 100 * Math.sqrt(sse / df) / gmE : 0;
+      const df = (g - 1) * (r - 1) - (E.gone ? E.gone.length : 0), cv = df > 0 && gmE > 0 ? 100 * Math.sqrt(sse / df) / gmE : 0;
       if (cv > DROP.badCv) E.drop = 'cv';
     }
   });
@@ -765,7 +839,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, plan: kept.map(e => plan[e]) });
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, plan: kept.map(e => plan[e]),
+      gone: kept.map(e => envs[e].gone || null) });
   r2.dropped = dropped;
   r2.nursery = nursery;
   r2.deployed = deployed || 0;
@@ -843,18 +918,22 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
   const em = envs.map((_, e) => mean(cell.map(c => c[e])));            // environment means
   const gm = mean(em), entryMean = cell.map(mean);
   // pooled within-environment error (randomized complete block: entries × blocks residual)
+  /* A plot filled by Yates's estimate carries no information of its own, so the error gives up one degree of
+     freedom for each one (Yates 1933; the same rule is in every randomized complete block course note). */
+  const filled = e => (agro && agro.gone && agro.gone[e] ? agro.gone[e].length : 0);
   let sse = 0, dfe = 0;
   envs.forEach((_, e) => {
     const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
     for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) sse += (y[i][e][k] - cell[i][e] - bm[k] + em[e]) ** 2;
-    dfe += (g - 1) * (r - 1);
+    dfe += (g - 1) * (r - 1) - filled(e);
   });
   const mse = dfe ? sse / dfe : null;
   const envCv = envs.map((_, e) => {
     if (r < 2) return null;
     const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
     let s = 0; for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) s += (y[i][e][k] - cell[i][e] - bm[k] + em[e]) ** 2;
-    return 100 * Math.sqrt(s / ((g - 1) * (r - 1))) / em[e];
+    const df = (g - 1) * (r - 1) - filled(e);
+    return df > 0 ? 100 * Math.sqrt(s / df) / em[e] : null;
   });
   // heritability and its variance components: on the player's lines alone when there are 3 or more (checks are
   // chosen to be different, so including them inflates it), otherwise on every entry
@@ -1013,9 +1092,12 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     let ssC = 0;
     envs.forEach((_, e) => { for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) ssC += (y[i][e][k] - cell[i][e]) ** 2; });
     const dfC = E * g * (r - 1), mseC = dfC ? ssC / dfC : null;
+    /* df is carried out with the figure because the efficiency is a ratio of two mean squares: with few degrees
+       of freedom behind the error a single trial's ratio can come out absurd, and the report says so rather than
+       print it as though it meant something. */
     if (mseC && mse > 0) blk = {
       cv: r2(100 * Math.sqrt(mse) / gm), cvNo: r2(100 * Math.sqrt(mseC) / gm),
-      eff: r2(mseC / mse), cut: Math.round(100 * (1 - mse / mseC)),
+      eff: r2(mseC / mse), cut: Math.round(100 * (1 - mse / mseC)), df: dfe,
     };
   }
   /* The field itself: what a nearest-neighbour adjustment would recover. Papadakis (1937): give every plot the
@@ -1109,8 +1191,21 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       }
     }
   }
+  /* the plots scored out and filled: how many, where, why, and what share of the error's degrees of freedom
+     they cost, which is the only price the trial pays that can be put in a figure */
+  let misses = null;
+  if (agro && agro.gone && agro.gone.some(a => a && a.length)) {
+    const n = agro.gone.reduce((t, a) => t + (a ? a.length : 0), 0);
+    const why = {}; agro.gone.forEach(a => (a || []).forEach(h => { why[h.why] = (why[h.why] || 0) + 1; }));
+    const ents = new Set(); agro.gone.forEach(a => (a || []).forEach(h => ents.add(all[h.i].id)));
+    misses = { n, plots: g * r * E, envs: agro.gone.filter(a => a && a.length).length, of: E,
+      why: Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ why: k, n: v })),
+      entries: [...ents], df: dfe, dfFull: dfe + n,
+      pct: dfe + n > 0 ? Math.round(1000 * n / (dfe + n)) / 10 : null };
+  }
   const ckWins = envs.map((_, e) => cell[ck][e]);
   return {
+    misses,
     crop, stage, at: Date.now(), matWord: agro ? AGRO.word[crop] || 'maturity' : null,
     years: years.map(Y => ({ wet: r2(Y.wet), prod: r3(Y.prod) })),
     envs: envs.map((v, e) => ({ loc: v.loc, year: v.year, farm: v.farm == null ? null : v.farm, wet: r2(v.wet), P: r2(v.P), race: v.race, prev: v.prev, mean: r2(em[e]), cv: envCv[e] == null ? null : r2(envCv[e]), win: winners[e], lod: agro && agro.lg ? Math.round(10 * mean(agro.lg.map(row => mean(row[e])))) / 10 : null, q: agro && agro.qt ? Math.round(100 * mean(agro.qt.map(row => mean(row[e])))) / 100 : null })),

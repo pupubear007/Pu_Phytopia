@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -128,6 +128,22 @@ for (const crop of Object.keys(FIELD)) {
           `; the worst single trial's efficiency is ${Math.min(...ib.map(v => v.eff)).toFixed(2)}, which can fall below 1 because the finer blocks spend degrees of freedom`;
       })(),
       (() => {
+        const m = res.map(r => r.misses).filter(Boolean);
+        const binned = res.filter(r => (r.dropped || []).some(d => d.why === 'plots')).length;
+        if (!m.length) return `plots scored out: none in ${res.length} trials` + (res[0].reps < 2 ? ', and in a strip trial a lost strip takes the farm' : '');
+        /* Every plot filled costs one degree of freedom, so the share of the error's degrees of freedom given up
+           is the price of the holes. It is small in a big trial and large in a small one: a preliminary trial of
+           five entries in two replications at two locations has eight error degrees of freedom, so one hole is an
+           eighth of them, which is the point. The error's own CV must stay in the same range as a trial with no
+           holes, because the estimate is fitted and must not blow the error up. */
+        const plots = res.reduce((t, r) => t + r.entries.length * r.reps * r.envs.length, 0);
+        const rate = 100 * m.reduce((t, v) => t + v.n, 0) / plots;
+        return want('plots scored out and filled (% of the plots kept)', rate, 0, 1 + 100 * PLOT.lose) + '; ' +
+          want("of the error's degrees of freedom, the share given up by the trials that lost a plot (%)", mean(m.map(v => v.pct)), 0, 40) + '; ' +
+          want('CV of the trials that lost a plot (%)', mean(res.filter(r => r.misses).map(r => r.envs.map(e => e.cv).filter(v => v != null)).filter(a => a.length).map(mean)), 3, 15) +
+          `; ${(100 * m.length / res.length).toFixed(0)}% of trials lost at least one plot, and ${(100 * binned / res.length).toFixed(0)}% dropped an environment for too many`;
+      })(),
+      (() => {
         const bk = res.map(r => r.blk).filter(Boolean);
         if (!bk.length) return 'the field: one replication, so blocking cannot be weighed';
         /* The neighbour adjustment needs a block of at least NN.minPlots, which the few test entries above do
@@ -139,7 +155,11 @@ for (const crop of Object.keys(FIELD)) {
           from = 'a run of six lines'; nn = [];
           for (let t = 0; t < Math.min(N, 200); t++) { const x = runFieldTrial(crop, st, wide, rnd); if (x.nn) nn.push(x.nn); }
         }
-        return want('the field: blocking is worth this many times the precision', mean(bk.map(v => v.eff)), 1.1, 6) + '; ' +
+        /* The relative efficiency is a ratio of two mean squares, so in a trial with few error degrees of
+           freedom the tail runs long: the median is the figure to hold to a range, with the largest single
+           trial printed beside it, the same way the finer blocks are checked above. */
+        return want('the field: blocking is worth this many times the precision (median)', q(bk.map(v => v.eff), 0.5), 1.1, 6) +
+          `, at most ${Math.max(...bk.map(v => v.eff)).toFixed(1)} in a single trial` + '; ' +
           want('CV with the blocks (%)', mean(bk.map(v => v.cv)), 3, 15) +
           `, without them ${mean(bk.map(v => v.cvNo)).toFixed(1)}%, so blocking cuts the error by ${mean(bk.map(v => v.cut)).toFixed(0)}%` +
           (nn.length ? `; from ${from}, ` + want('the neighbour adjustment\'s slope (near zero)', mean(nn.map(v => v.b)), -0.2, 0.4) + ' and ' +
