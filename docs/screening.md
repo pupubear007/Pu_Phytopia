@@ -539,6 +539,39 @@ environment. Tapping a heading opens it.
   and the ratio 2.0 to 2.5, while at 2000 trials the base settled at 10.2% and the ratio at 2.1 to 2.2. The
   test now holds the difference in percentage points, which does not divide by a small number, and keeps the
   ratio beside it with a looser range and the reason written down.
+- **Choosing on more than yield**: round 38 said what a round of selection is worth in yield; this says what
+  choosing on yield alone does to everything else. The lines that top a yield trial are not an average sample of
+  the trial in any other trait, and in this game lodging travels with yield: a plant's tendency to fall over
+  rises with its yield alleles, the way a taller, heavier crop really does, so a group picked on yield lodges
+  more than the player's own average. The panel now says so under the choice, measuring each trait against the
+  player's other lines rather than against the yield check, because that is what the choosing moved. Against the
+  check these would read backwards in lodging, since the yield check carries all six yield alleles and so lodges
+  more than the average entry.
+  The same trial also answers what the other two standard ways of choosing would have picked. Independent
+  culling levels drop anything that fails a standard whatever else it does, which here is a line already marked
+  against the release committee's reservations (lodging, maturity, quality, the nursery reading), and then take
+  the best of what is left on yield. A selection index adds the traits into one score, which here is what the
+  line is worth to the grower in dollars a hectare, with the real grain and root prices of round 31 as the
+  weights rather than weights of mine. Where nobody pays for the crop's quality, as in soybean and carrot, the
+  index is the same as yield and only the committee's standards hold anything else up, which the panel says.
+  Hazel and Lush compared the three in "The efficiency of three methods of selection" (Journal of Heredity,
+  1942, pages 393-399) and found the index the most efficient, independent culling levels in the middle and one
+  trait at a time the least. For traits that matter equally and travel separately the index is the square root
+  of their number as efficient as one at a time, so about 1.41 times for two and 3.16 for ten, and the gain in
+  any one trait is only one over that square root of what selecting on it alone would give: the trade the player
+  sees, the index giving up some yield to keep the rest.
+  No new numbers: the standards, the prices and the trial's readings are the ones already in the game.
+  The check is the field trial test. The correlated response in lodging measures 0.15 to 0.23 of a point in
+  soybean and 0.09 to 0.14 in the two better wheat trials, well under the one point that counts against a line,
+  and it washes out to about zero in the wheat preliminary and strip trials, the two with the least precision,
+  where a line more often tops the trial by resisting the rust, or by the noise, than by carrying more yield
+  alleles. A correlated response only comes through as far as the trial ranks the lines rather than the fields,
+  the same heritability round 38 applies to the direct response. The test also counts, in every single trial,
+  the trials that break any of the orderings that have to hold: the yield group cannot be beaten on yield, the
+  index group cannot be beaten on value, the group with nothing marked against it carries no reservation and
+  cannot beat the yield group on yield, and where no one pays for quality the index group is the yield group.
+  Those gaps are printed rather than held to a range, because with a group of one line they are ratios of two
+  small numbers, which round 38 showed to be noisy.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

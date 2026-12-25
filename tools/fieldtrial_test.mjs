@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -160,6 +160,45 @@ for (const crop of Object.keys(FIELD)) {
         return want('selection: what came back, against the breeder\'s equation', mP === 0 ? 1 : mR / mP, 0.6, 1.5) + '; ' +
           want('and against the raw lead, which it should not beat by much', mS === 0 ? 1 : mR / mS, 0.4, 1.3) +
           `; lead ${mS.toFixed(3)}, predicted ${mP.toFixed(3)}, came back ${mR.toFixed(3)} t/ha over ${S.length} rounds of picking ${half} of ${entries.length}`;
+      })(),
+      (() => {
+        /* Choosing on more than yield. Three ways of choosing are read off the same trial: the best on yield,
+           the best on yield among the lines with nothing marked against them (independent culling levels), and
+           the best on what each is worth to the grower (an index with real prices as its weights).
+           Two things are checked. First, the size of the correlated response in lodging, which stays well under
+           the one committee point that counts against a line. It pulls upward because a plant's tendency to fall
+           over rises with its yield alleles, and measures 0.15 to 0.23 of a point in soybean and 0.09 to 0.14 in
+           the two better wheat trials, but it washes out to about zero in the wheat preliminary and strip trials,
+           which are the two with the least precision and where a line more often tops the trial by resisting the
+           rust, or by the noise, than by carrying more yield alleles. So the floor is set just below zero: a
+           correlated response only comes through as far as the trial ranks the lines rather than the fields,
+           which is the same heritability that round 38 applies to the direct response. Second, the three orderings that have to hold in
+           every single trial, as counts of trials that break them: the yield group cannot be beaten on yield,
+           the value group cannot be beaten on value, the clear group carries no reservation and cannot beat the
+           yield group on yield, and where no one pays for the crop's quality the value group has to be the
+           yield group. The sizes of the gaps are printed rather than ranged, because with a group of one line
+           they are ratios of two small numbers, which round 38 showed to be noisy. */
+        const half = Math.max(1, Math.floor(entries.length / 2));
+        if (entries.length < 2) return 'choosing: too few lines to choose between';
+        const lod = [], dY = [], dV = [];
+        let runs = 0, breaks = 0, shortn = 0;
+        for (let t = 0; t < Math.min(N, 120); t++) {
+          const r = res[t % res.length] || res[0]; if (!r || !r.entries) continue;
+          const w = chooseWays(crop, r, half); if (!w) continue;
+          runs++;
+          const by = k => w.ways.find(x => x.key === k), Y = by('yield'), V = by('value'), K = by('clear');
+          if (!Y || !V || !K) continue;
+          if (Y.lodge != null) lod.push(Y.lodge);
+          dY.push(Y.lead - V.lead); dV.push(V.value - Y.value);
+          if (K.short) shortn++;
+          if (V.lead > Y.lead + 1e-9 || Y.value > V.value + 1e-9 || K.flags > 0
+            || (!K.short && K.lead > Y.lead + 1e-9)
+            || (!QPAY[crop] && !(V.ids.length === Y.ids.length && V.ids.every(id => Y.ids.includes(id))))) breaks++;
+        }
+        if (!runs) return 'choosing: no trial gave a group to choose from';
+        const say = `; the score gives up ${mean(dY).toFixed(3)} t/ha of the lead to gain $${mean(dV).toFixed(0)} a hectare, picking ${half} of ${entries.length}${shortn ? `, and the culling levels left too few lines to pick from in ${shortn} of ${runs} trials` : ''}`;
+        return (lod.length ? want('choosing on yield also moves lodging, points', mean(lod), -0.05, 0.5) + '; ' : '')
+          + want('trials where one of the three orderings broke', breaks, 0, 0) + say;
       })(),
       (() => {
         /* Which locations, not only how many. The same lines are run at the three locations where this crop's

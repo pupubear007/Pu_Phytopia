@@ -1360,6 +1360,66 @@ export function selectGain(rep, ids) {
     h2: h2 == null ? null : r2(h2), pred: pred == null ? null : r3(pred), predPct: pred == null ? null : asPct(pred) };
 }
 
+/* Choosing on more than yield. Round 38 said what a round of selection is worth in yield; this one says what
+   choosing on yield alone does to everything else. The lines that top a yield trial are not a random sample of
+   the trial in any other trait, so a group picked on yield carries whatever travels with it, and in this game
+   lodging does travel with it: a plant's tendency to fall over rises with its yield alleles (AGRO.lodge.perY),
+   the way a taller, heavier crop really does, so the best yielders lodge more than the trial's average. The
+   release committee's own standards (STD, and the quality floor) are already marked against each line as
+   e.flags, and what a line is worth to the grower is already priced in dollars a hectare by worth(), so the
+   three ways of choosing that the literature compares can all be read off this one trial.
+   Those three are the standard ones. Tandem selection takes one trait at a time, which here is yield alone.
+   Independent culling levels throw out anything that fails a standard whatever else it does, then take the best
+   of what is left on yield. A selection index adds the traits into one score and ranks on that, which here is
+   the dollar value, with real grain and root prices (PRICE, QPAY) as the weights rather than weights of mine.
+   Hazel and Lush, "The efficiency of three methods of selection" (Journal of Heredity, 1942, pages 393-399),
+   compared them and found the index the most efficient, independent culling levels in the middle and tandem the
+   least, and gave the size of it for traits that are equally important and uncorrelated: an index is the square
+   root of the number of traits as efficient as tandem selection, so about 1.41 times for two traits and 3.16 for
+   ten, and the gain in any one trait under an index is only one over that square root of what selecting on that
+   trait alone would give. Looked up 2026-12-25. That last part is the trade the player sees here: choosing on
+   value gives up some yield to keep the rest.
+   chooseWays(crop, rep, n, yours) picks n of the player's lines each way, and the player's own group too when
+   their ids are passed, and gives for each group its yield differential, its lodging, maturity and quality
+   differences, what it is worth in dollars a hectare, and how many of the chosen carry a reservation. No new numbers: the standards, the prices and the
+   trial's readings are the ones already in the game. The check is the field trial test, which holds the three
+   groups against each other over many trials. */
+export function chooseWays(crop, rep, n, yours = null) {
+  if (!rep || !rep.entries || !(n > 0)) return null;
+  const ck = rep.entries.find(e => e.role === 'yield') || rep.entries[0];
+  const pool = rep.entries.filter(e => !e.role);
+  if (!ck || !pool.length) return null;
+  const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  const take = Math.min(n, pool.length);
+  const val = e => { const w = worth(crop, e.mean - ck.mean, e.q, ck.q); return w ? w.total : e.mean - ck.mean };
+  const byMean = [...pool].sort((a, b) => b.mean - a.mean);
+  const clear = byMean.filter(e => !e.flags || !e.flags.length);
+  /* Every difference here is against the player's own lines, not against the check, because that is what the
+     choosing moved: the same selection differential round 38 shrinks by the heritability, read in each trait.
+     Measured against the check these would read backwards in lodging, since the yield check carries all six
+     yield alleles and so lodges more than the average entry. */
+  const poolMean = k => { const v = pool.filter(e => e[k] != null).map(e => e[k]); return v.length === pool.length && v.length ? mean(v) : null };
+  const group = ids => {
+    const es = pool.filter(e => ids.includes(e.id));
+    const diff = k => { const b = poolMean(k); const v = es.filter(e => e[k] != null).map(e => e[k]); return b == null || v.length !== es.length || !v.length ? null : r2(mean(v) - b) };
+    const dY = mean(es.map(e => e.mean)) - mean(pool.map(e => e.mean));
+    return { ids, n: es.length,
+      lead: r3(dY), leadPct: ck.mean > 0 ? r2(100 * dY / ck.mean) : null,
+      lodge: diff('lod'), mat: diff('mat'), q: diff('q'),
+      value: r2(mean(es.map(val)) - mean(pool.map(val))),
+      flags: es.filter(e => e.flags && e.flags.length).length };
+  };
+  const ways = [
+    ...(yours && yours.length ? [{ key: 'yours', ...group(pool.filter(e => yours.includes(e.id)).map(e => e.id)) }] : []),
+    { key: 'yield', ...group(byMean.slice(0, take).map(e => e.id)) },
+    { key: 'clear', ...group(clear.slice(0, take).map(e => e.id)), short: clear.length < take, of: clear.length },
+    { key: 'value', ...group([...pool].sort((a, b) => val(b) - val(a)).slice(0, take).map(e => e.id)) },
+  ].filter(w => w.n > 0);
+  const first = ways.find(w => w.key === (yours && yours.length ? 'yours' : 'yield')) || ways[0];
+  const same = ways.every(w => w.ids.length === first.ids.length && w.ids.every(id => first.ids.includes(id)));
+  return { n: take, of: pool.length, paid: !!QPAY[crop], ways, same };
+}
+
 export function stagePredict(records) {
   const out = [];
   const meanOf = (a, st) => { const v = a.filter(x => x.stage === st).map(x => x.pct); return v.length ? mean(v) : null };
