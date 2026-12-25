@@ -460,6 +460,31 @@ environment. Tapping a heading opens it.
   loss of plots does not cause it (with the loss switched off the median is 1.32 and the largest 32). Two fixes:
   the test now holds the median rather than the mean, as the finer blocks already did, and the report says the
   figure is a direction rather than a measurement when fewer than 10 degrees of freedom stand behind it.
+- **How big to build the trial**: until now the stage decided the trial's size and the player only chose which
+  lines went into it. A real programme decides the size too, and the two ways of growing a trial are not worth
+  the same. Before planting, the player now picks one of three shapes: the stage as planned, one more location,
+  or one more replication. Both of the larger ones cost one more seed packet of every entry, so the choice is
+  paid for out of a resource the game already counts; the wider one also costs a location.
+  One new number, a guess: $400 for a location-season, before a single plot is sown. It stands for the land, the
+  travel, sowing and harvesting the site, and the cooperator's time, none of which a programme pays twice for
+  putting more plots in a field it already runs. At $400 it is the price of 16 plots, so a 24-plot site's
+  overhead is about two fifths of its bill, which is why a programme thinks hard before adding a location and
+  not before adding a row of plots. Range of use $100 to $2,000.
+  Why it matters, and the lesson the panel states: a location adds an environment, which cuts both the plot
+  error and the genotype-by-environment part of an entry's error; a replication cuts only the plot error at the
+  locations already in the trial, and cannot touch the interaction at all. The least significant difference of a
+  trial run over several environments is built on the genotype-by-environment mean square, so a replication
+  barely moves it. Measured over the test runs: the wider trial brings the figure to 0.66 to 0.87 of the plain
+  trial's, while the deeper one sits at 0.74 to 1.05 of it, mostly within a per cent or two. Where the trial has
+  at least four environments the wider also beats the deeper, at 0.83 to 1.00 of it; below that the trial is too
+  small for the comparison to settle and the test prints it without holding it to a range.
+  So the choice is a real one rather than a dominant option. At the advanced stage the wider trial buys a
+  clearly smaller difference and costs more, while at the preliminary stage, with one year and few environments,
+  the two come out close and the replication is the cheaper, because it opens no new ground. At the elite stage
+  there is no wider trial to buy: every location is already in it, which is itself worth meeting.
+  The strip stage keeps its shape, because a grower's field is not the programme's to divide. The check is the
+  field trial test, which runs each shape and holds each of those three comparisons to a range.
+  The trial report's cost paragraph now also names what the location-seasons cost, so the two screens agree.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -126,6 +126,33 @@ for (const crop of Object.keys(FIELD)) {
           `, against ${mean(ib.map(v => v.cv)).toFixed(1)}% on the complete blocks; ${ib[0].blocks} blocks of ${ib[0].size.join(' and ')} plots` + '; ' +
           want('how far the fitted entry means move (% of the trial mean)', 100 * mean(ib.map(v => v.move / v.gm)), 0, 6) +
           `; the worst single trial's efficiency is ${Math.min(...ib.map(v => v.eff)).toFixed(2)}, which can fall below 1 because the finer blocks spend degrees of freedom`;
+      })(),
+      (() => {
+        const SH = trialShapes(st, res[0].entries.length);
+        if (!SH) return 'shapes: a strip trial keeps its shape, because a farm\'s field is not the programme\'s to divide';
+        /* Run each shape the player can buy. A location adds an environment, a replication does not, and the
+           least significant difference of a trial over several environments rests on the genotype-by-environment
+           mean square, which a replication touches only through the plot error inside it. So the wider trial
+           should cut the figure clearly while the deeper one barely moves it, and where there are enough
+           environments to compare at all, the wider should also come out at or below the deeper. */
+        const got = SH.map(o => {
+          const L = [];
+          for (let t = 0; t < Math.min(N, 150); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, 0, o); if (x.lsd != null) L.push(x.lsd); }
+          return { o, lsd: L.length ? q(L, 0.5) : null };
+        });
+        const plan = got[0], wide = got.find(x => x.o.key === 'wide'), deep = got.find(x => x.o.key === 'deep');
+        if (!plan.lsd) return 'shapes: too few entries for a least significant difference, so the shapes cannot be compared';
+        const cash = v => '$' + v.toLocaleString('en-US');
+        const parts = [];
+        if (wide && wide.lsd) parts.push(want('shapes: the wider trial\'s least significant difference, against the plain one', wide.lsd / plan.lsd, 0.5, 1) + ` (${cash(wide.o.cost)} against ${cash(plan.o.cost)})`);
+        else parts.push(`shapes: no wider trial at this stage, because all ${SH[0].locs} locations are already in it`);
+        if (deep && deep.lsd) parts.push(want('the deeper trial against the plain one (it should barely move)', deep.lsd / plan.lsd, 0.7, 1.15) + ` (${cash(deep.o.cost)})`);
+        if (wide && deep && wide.lsd && deep.lsd) {
+          const big = plan.o.envs >= 4;
+          parts.push(big ? want('the wider trial against the deeper one (1 or below: the location is worth at least the replication)', wide.lsd / deep.lsd, 0.7, 1.02)
+            : `the wider against the deeper is ${(wide.lsd / deep.lsd).toFixed(2)}, not held to a range: ${plan.o.envs} environments and ${res[0].entries.length} entries are too few for the comparison to settle`);
+        }
+        return parts.join('; ') + '; ' + got.map(x => `${x.o.key} ${x.o.locs}x${x.o.reps} ${x.lsd == null ? 'no LSD' : x.lsd.toFixed(3)}`).join(', ');
       })(),
       (() => {
         const m = res.map(r => r.misses).filter(Boolean);

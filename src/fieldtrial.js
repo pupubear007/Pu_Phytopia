@@ -555,7 +555,38 @@ export function worth(crop, dYield, q = null, qCk = null) {
    than a real program's, whose preliminary trial alone holds hundreds of lines, so the plot bill here is a small
    fraction of that; what carries over is the shape of the answer, which is that a variety grown over a district
    repays its testing many times in its first season. */
-export const COST = { plot: 25, strip: 75 };
+export const COST = { plot: 25, strip: 75, site: 400 };
+
+/* site 400: what one location costs for one season before a single plot is sown. A guess. It stands for the land,
+   the travel, sowing and harvesting the site, and the cooperator's time, none of which a programme pays twice for
+   putting more plots in the same field. At $400 it is the price of 16 plots, so a 24-plot site's overhead is
+   about two fifths of its bill, which is why a programme thinks hard before adding a location and not before
+   adding a row of plots at one it already runs. Range of use $100 to $2,000. The check is the field trial test,
+   which prints what a location costs against what a replication costs at the same trial.
+   The shapes a trial can be run in. A programme does not simply accept the design on the page: it decides how
+   many locations and how many replications to pay for, and the two are not worth the same. Adding a location
+   adds environments, which cuts both the genotype-by-environment term and the plot error of an entry's mean;
+   adding a replication cuts only the plot error, and cannot touch the interaction at all. That is the standard
+   result behind every allocation study, and it is why real programmes run many locations at two or three
+   replications rather than few locations at six.
+   wide: one more location, at the same replications. Only where the crop has a location left to use.
+   deep: one more replication, at the same locations.
+   Both add plots, so both cost one more seed packet of every entry; the wider one also costs a site.
+   Range of use: every crop and every stage but the on-farm strips, whose shape is the grower's field.
+   The check is the field trial test, which runs each shape and holds the standard error of an entry mean, so
+   that the wider trial comes out at or below the deeper one. */
+export function trialShapes(stage, entries = 1) {
+  const S = STAGES[stage]; if (!S || S.strip) return null;
+  const out = [{ key: 'plan', locs: S.locs, reps: S.reps, seed: S.seed }];
+  if (S.locs < LOCATIONS.length) out.push({ key: 'wide', locs: S.locs + 1, reps: S.reps, seed: S.seed + 1 });
+  out.push({ key: 'deep', locs: S.locs, reps: S.reps + 1, seed: S.seed + 1 });
+  // plots is one entry's plots; the bill is every entry's plots plus a site charge for each location-season
+  return out.map(o => {
+    const envs = o.locs * S.years, plots = envs * o.reps;
+    return { ...o, envs, plots, allPlots: plots * entries,
+      cost: plots * entries * COST.plot + envs * COST.site };
+  });
+}
 
 /* What one line's own plots cost in a trial, and what the whole trial cost. entries is how many entries share it;
    envs and reps default to the stage's own design. */
@@ -565,7 +596,10 @@ export function trialCost(stage, entries = 1, envs = null, reps = null) {
   const r = reps == null ? S.reps : reps;
   const per = S.strip ? COST.strip : COST.plot;
   const each = n * r * per;
-  return { plots: n * r, per, each, entries, total: each * entries, strip: !!S.strip };
+  // sites: the location-seasons the trial runs on, each carrying COST.site before any plot is sown
+  const sites = S.strip ? 0 : n;
+  return { plots: n * r, per, each, entries, total: each * entries, strip: !!S.strip,
+    sites, siteCost: sites * COST.site, whole: each * entries + sites * COST.site };
 }
 
 /* What it costs in plots to carry one line through every stage, at the trial sizes the game uses. */
@@ -723,7 +757,7 @@ export function fieldChecks(crop) {
 /* Run a trial.
    entries: [{id, line}] where line is {how, a, b} as in breed.js (the player's lines; checks are added here).
    Returns the analysed result; the plots themselves are not kept. */
-export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = null, deployed = 0) {
+export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = null, deployed = 0, shape = null) {
   const F = FIELD[crop], S = STAGES[stage], d = DIS[crop], C = CROP_INFO[crop];
   if (!F || !S) return null;
   /* own: a variety the player has already released, grown in the trial as a third check. Programs swap their
@@ -731,7 +765,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const all = [...fieldChecks(crop).map(c => ({ id: c.id, role: c.role, line: { how: 'pure', a: BASE_SEEDS[c.id].g } })),
     ...(own && own.line ? [{ id: own.id, role: 'own', line: own.line }] : []),
     ...entries.slice(0, MAX_ENTRIES).map(e => ({ id: e.id, role: null, line: e.line }))];
-  const g = all.length, locs = LOCATIONS.slice(0, S.locs), r = S.reps;
+  /* shape: the locations and replications the player paid for, from trialShapes. The stage's own design is the
+     default, and a strip trial keeps its shape, because a farm's field is not the programme's to divide. */
+  const nLoc = shape && !S.strip ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
+  const nRep = shape && !S.strip ? Math.max(1, shape.reps) : S.reps;
+  const g = all.length, locs = LOCATIONS.slice(0, nLoc), r = nRep;
   const ckG = BASE_SEEDS[fieldChecks(crop)[0].id].g, checkMult = phenotype(crop, ckG).yieldMult, ckY = yieldScore(ckG), ckMat = matOf(crop, ckG, ckY);
   const lodges = AGRO.lodge.crops.includes(crop), hasMat = AGRO.mat[crop] != null, Q = QUALITY[crop];
   const years = Array.from({ length: S.years }, () => drawYear(rnd));
