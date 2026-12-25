@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -6387,7 +6387,7 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
    interaction). The model and its numbers are in src/fieldtrial.js; tools/fieldtrial_test.mjs checks them. */
 HH_NOTES.field=['Field trials','田間試驗','A line that looks good in one field may not hold up elsewhere. Breeders grow lines at several locations for several years, in blocks with the check varieties, and advance a line only when it beats the check by more than the least significant difference (LSD) across all of them.','在一塊田表現好的品系，到別的地方不一定撐得住。育種家會把品系種在好幾個地點、試好幾年，和對照品種一起分區集排列，只有在所有環境平均起來比對照高出最小顯著差（LSD）以上，才會讓它晉級。'];
 HH_NOTE_ORDER.splice(HH_NOTE_ORDER.indexOf('trial')+1,0,'field');
-const FT={crop:null,stage:'pyt',sel:new Set()};
+const FT={crop:null,stage:'pyt',sel:new Set(),shape:'plan'};
 const ftKeep=fn=>{const st=BWI.scrollTop;fn();drawBwInv();BWI.scrollTop=st};
 const ftLines=crop=>hhLineIds().filter(id=>id.startsWith('ln')&&hhLineOf(id).crop===crop);
 const ftCrops=()=>Object.keys(FIELD).filter(c=>ftLines(c).length);
@@ -6395,16 +6395,18 @@ const ftCrops=()=>Object.keys(FIELD).filter(c=>ftLines(c).length);
    elite trial only after an advanced one. It may repeat a stage as often as you like. */
 function ftStageOk(id,stage){const i=FT_STAGE_ORDER.indexOf(stage);if(i<=0)return true;
  return ((HH.fth||{})[id]||[]).some(x=>FT_STAGE_ORDER.indexOf(x.stage)>=i-1)}
-function hhFieldTrial(crop,stage,ids){const S=FT_STAGES[stage],T=hhT;if(!S||!ids.length)return;
+function hhFieldTrial(crop,stage,ids,shapeKey){const S=FT_STAGES[stage],T=hhT;if(!S||!ids.length)return;
+ // the shape the player paid for: the stage's own design, one more location, or one more replication
+ const SH=(ftShapes(stage,ids.length)||[]).find(o=>o.key===shapeKey)||null;
  const notYet=ids.filter(id=>!ftStageOk(id,stage));
  if(notYet.length){const prev=FT_STAGES[FT_STAGE_ORDER[FT_STAGE_ORDER.indexOf(stage)-1]];
   bwNote(T(`${notYet.map(id=>bwName(id)).join(', ')} must go through the ${prev.en.toLowerCase()} first`,`${notYet.map(id=>bwName(id)).join('、')} 要先做過${prev.zh}`));return}
- ids=ids.slice(0,FT_MAX);const need=ids.map(id=>[id,S.seed]);if(!hhHas(need)){bwNote(T(`Each line needs ${S.seed} seed packet${S.seed>1?'s':''} for this trial`,`這個試驗每個品系要 ${S.seed} 包種子`));return}if(!hhAtBench())return;hhTake(need);
+ ids=ids.slice(0,FT_MAX);const sd=SH?SH.seed:S.seed;const need=ids.map(id=>[id,sd]);if(!hhHas(need)){bwNote(T(`Each line needs ${sd} seed packet${sd>1?'s':''} for this trial`,`這個試驗每個品系要 ${sd} 包種子`));return}if(!hhAtBench())return;hhTake(need);
  // the newest variety you released of this crop joins the trial as a check, as a program swaps in its own latest release
  const rel=HH.lines.filter(L=>L.rel&&L.crop===crop&&!ids.includes('ln'+L.n)).pop();
  // every variety you have released that carries the R gene makes the pathogen population shift against it
  const deployed=HH.lines.filter(L=>L.rel&&L.crop===crop&&phenotype(crop,L.a).hasR).length;
- const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})),undefined,rel?{id:'ln'+rel.n,line:rel}:null,deployed);if(!r)return;
+ const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})),undefined,rel?{id:'ln'+rel.n,line:rel}:null,deployed,SH);if(!r)return;
  HH.met.unshift(r);if(HH.met.length>6)HH.met.length=6;HH.bst.field=(HH.bst.field||0)+1;
  // each line's record across trials, kept apart from the last 6 full reports (12 trials per line at most)
  if(!HH.fth)HH.fth={};for(const e of r.entries){if(e.role)continue;const c=ftCall(r,e),a=HH.fth[e.id]||(HH.fth[e.id]=[]);
@@ -6591,7 +6593,7 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
    p(T('Lodging, maturity and the disease rating stay out of these figures, though all three cost a grower money, because what they cost depends on the season and the farm.','倒伏、熟期和病害評分沒有算進這些數字，雖然三者都會讓農民損失，因為損失多少要看年份和農場。'));
    // the other side of the ledger: what the plots cost, and the ground a variety has to cover to repay them
    {const TC=ftTrialCost(r.stage,r.entries.length,r.envs.length,r.reps),LC=ftLadderCost(),dol=v=>'$'+Math.round(v).toLocaleString('en-US');
-    p(T(`This trial was ${TC.plots} ${TC.strip?'strips':'plots'} for each entry and ${(TC.plots*TC.entries).toLocaleString('en-US')} in all, which at ${dol(TC.per)} a ${TC.strip?'strip':'plot'} comes to ${dol(TC.total)}, or ${dol(TC.each)} for each entry. Carrying one line through all four stages costs ${dol(LC.total)}: ${FT_STAGE_ORDER.map(st=>T(`${dol(LC.by[st])} in the ${FT_STAGES[st].en.toLowerCase()}`,`${FT_STAGES[st].zh} ${dol(LC.by[st])}`)).reduce((acc,v,i,ar)=>i===0?v:i===ar.length-1?acc+T(' and ','、')+v:acc+T(', ','、')+v,'')}. That counts the plots alone: the seed, the sowing, the season's care, the harvest pass and the weighing. Salaries, land, buildings, the crossing and the laboratory are all on top.`,`這個試驗每個參試品系 ${TC.plots} 個${TC.strip?'條區':'小區'}，全部 ${(TC.plots*TC.entries).toLocaleString('en-US')} 個，以每${TC.strip?'條區':'小區'} ${dol(TC.per)} 計算，共 ${dol(TC.total)}，每個參試品系 ${dol(TC.each)}。把一個品系帶過全部四個階段要 ${dol(LC.total)}：${FT_STAGE_ORDER.map(st=>T(`${dol(LC.by[st])} in the ${FT_STAGES[st].en.toLowerCase()}`,`${FT_STAGES[st].zh} ${dol(LC.by[st])}`)).join(T(', ','、'))}。這只算小區本身：種子、播種、整季的照顧、收穫和秤重。人事、土地、建物、雜交和實驗室都還沒算進去。`),'bwiGuide');
+    p(T(`This trial was ${TC.plots} ${TC.strip?'strips':'plots'} for each entry and ${(TC.plots*TC.entries).toLocaleString('en-US')} in all, which at ${dol(TC.per)} a ${TC.strip?'strip':'plot'} comes to ${dol(TC.total)}, or ${dol(TC.each)} for each entry. Carrying one line through all four stages costs ${dol(LC.total)}: ${FT_STAGE_ORDER.map(st=>T(`${dol(LC.by[st])} in the ${FT_STAGES[st].en.toLowerCase()}`,`${FT_STAGES[st].zh} ${dol(LC.by[st])}`)).reduce((acc,v,i,ar)=>i===0?v:i===ar.length-1?acc+T(' and ','、')+v:acc+T(', ','、')+v,'')}. That counts the plots alone: the seed, the sowing, the season's care, the harvest pass and the weighing.${TC.siteCost?` On top of it this trial paid ${dol(TC.siteCost)} for its ${TC.sites} location-seasons before a plot was sown, which is what the panel counts when you choose how big to build a trial.`:''} Salaries, buildings, the crossing and the laboratory are all on top.`,`這個試驗每個參試品系 ${TC.plots} 個${TC.strip?'條區':'小區'}，全部 ${(TC.plots*TC.entries).toLocaleString('en-US')} 個，以每${TC.strip?'條區':'小區'} ${dol(TC.per)} 計算，共 ${dol(TC.total)}，每個參試品系 ${dol(TC.each)}。把一個品系帶過全部四個階段要 ${dol(LC.total)}：${FT_STAGE_ORDER.map(st=>T(`${dol(LC.by[st])} in the ${FT_STAGES[st].en.toLowerCase()}`,`${FT_STAGES[st].zh} ${dol(LC.by[st])}`)).join(T(', ','、'))}。這只算小區本身：種子、播種、整季的照顧、收穫和秤重。${TC.siteCost?`另外這個試驗的 ${TC.sites} 個地點年，在還沒播種之前就先花了 ${dol(TC.siteCost)}，這正是你在選試驗要做多大時，面板上算進去的那一筆。`:''}人事、建物、雜交和實驗室都還沒算進去。`),'bwiGuide');
     const top=[...mine].sort((a,b)=>ftWorth(r.crop,b.mean-ck0.mean,b.q,ck0.q).total-ftWorth(r.crop,a.mean-ck0.mean,a.q,ck0.q).total)[0];
     const WT=ftWorth(r.crop,top.mean-ck0.mean,top.q,ck0.q);
     if(WT.total>0)p(T(`At ${dol(WT.total)} a hectare, ${bwName(top.id)} repays the ${dol(LC.total)} of plot work once it is grown on ${Math.ceil(LC.total/WT.total).toLocaleString('en-US')} hectares, in one season. A variety that a district takes up covers far more than that for several years, which is why variety testing pays for itself so heavily. A real example: Garber, Alwang and Norton put the public small grains breeding program at Virginia Tech at about $800,000 a year at the top of their estimate, against gross benefits to farmers of about $5 million a year and a net benefit of $4.2 million, which is $1.4 million for each breeder.`,`以每公頃 ${dol(WT.total)} 計算，${bwName(top.id)} 只要種到 ${Math.ceil(LC.total/WT.total).toLocaleString('en-US')} 公頃，一季就能回收 ${dol(LC.total)} 的小區費用。一個被整個產區接受的品種，面積遠大於此，而且會種好幾年，這就是品種試驗為什麼這麼划算。一個真實的例子：Garber、Alwang 和 Norton 估計維吉尼亞理工大學的公立小麥大麥育種計畫，上限約每年 80 萬美元，而農民得到的毛利益約每年 500 萬美元，淨利益 420 萬美元，相當於每位育種者 140 萬美元。`));
@@ -6637,7 +6639,7 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
   const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto 1fr';const cs=mk('select',null),ss=mk('select',null);
   for(const c of crops){const o=mk('option',null,T(CROP_INFO[c].en,CROP_INFO[c].zh));o.value=c;if(c===FT.crop)o.selected=true;cs.append(o)}
   for(const k of FT_STAGE_ORDER){const S=FT_STAGES[k],o=mk('option',null,S.strip?T(`${S.en}: one strip at each of ${S.locs*S.farms} farms, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：在 ${S.locs*S.farms} 個農場各種一條長條區，每個品系 ${S.seed} 包種子`):T(`${S.en}: ${S.locs} locations × ${S.years} year${S.years>1?'s':''} × ${S.reps} reps${FT_NURSERY.stages.includes(k)?' + disease nursery':''}, ${S.seed} seed packet${S.seed>1?'s':''} per line`,`${S.zh}：${S.locs} 個地點 × ${S.years} 年 × ${S.reps} 重複${FT_NURSERY.stages.includes(k)?' ＋ 病害接種圃':''}，每個品系 ${S.seed} 包種子`));o.value=k;if(k===FT.stage)o.selected=true;ss.append(o)}
-  cs.onchange=()=>ftKeep(()=>{FT.crop=cs.value;FT.sel.clear()});ss.onchange=()=>ftKeep(()=>{FT.stage=ss.value});row.append(cs,ss);box.append(row);
+  cs.onchange=()=>ftKeep(()=>{FT.crop=cs.value;FT.sel.clear()});ss.onchange=()=>ftKeep(()=>{FT.stage=ss.value;FT.shape='plan'});row.append(cs,ss);box.append(row);
   const ids=ftLines(FT.crop);for(const id of [...FT.sel])if(!ids.includes(id))FT.sel.delete(id);
   const list=mk('div','hhFtPick');
   for(const id of ids){const lab=mk('label',null),cb=mk('input');cb.type='checkbox';const ok=ftStageOk(id,FT.stage);cb.disabled=!ok;cb.checked=ok&&FT.sel.has(id);if(!ok)FT.sel.delete(id);
@@ -6645,7 +6647,20 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
    lab.append(cb,document.createTextNode(' '+bwName(id)+(cr?'':' ×'+invCount(id))+(ok?'':T(' (needs the earlier stage first)','（要先做前一個階段）'))));list.append(lab)}box.append(list);
   const ck=ftChecks(FT.crop).map(c=>bwName(c.id)).join(T(' and ','和'));
   p(T(`Checks planted for you: ${ck}. Up to ${FT_MAX} of your lines per trial.`,`會自動種的對照：${ck}。每個試驗最多 ${FT_MAX} 個你的品系。`));
-  const b=mk('button','bwiBtn',T('Plant the trial','開始試驗'));b.disabled=!near;b.onclick=()=>{const sel=ids.filter(id=>FT.sel.has(id));if(!sel.length){bwNote(T('Tick at least one line','至少勾一個品系'));return}ftKeep(()=>hhFieldTrial(FT.crop,ss.value,sel))};
+  /* how big to build the trial. A programme decides this, and the two ways of growing it are not worth the
+     same: a location adds environments, a replication only adds plots at the ones you already have. */
+  const nEnt=Math.max(1,FT.sel.size)+ftChecks(FT.crop).length,SHP=ftShapes(FT.stage,nEnt),SG=FT_STAGES[FT.stage],dol=v=>'$'+Math.round(v).toLocaleString('en-US');
+  if(SHP){if(!SHP.some(o=>o.key===FT.shape))FT.shape='plan';
+   const srow=mk('div','bwiRec');srow.style.gridTemplateColumns='auto 1fr';
+   srow.append(mk('span','bwiTip',T('How big to build it','試驗要做多大')));
+   const hs=mk('select',null),word={plan:{en:'As the stage is planned',zh:'照這個階段原本的規劃'},wide:{en:'One more location',zh:'多一個地點'},deep:{en:'One more replication',zh:'多一個重複'}};
+   for(const o of SHP){const w=word[o.key],op=mk('option',null,T(`${w.en}: ${o.locs} locations × ${SG.years} year${SG.years>1?'s':''} × ${o.reps} reps, ${o.seed} seed packet${o.seed>1?'s':''} per line`,`${w.zh}：${o.locs} 個地點 × ${SG.years} 年 × ${o.reps} 重複，每個品系 ${o.seed} 包種子`));op.value=o.key;if(o.key===FT.shape)op.selected=true;hs.append(op)}
+   hs.onchange=()=>ftKeep(()=>{FT.shape=hs.value});srow.append(hs);box.append(srow);
+   const cur=SHP.find(o=>o.key===FT.shape)||SHP[0],base=SHP[0];
+   p(T(`That is ${cur.allPlots} plots at ${cur.envs} location-seasons, counting the ${ftChecks(FT.crop).length} checks, about ${dol(cur.cost)} in all: ${dol(FT_COST.plot)} a plot, and ${dol(FT_COST.site)} for each location-season before a plot is sown, for the land, the travel and the cooperator's time.${cur.key==='plan'?'':` The trial as planned would be ${dol(base.cost)}.`}`,`這是 ${cur.envs} 個地點年、共 ${cur.allPlots} 個小區（含 ${ftChecks(FT.crop).length} 個對照），合計約 ${dol(cur.cost)}：每個小區 ${dol(FT_COST.plot)}，另外每個地點年在還沒播種之前就要 ${dol(FT_COST.site)}，包括土地、交通和合作農民的時間。${cur.key==='plan'?'':`照原本規劃的話是 ${dol(base.cost)}。`}`));
+   p(T(`A location and a replication do not buy the same thing. A location adds an environment, which cuts both the plot error and the part of a line's error that comes from reacting differently to different places; a replication only cuts the plot error at the places you already have. So where lines do react differently, the wider trial gives the smaller least significant difference for the same plots, and where they do not, the two come out level and the replication is the cheaper of the two because it uses no new ground.`,`多一個地點和多一個重複買到的東西不一樣。多一個地點是多一個環境，可以同時減少小區誤差，以及品系在不同地點反應不同所帶來的那一部分誤差；多一個重複只能減少你已經有的那些地點的小區誤差。所以當品系在不同地點反應確實不同時，同樣的小區數下，比較寬的試驗會得到比較小的最小顯著差；當反應沒有差別時，兩者差不多，而多一個重複比較便宜，因為不用再開一塊地。`));
+   if(SHP.length<3)p(T(`There is no wider trial to buy at this stage: it already runs at every location.`,`這個階段沒有「更寬」可以買了：所有地點都已經在試驗裡。`));}
+  const b=mk('button','bwiBtn',T('Plant the trial','開始試驗'));b.disabled=!near;b.onclick=()=>{const sel=ids.filter(id=>FT.sel.has(id));if(!sel.length){bwNote(T('Tick at least one line','至少勾一個品系'));return}ftKeep(()=>hhFieldTrial(FT.crop,ss.value,sel,FT.shape))};
   box.append(b);if(!near)p(T('Stand within 4 m of a lab bench to plant a trial.','要站在實驗桌旁邊（4 公尺內）才能開始試驗。'))}
  if(!HH.met.length)return;
  drawFieldHistory(box,mk,T,h,p);
