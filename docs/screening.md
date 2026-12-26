@@ -891,3 +891,29 @@ model. Measured afterwards on five fresh streams, the two-line reading runs 0.73
 switched off and 0.73 to 1.01 with it on, while the three-line reading sits at 0.88 to 0.97 either way: it was
 always this loose, and the old pass owed something to the stream. Potato, the other two-line crop, prints 0.92
 to 1.04 and is held no longer either.
+
+### Round 44, third pass: the stand where the player can see it
+
+The stand was a hidden trait: it moved yields and the field section talked about it, but no line's own stand
+appeared anywhere, so a player could not see why a line yielded less or select against it. Three changes fix
+that, and they tie the round to work already in the game.
+
+The report's heading, lodging and quality table gains a "Stand % of check" column, in the copy box too, so each
+entry's establishment is there beside its maturity and its test weight.
+
+The release committee can now raise a line's establishment as a reservation, beside lodging, timing, grade and
+the nursery reading. A line is marked when it is both more than 3% thinner than the yield check and further
+below than the counting can explain, the gap beating twice the standard error of the two stands together. The
+3% is reckoned back from the spread rather than guessed: a line's emergence runs 2% either side of target, so
+the gap between two lines is triangular on 4% either way and a gap past 3% is the worst 3% of draws. The second
+test matters more than it sounds: without it a preliminary trial of four plots marked a fifth of its lines on
+counting noise alone, where now it marks about 5% at the preliminary stage, 4% at the advanced and under 1% at
+the elite, which is as it should be, since a small trial cannot tell a poor establisher from a run of bad luck.
+
+The pre-harvest inspection is no longer blind. Three of round 35's four reasons for scoring a plot out, a gap in
+the drill row, a washed-out patch and grazing, are things that leave a plot thin, so a plot's chance of being
+scored out now rises as its stand falls: lose x (1 + 1 x how many standard deviations below its neighbours it
+came up), floored at zero. The slope of 1 is a guess, since what is published is that inspectors score plots on
+condition, not how steeply. The average rate is unchanged in intent and reads 1.95 to 2.2% of plots against the
+2% round 35 set, and a scored-out plot is 0.78 of a standard deviation thinner than the rest, about 4% of the
+target stand.

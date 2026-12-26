@@ -347,6 +347,18 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
        25,000 plots and that whole trials are rejected as well; at 2% a 24-plot environment loses a plot about
        four times in ten, so most trials show nothing and some show one or two, which is how it reads in a real
        season's reports. Range of use 0 to 0.1; above that the estimate below is being asked to carry the trial.
+   thin 1: the inspector is not blind. Three of the four reasons below, a gap in the drill row, a washed-out
+       patch and grazing, are things that leave a plot thin, so a plot's chance of being scored out rises as its
+       stand falls: the chance is lose x (1 + thin x how many standard deviations below its neighbours the plot
+       came up), floored at zero, which leaves the average rate at lose because those deviations average zero.
+       At 1 a plot one deviation thin is twice as likely to go and a plot one deviation thick never goes. A
+       guess; what is published is only that inspectors score plots on condition, not how steeply. The floor at
+       zero lifts the average rate a little above lose, to 2.17% where 2% was asked for, and across the test's
+       trials it reads 1.95 to 2.2% of plots. A scored-out plot is then 0.78 of a standard deviation thinner than
+       the rest, about 4% of the target stand, which is the rule's own arithmetic rather than a measurement of
+       the game. Range of use
+       0 (blind, as rounds 35 to 43 had it) to 2. Check: the field trial test holds the share of plots scored out
+       where it was, and the stand of a scored-out plot against the stand of the rest.
    maxShare 0.1: more than a tenth of an environment's plots scored out and the environment goes, like a whole
        trial rejected rather than analysed. A guess, and a guard rather than a rule; two plots are always allowed
        through, because a tenth of the game's small environments is one plot and the second would then always
@@ -368,7 +380,7 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
    goes wrong there takes the farm, which the farm's own chance of being lost before harvest already covers.
    Range of use: every crop and stage. The check is the field trial test, which counts the plots filled and holds
    the error's coefficient of variation and the heritability to the same ranges as before. */
-export const PLOT = { lose: 0.02, maxShare: 0.1, why: {
+export const PLOT = { lose: 0.02, maxShare: 0.1, thin: 1, why: {
   skip: { en: 'a gap in the drill row', zh: '播種行有缺口' },
   wash: { en: 'a washed-out patch', zh: '有一塊被水沖掉' },
   graze: { en: 'birds or deer', zh: '鳥或鹿吃掉一部分' },
@@ -524,7 +536,14 @@ export const NURSERY = { stages: ['ayt', 'elite'], P: 0.9, reps: 2 };
    Disease: the line reads susceptible in the disease nursery, which means above halfway between the two checks.
    These are reservations, not a refusal: the report names them and the release check asks for an elite trial with
    none of them. */
-export const STD = { lodge: 1, matLate: 5 };
+/* What the release committee holds against a line besides yield. lodge 1 point and matLate 5 days are rounds 13
+   and 14's. stand 0.97: a line whose own stand comes in more than 3% below the yield check's is marked as a poor
+   establisher, which is a reservation a committee really does raise, because a variety that comes up thin needs a
+   higher seeding rate and costs the grower seed. Reckoned back from the spread rather than guessed: a line's
+   emergence runs 2% either side of target (STAND), so the gap between two lines is triangular on 4% either way
+   and a gap past 3% is the worst 3% of draws. Range of use: every crop and stage. Check: the field trial test
+   holds the share of lines marked for it, which should be a few in a hundred. */
+export const STD = { lodge: 1, matLate: 5, stand: 0.97 };
 
 /* How big a trial has to be. A new variety is usually expected to beat the check by about 5% before anyone will
    grow it, so the game works out how many environments it would take to tell a 5% difference apart at the 5% level,
@@ -1017,6 +1036,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
        cannot touch it: that is what a row-column design is for, and round 41 fits it and reports what it was
        worth. The twist is what is left for finer blocks inside a replication to chase.
        No new number: the surface is geometry, and TREND.share is round 33's. */
+    const zEnv = all.map(() => new Array(r).fill(0));     // each plot's stand in standard units, for the inspection
     const bt = [gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd)];
     const spread = F.cv * (S.strip ? STRIP.cv : 1);
     const sTrend = spread * Math.sqrt(TREND.share), sPlot = spread * Math.sqrt(1 - TREND.share);
@@ -1036,6 +1056,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
       for (let k = 0; k < r; k++) {
         let gy = 0, sus = 0, md = 0, lt = 0, qv = 0, dl = 0, tv = 0;
         const zs = gauss(rnd);        // this plot's stand, in standard units: it moves the yield and is counted
+        zEnv[i][k] = zs;
         const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
@@ -1065,7 +1086,10 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     });
     // plots scored out at the pre-harvest inspection, then filled by Yates's estimate
     const gone = [], whyP = Object.keys(PLOT.why);
-    if (r >= 2) for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) if (rnd() < PLOT.lose) gone.push([i, k, whyP[Math.floor(rnd() * whyP.length)]]);
+    if (r >= 2) for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) {
+      const chance = Math.max(0, PLOT.lose * (1 - PLOT.thin * zEnv[i][k]));       // a thin plot is likelier to go
+      if (rnd() < chance) gone.push([i, k, whyP[Math.floor(rnd() * whyP.length)]]);
+    }
     if (gone.length) {
       const perEntry = all.map(() => 0), perBlock = Array.from({ length: r }, () => 0);
       for (const [i, k] of gone) { perEntry[i]++; perBlock[k]++; }
@@ -1132,6 +1156,13 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (e.mat != null && ck.mat != null && e.mat - ck.mat > STD.matLate) f.push('mat');
         if (e.q != null && ck.q != null && Q && ck.q - e.q > Q.sd) f.push('qual');
         if (e.q != null && Q && Q.floor != null && e.q < Q.floor && ck.q >= Q.floor) f.push('grade');
+        /* A line is marked a poor establisher only if it is both more than STD.stand below the check and
+           further below than the counting can explain: the gap has to beat twice the standard error of the two
+           entries' stands together. Without that second test a preliminary trial of four plots marks a fifth of
+           its lines on noise alone. */
+        if (e.stand != null && ck.stand != null && ck.stand > 0 && e.stand / ck.stand < STD.stand
+          && e.standSe != null && ck.standSe != null
+          && ck.stand - e.stand > 2 * Math.sqrt(e.standSe ** 2 + ck.standSe ** 2)) f.push('stand');
         if (half != null && nd[e.id] != null && nd[e.id] >= half) f.push('dis');
       }
       e.flags = f;
@@ -1623,6 +1654,8 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       wet: agro && agro.wm ? Math.round(10 * mean(agro.wm[i].flat())) / 10 : null,
       tw: agro && agro.tw ? Math.round(10 * mean(agro.tw[i].flat())) / 10 : null,
       stand: agro && agro.st ? Math.round(10 * mean(agro.st[i].flat())) / 10 : null,
+      standSe: agro && agro.st ? (() => { const v = agro.st[i].flat(); if (v.length < 2) return null;
+        const m = mean(v); return Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / (v.length - 1) / v.length) })() : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
     })),

@@ -105,12 +105,19 @@ for (const crop of Object.keys(FIELD)) {
         const eff = a.map(x => x.eff).filter(v => v != null);
         const lo = Math.min(...a.map(x => x.lo)), hi = Math.max(...a.map(x => x.hi));
         const mv = a.map(x => x.moved).filter(Boolean).map(x => Math.abs(x.by));
+        const marked = res.flatMap(r => r.entries.filter(e => !e.role)).filter(e => e.flags && e.flags.includes('stand')).length;
+        const lines = res.reduce((n, r) => n + r.entries.filter(e => !e.role).length, 0);
         return want('stand: the thinnest plot of these trials (of target)', lo, 0.7, 0.98)
           + ', ' + want('the thickest (of target)', hi, 1.02, 1.3)
           + '; ' + want('adjusting for it is worth this much precision (median)', q(eff, 0.5), 0.7, 1.4)
           + ` (one trial ran from ${Math.min(...eff).toFixed(2)} to ${Math.max(...eff).toFixed(2)}), and this crop`
           + ` makes up ${Math.round(100 * STAND.comp[crop])}% of what a thin stand would cost`
-          + (mv.length ? '; ' + want('it moves a line by this much of the check (median of the largest move)', q(mv, 0.5), 0.05, 4) : '');
+          + (mv.length ? '; ' + want('it moves a line by this much of the check (median of the largest move)', q(mv, 0.5), 0.05, 4) : '')
+          /* No floor: a line's emergence is fixed by its genotype, so a cohort can honestly hold no poor
+             establisher at all. The ceiling is what matters, because the mark is given on a measured stand and
+             a small trial measures it loosely: before the test against the standard error was added, the
+             preliminary trial marked a fifth of its lines on counting noise. */
+          + '; ' + want('lines the committee marks as poor establishers (%)', lines ? 100 * marked / lines : 0, 0, 12);
       })(),
       (() => {
         /* Test weight. Three things are held: where the trial sits, which should land on the published trial mean
