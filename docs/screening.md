@@ -605,6 +605,45 @@ environment. Tapping a heading opens it.
   line is really worth, builds short uneven records from fresh trials, and holds both figures against it, in
   both cases. It keeps a stream of random numbers of its own, so that the trials it runs do not move any other
   figure in the test.
+- **The field as a rectangle, and the row-column design**: until round 41 an environment was one strip of
+  plots, all the replications drilled end to end, with a single smooth trend running the length of it. A real
+  trial is a rectangle: ranges across the field, plots along each range, and the plan a programme draws names
+  both. The trial is now laid out that way, one range to a replication, and the trend is a smooth surface over
+  the rectangle rather than a line along a strip: a slope and a curve along the range, a slope and a curve
+  across the ranges, and the twist where the two meet, each piece standardized so the surface carries the same
+  variance as before. No new number; the surface is geometry and the share of the plot variance it takes is
+  still round 33's 0.6.
+  The shape of the field decides what each part of the design can reach, which is the lesson. What runs across
+  the ranges is the difference between replications, and the blocking takes it out. What runs along the range
+  sits in the same position of every replication, so no amount of blocking touches it. The twist is what is
+  left for finer blocks inside a replication.
+  So the blocking is worth less than the strip suggested, 1.13 to 1.40 times the precision instead of about
+  two, cutting the error by 12 to 29%. That is not a loss: the strip flattered it, because with the
+  replications end to end the trend between them was large and the blocking took out a trend that a real
+  layout would have left standing. The figures the rectangle gives sit where published relative efficiencies
+  for cereal variety trials sit.
+  A row-column design takes out the part the blocking cannot. Fitting a position effect beside the entry and
+  the replication, swept the same way as the finer blocks, is worth another 1.09 to 1.37 times the precision
+  on top of the ranges, and the report says so. It needs three replications: the residual degrees of freedom
+  come to (replications - 2) x (entries - 1), which is zero with two, so entries, ranges and positions account
+  for every plot and nothing is left to measure error with. A real programme meets the same wall, which is why
+  a two-replication trial is laid out in incomplete blocks instead; the report says that too. Reported and not
+  used, like the neighbour adjustment and the finer blocks: the trial's own least significant difference,
+  heritability and calls stay on the complete blocks.
+  The rectangle also brought one earlier figure onto a published one. The finer blocks of round 34 now come
+  out at 1.25 to 1.35, a 20 to 26% cut in the variance of a difference between two entries. Patterson and
+  Hunter, "The efficiency of incomplete block designs in National List and Recommended List cereal variety
+  trials" (Journal of Agricultural Science 101:427-433, 1983), found that generalized lattice designs in place
+  of complete blocks cut that variance by 30% on average over 244 United Kingdom cereal trials, and by about
+  24% in the trials with fewer than 20 varieties, which is the size the game runs.
+  The check is the field trial test, which prints what the blocking, the positions and the finer blocks are
+  each worth, as medians because a ratio of two mean squares has a long tail in a small trial. One earlier
+  check was loosened for an honest reason while this was built: the deeper trial's least significant
+  difference against the plain one is held to a range only where there are at least 4 environments, because a
+  two-environment trial rests that figure on one degree of freedom and it swings between about 0.6 and 0.95
+  from seed to seed with nothing in the model changing. At 4 and 18 environments it settles at 0.86 to 1.03,
+  and round 36's reading that a location beats a replication is unchanged: the wider trial still comes out at
+  0.56 to 0.87 of the plain one.
 - **Your own release becomes a check**: once you have released a variety of a crop, it is grown in every later
   trial of that crop as a third check, beside the yield check and the resistant check. Programs swap their newest
   release into the trial for exactly this reason: the next line has to beat the last one, not the old standard.

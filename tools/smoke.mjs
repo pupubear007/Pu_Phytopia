@@ -116,6 +116,8 @@ T.hhRelease('ln'+pl.n);console.log('release without an elite trial win:',T.HH.bs
    {const rec=Object.fromEntries(Object.entries(T.HH.fth||{}).filter(([,a])=>a.length&&a[0].crop==='wheat')),PO=T.ftPooled(rec);
     console.log(PO?'combining the record: bounce sd '+PO.sd+', lines apart sd '+PO.gsd+', df '+PO.df+'; '+PO.lines.map(L=>L.id+' n'+L.n+' E'+L.E+' '+L.pct+' -> '+L.est+' (w '+L.w+')').join(' | ')+(PO.moved.length?'; order moves for '+PO.moved.join(', '):'; order unchanged')
      :'combining the record: too few lines or trials to pool yet');}
+   console.log(we.rc?'row-column: CV '+we.rc.cv+' -> '+we.rc.cvRc+', positions worth '+we.rc.eff+' times more on '+we.rc.df+' df; fitted means move '+we.rc.move+' t/ha'
+    :'row-column: not fitted, two replications leave no error degrees of freedom');
    console.log(we.ib?'finer blocks: '+we.ib.blocks+' of '+we.ib.size.join(' and ')+' plots; CV '+we.ib.cv+' -> '+we.ib.cvSub+', worth '+we.ib.eff+' times more; fitted means move '+we.ib.move+' t/ha'
     :'finer blocks: '+we.entries.length+' entries, too few to cut a replication');
    const bw=Math.max(...we.entries.filter(e=>!e.role).map(e=>T.ftWorth('wheat',e.mean-ck.mean,e.q,ck.q).total));
