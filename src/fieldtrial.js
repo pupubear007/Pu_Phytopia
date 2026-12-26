@@ -740,6 +740,45 @@ export const AGRO = {
    carrot: the same shape as potato at 1% per day. NDSU's Oakes 2000 carrot trial harvested the same plots in late
        July, late August and late September: yield rose about 0.34 short tons per acre per day over that stretch, about
        1% a day of the 33 to 41 short tons at the last harvest. Range of use: up to about two weeks. */
+/* Moisture at harvest, and the correction every grain trial makes before it prints a yield.
+   Grain is weighed wet. A plot that comes off the combine at 16% moisture carries water the buyer will not
+   pay for, so a trial converts every plot to a standard moisture before anything is compared:
+   corrected = weighed x (100 - moisture) / (100 - standard). Skip it and the wetter entries read heavier than
+   they are, and the wetter entries are the later ones, because the whole trial is cut on one day and a line
+   that matured last has had the fewest days to dry in the field. That is a bias that runs with maturity, which
+   is exactly the trait a breeder is also selecting on, so it is worth seeing.
+   Only the two grain crops have it. Potato, sugar beet and carrot are sold by fresh weight and are not dried
+   down or corrected, so the game shows them no moisture.
+   std: the moisture a trial standardizes to, not a guess. Wheat 13.5%: Michigan State University's 2021 wheat
+       variety trial report gives its yields as "Bu/A adjusted to 13.5% Moisture". Soybean 13%: the University
+       of Vermont's 2025 conventional soybean variety trial report gives "seed yield adjusted to 13% moisture".
+       Both read 2026-12-26.
+   mean: what the yield check comes off the field at, in the same reports. Wheat 14.3% is the trial mean of the
+       Michigan State report, whose entries ran 13.8 to 15.0%. Soybean 13.8% is the trial mean of the Vermont
+       report, whose entries ran 13.0 to 16.8%.
+   perDay: how much wetter a line is for each day later than the check. Soybean 0.3 is read off the Vermont
+       report rather than guessed: its wettest entry, at maturity group 2.7, came off at 16.8% and its driest,
+       at group 1.3, at 13.0%, which is 2.7 points of moisture across 1.4 maturity groups, and a maturity group
+       is about 8 to 11 days, so about 0.3 points a day. Wheat 0.2 is a guess fitted to the same kind of
+       evidence from the other side: the Michigan State entries spread 1.2 points, and the game's wheat heads
+       over about 6 days, which is 0.2 points a day. Range of use: the days between the earliest and latest
+       entry of a trial, which the game keeps inside a maturity group or two.
+   wet: how much wetter the grain is in a wet season than a dry one, over the whole range of the weather. A
+       guess, 2 points, in the direction every harvest shows and of about the size the reports' trial means
+       differ by from site to site. Range of use 0 to 1 of the season's wetness.
+   An entry can come off below the standard, and then the correction raises its yield rather than lowering it:
+   the Vermont report's driest entry sat exactly on 13%, and a hot dry harvest goes under. Nothing is clamped,
+   because the pieces above cannot reach a moisture a combine would not see.
+   The correction is applied exactly, with no meter error, so the trial's own yields are what they were: what
+   this adds is the moisture column a real report carries and what the correction was worth. The check is the
+   field trial test, which prints the trial's moisture range and the bias the correction took out. */
+export const MOIST = {
+  std: { wheat: 13.5, soy: 13 },
+  mean: { wheat: 14.3, soy: 13.8 },
+  perDay: { wheat: 0.2, soy: 0.3 },
+  wet: 2,
+};
+
 export const SEASON = {
   default: { north: { late: -0.005, early: 0 }, south: { late: 0, early: 0.01 } },
   wheat: { north: { late: -0.01, early: 0 }, south: { late: -0.01, early: 0 } },
@@ -815,7 +854,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
-  const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []));
+  const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []))
+  const wm = all.map(() => envs.map(() => []));          // moisture at harvest, the two grain crops only
   const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
@@ -862,6 +902,10 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         }
         gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS; qv /= RANDOM.PLANTS;
         if (hasMat) mt[i][e].push(md + AGRO.noise * gauss(rnd));
+        /* Moisture at harvest: the whole trial is cut on one day, so a line that matured later has had fewer
+           days to dry in the field, and a wet season leaves everything wetter. See MOIST. */
+        if (MOIST.std[crop] != null) wm[i][e].push(
+          MOIST.mean[crop] + MOIST.perDay[crop] * (md - ckMat) + MOIST.wet * (E.wet - 0.5));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
         y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + sPlot * gauss(rnd))));
@@ -919,7 +963,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null) });
   r2.dropped = dropped;
   r2.nursery = nursery;
@@ -1306,6 +1350,35 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
         move: r2(mean(moved.map(v => Math.abs(v / E)))), df: dfS, cols: g };
     }
   }
+  /* What the moisture correction was worth. Every yield in this report is already corrected to the crop's
+     standard moisture; this works out what the same trial would have said if the plots had been compared as
+     they came off the combine. An entry's weighed yield is its corrected yield divided by (100 - moisture) /
+     (100 - standard), so the wetter entries gain and the drier ones lose, and because the wetter entries are
+     the later ones the bias runs with maturity. See MOIST. */
+  let moist = null;
+  if (MOIST.std[crop] != null && agro && agro.wm) {
+    const std = MOIST.std[crop];
+    const ck = r2i => r2i;
+    const rows = all.map((A, i) => {
+      const m = mean(agro.wm[i].flat());
+      return { id: A.id, role: A.role, m, corrected: entryMean[i], weighed: entryMean[i] * (100 - std) / (100 - m) };
+    });
+    const ckR = rows.find(x => x.role === 'yield') || rows[0];
+    if (ckR && ckR.corrected > 0 && ckR.weighed > 0) {
+      const pct = rows.map(x => ({ id: x.id, role: x.role, m: Math.round(10 * x.m) / 10,
+        now: 100 * x.corrected / ckR.corrected, raw: 100 * x.weighed / ckR.weighed }));
+      const mine = pct.filter(x => !x.role);
+      const worst = mine.reduce((a, b) => Math.abs(b.raw - b.now) > Math.abs(a.raw - a.now) ? b : a, mine[0] || null);
+      const byNow = [...mine].sort((a, b) => b.now - a.now).map(x => x.id);
+      const byRaw = [...mine].sort((a, b) => b.raw - a.raw || b.now - a.now).map(x => x.id);
+      const flipped = mine.filter(x => byNow.indexOf(x.id) !== byRaw.indexOf(x.id)).map(x => x.id);
+      const ms = rows.map(x => x.m);
+      moist = { std, mean: r2(mean(ms)), lo: r2(Math.min(...ms)), hi: r2(Math.max(...ms)),
+        ck: r2(ckR.m), spread: r2(Math.max(...ms) - Math.min(...ms)),
+        worst: worst ? { id: worst.id, m: worst.m, by: r2(worst.raw - worst.now) } : null,
+        flipped, cut: r2(100 * (1 - (100 - mean(ms)) / (100 - std))), n: ck(mine.length) };
+    }
+  }
   /* the plots scored out and filled: how many, where, why, and what share of the error's degrees of freedom
      they cost, which is the only price the trial pays that can be put in a figure */
   let misses = null;
@@ -1337,6 +1410,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       mat: agro && agro.mt ? Math.round(10 * mean(agro.mt[i].flat())) / 10 : null,
       q: agro && agro.qt ? Math.round(100 * mean(agro.qt[i].flat())) / 100 : null,
       lod: agro && agro.lg ? Math.round(10 * mean(agro.lg[i].flat())) / 10 : null,
+      wet: agro && agro.wm ? Math.round(10 * mean(agro.wm[i].flat())) / 10 : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
     })),
@@ -1344,7 +1418,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc,
+    split, fits, mega, nn, blk, ib, rc, moist,
     need,
   };
 }

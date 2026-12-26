@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -160,6 +160,30 @@ for (const crop of Object.keys(FIELD)) {
         return want('selection: what came back, against the breeder\'s equation', mP === 0 ? 1 : mR / mP, 0.6, 1.5) + '; ' +
           want('and against the raw lead, which it should not beat by much', mS === 0 ? 1 : mR / mS, 0.4, 1.3) +
           `; lead ${mS.toFixed(3)}, predicted ${mP.toFixed(3)}, came back ${mR.toFixed(3)} t/ha over ${S.length} rounds of picking ${half} of ${entries.length}`;
+      })(),
+      (() => {
+        /* Moisture at harvest, and what correcting for it is worth. The two grain crops only. Three things
+           are held: the moisture the trial comes off at, which should sit near the standard and inside what
+           a real report shows; that the later entries are the wetter ones, which is the whole mechanism, as
+           the correlation between an entry's days to maturity and its moisture; and the bias the correction
+           takes out, as the worst entry's percent of the check with and without it, which must be real but
+           smaller than the differences a trial is trying to measure. */
+        const ms = res.map(r => r.moist).filter(Boolean);
+        if (!ms.length) return MOIST.std[crop] == null ? '' : 'moisture: none recorded';
+        const lo = Math.min(...ms.map(v => v.lo)), hi = Math.max(...ms.map(v => v.hi));
+        const bias = mean(ms.map(v => Math.abs(v.worst ? v.worst.by : 0)));
+        const flip = mean(ms.map(v => (v.flipped.length ? 1 : 0)));
+        let sx = 0, sy = 0, sxy = 0, sxx = 0, syy = 0, n = 0;
+        for (const r of res) { const ck = r.entries.find(e => e.role === 'yield') || r.entries[0];
+          for (const e of r.entries) { if (e.wet == null || e.mat == null || !ck) continue;
+            const x = e.mat - ck.mat, y = e.wet; sx += x; sy += y; sxy += x * y; sxx += x * x; syy += y * y; n++ } }
+        const rr = n > 2 && sxx * n - sx * sx > 0 && syy * n - sy * sy > 0
+          ? (n * sxy - sx * sy) / Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy)) : null;
+        return want('moisture: the trial comes off at (mean %)', mean(ms.map(v => v.mean)), MOIST.std[crop] - 1.5, MOIST.std[crop] + 2.5)
+          + `, between ${lo.toFixed(1)} and ${hi.toFixed(1)}% against a standard of ${MOIST.std[crop]}%; `
+          + (rr == null ? 'too few plots to tie moisture to maturity' : want('later entries are the wetter ones (correlation)', rr, 0.5, 1))
+          + '; ' + want('the bias the correction takes out, worst entry (points of check)', bias, 0.1, 4)
+          + `, which would change the order of the lines in ${(100 * flip).toFixed(0)}% of trials`;
       })(),
       (() => {
         /* The record combined into one estimate, shrunk by how much of it is real. The check is against the
