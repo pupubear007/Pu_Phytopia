@@ -158,20 +158,29 @@ export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12
    not. A randomized complete block takes out the difference between whole blocks and nothing of the trend inside
    one, which is why a block that holds many entries is a poor block and why real programs lay out incomplete
    blocks or adjust for the trend afterwards.
-   Each environment here is laid out as r rows, one to a replication, each row holding every entry once in a
-   random order. A smooth trend runs along the row, drawn afresh for each environment as a straight slope plus a
-   curve, both standardized so the trend's own variance is the same whatever shape it takes.
+   Each environment is laid out as a rectangle, r ranges of g plots, one range to a replication, each range
+   holding every entry once in a random order. A smooth trend runs over the whole rectangle, drawn afresh for
+   each environment: a slope and a curve along the range, a slope and a curve across the ranges, and the twist
+   where the two meet, each piece standardized so the surface's own variance is the same whatever shape it
+   takes. Round 41 changed that from a single trend running along one strip of r*g plots, and the change
+   matters, because it is what decides which part of the field the blocking can reach. What runs across the
+   ranges is the difference between replications, which the blocking takes out; what runs along the range sits
+   in the same position of every replication, so the blocking cannot touch it and only a row-column design can;
+   the twist is what is left for finer blocks inside a replication.
    share 0.6: the part of the plot-to-plot variance that is this trend rather than independent plot noise. A
        guess, set high because spatial variation usually is the larger part of what a field trial calls error.
        The rest of F.cv stays independent, so the total variation between plots is what it was before this was
-       added; what changes is that a contiguous block now takes much of it out, which is the whole reason to
-       block. Range of use 0 to 1, every crop and stage.
+       added; what changes is that the design now takes some of it out, which is the whole reason to block.
+       Range of use 0 to 1, every crop and stage.
        The check is the field trial test, which prints the error with the blocks and without them. With this
-       share the blocking comes out worth about twice the precision, cutting the error by roughly 30% in the
-       preliminary trial, where a block is a short run of plots, and by about 55% in the elite trial, where the
-       field is long enough for the trend to matter. Published relative efficiencies of blocking in cereal
-       variety trials are commonly in that range. The residual coefficient of variation comes out at 6 to 7%
-       against 9% with the blocks ignored, and both sit inside the 5 to 15% a real trial reports. */
+       share, and with the field a rectangle, the blocking comes out worth 1.13 to 1.40 times the precision,
+       cutting the error by 12 to 29%, least in the preliminary trial and most in the elite one. On the strip
+       the same share came out at about twice the precision, which flattered the blocking: a replication is a
+       range running the length of the field, so the variation along that length is in every replication alike
+       and no amount of blocking removes it. Published relative efficiencies of blocking in cereal variety
+       trials are commonly in the range the rectangle gives. The residual coefficient of variation comes out at
+       6 to 11% against 7 to 12% with the blocks ignored, and both sit inside the 5 to 15% a real trial
+       reports. */
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -213,7 +222,14 @@ export const NN = { minPlots: 6 };
    them as equal as it can.
    The check is the field trial test, which prints the efficiency of the finer blocks over the complete ones and
    how far the adjusted entry means move. The efficiency should come out above 1, since the finer blocks can only
-   take more of the field out, and the means should move by a little, not by a lot. */
+   take more of the field out, and the means should move by a little, not by a lot. It comes out at 1.25 to 1.35
+   over the rectangle round 41 laid the field out as, which is a 20 to 26% cut in the variance of a difference
+   between two entries. That is the figure a real programme measured: Patterson and Hunter, "The efficiency of
+   incomplete block designs in National List and Recommended List cereal variety trials" (Journal of
+   Agricultural Science 101:427-433, 1983, read 2026-12-26), found that using generalized lattice designs in
+   place of complete blocks cut the variance of varietal yield differences by 30% on average over 244 United
+   Kingdom cereal trials, and by about 24% in the trials with fewer than 20 varieties, which is the size the
+   game runs. */
 export const SUBBLOCK = { minPlots: 3 };
 
 /* The sub-blocks of one replication: s contiguous runs of the g positions, as equal as they go. */
@@ -811,13 +827,27 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     });
     plan.push(rows);
     const at = rows.map(o => { const c = []; o.forEach((i, j) => { c[i] = j; }); return c; });
-    /* The field is one strip of r*g plots: block k is the contiguous run of g plots starting at k*g, as a trial
-       is drilled, and the trend runs the length of the strip. So a block takes out the level of its own stretch
-       of field and leaves the slope inside it, which is what blocking does and does not do. */
-    const a1 = gauss(rnd), a2 = gauss(rnd), N = r * g;
+    /* The field is a rectangle, r ranges of g plots, one range to a replication, as a trial is drilled and as a
+       plan of a real trial is drawn: every plot has a range (its replication, across the field) and a position
+       along that range, and the plot in the same position of another range sits beside it down the field. The
+       trend is a smooth surface over that rectangle rather than a line along one strip: a slope and a curve
+       along the range, a slope and a curve across the ranges, and the twist where the two meet, each piece
+       standardized so the whole surface has the variance TREND.share asks for, whatever shape it takes.
+       Laying it out this way splits the trend into three parts that the analysis treats quite differently. What
+       runs across the ranges is the difference between replications, which the blocking takes out, because a
+       replication is a range. What runs along the range is the same for every replication, so the blocking
+       cannot touch it: that is what a row-column design is for, and round 41 fits it and reports what it was
+       worth. The twist is what is left for finer blocks inside a replication to chase.
+       No new number: the surface is geometry, and TREND.share is round 33's. */
+    const bt = [gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd)];
     const spread = F.cv * (S.strip ? STRIP.cv : 1);
     const sTrend = spread * Math.sqrt(TREND.share), sPlot = spread * Math.sqrt(1 - TREND.share);
-    const trend = (k, j) => { const u = (k * g + j + 0.5) / N - 0.5; return sTrend * (a1 * u * Math.sqrt(12) + a2 * (u * u - 1 / 12) * Math.sqrt(180)) / Math.SQRT2; };
+    const lin = (q, n) => n > 1 ? ((q + 0.5) / n - 0.5) * Math.sqrt(12) : 0;        // position, variance 1
+    const qua = (q, n) => n > 2 ? (((q + 0.5) / n - 0.5) ** 2 - 1 / 12) * Math.sqrt(180) : 0;
+    // only the pieces that can vary count toward the standardizing, so a one-range trial keeps the same spread
+    const terms = Math.max(1, (g > 1 ? 1 : 0) + (g > 2 ? 1 : 0) + (r > 1 ? 1 : 0) + (r > 2 ? 1 : 0) + (g > 1 && r > 1 ? 1 : 0));
+    const trend = (k, j) => { const x = lin(j, g), z = lin(k, r);
+      return sTrend * (bt[0] * x + bt[1] * qua(j, g) + bt[2] * z + bt[3] * qua(k, r) + bt[4] * x * z) / Math.sqrt(terms); };
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       for (let k = 0; k < r; k++) {
@@ -1241,6 +1271,41 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       }
     }
   }
+  /* The range positions fitted as well: a row-column design. Every replication is a range running the length
+     of the field, so the part of the trend that runs along the range sits in the same position of every
+     replication and the blocking cannot touch it. Fitting a position effect beside the entry and the
+     replication takes it out, which is what a row-column design is laid out to do and why variety testing
+     uses them. Swept the same way as the finer blocks, and like them reported, never used.
+     It needs three replications. With two, the residual degrees of freedom come to (r-2)(g-1), which is zero:
+     entries, ranges and positions between them account for every plot and nothing is left to measure error
+     with. A real programme meets the same wall, which is why a two-replication trial is laid out in incomplete
+     blocks instead. */
+  let rc = null;
+  if (agro && agro.plan && r >= 3 && mse != null && gm > 0) {
+    let ss = 0, dfS = 0, ok = true;
+    const moved = all.map(() => 0);
+    envs.forEach((_, e) => {
+      const rows = (agro.plan[e] || []);
+      if (rows.length !== r || rows.some(o => !o || o.length !== g)) { ok = false; return; }
+      const val = rows.map((order, k) => order.map(i => y[i][e][k]));
+      const gme = mean(val.flat());
+      let ge = all.map(() => 0), re = Array.from({ length: r }, () => 0), ce = Array.from({ length: g }, () => 0);
+      for (let it = 0; it < 40; it++) {
+        ge = all.map((_, i) => mean(rows.map((order, k) => { const j = order.indexOf(i); return val[k][j] - gme - re[k] - ce[j] })));
+        re = rows.map((order, k) => mean(order.map((i, j) => val[k][j] - gme - ge[i] - ce[j])));
+        ce = Array.from({ length: g }, (_, j) => mean(rows.map((order, k) => val[k][j] - gme - ge[order[j]] - re[k])));
+      }
+      rows.forEach((order, k) => order.forEach((i, j) => { const d = val[k][j] - gme - ge[i] - re[k] - ce[j]; ss += d * d }));
+      dfS += (r - 2) * (g - 1);
+      all.forEach((_, i) => { moved[i] += (gme + ge[i]) - cell[i][e] });
+    });
+    if (ok && dfS > 0) {
+      const mseS = ss / dfS;
+      rc = { cv: r2(100 * Math.sqrt(mse) / gm), cvRc: r2(100 * Math.sqrt(mseS) / gm),
+        eff: r2(mse / mseS), cut: mse > 0 ? Math.round(100 * (1 - mseS / mse)) : 0,
+        move: r2(mean(moved.map(v => Math.abs(v / E)))), df: dfS, cols: g };
+    }
+  }
   /* the plots scored out and filled: how many, where, why, and what share of the error's degrees of freedom
      they cost, which is the only price the trial pays that can be put in a figure */
   let misses = null;
@@ -1279,7 +1344,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib,
+    split, fits, mega, nn, blk, ib, rc,
     need,
   };
 }

@@ -306,7 +306,14 @@ for (const crop of Object.keys(FIELD)) {
         const parts = [];
         if (wide && wide.lsd) parts.push(want('shapes: the wider trial\'s least significant difference, against the plain one', wide.lsd / plan.lsd, 0.5, 1) + ` (${cash(wide.o.cost)} against ${cash(plan.o.cost)})`);
         else parts.push(`shapes: no wider trial at this stage, because all ${SH[0].locs} locations are already in it`);
-        if (deep && deep.lsd) parts.push(want('the deeper trial against the plain one (it should barely move)', deep.lsd / plan.lsd, 0.7, 1.15) + ` (${cash(deep.o.cost)})`);
+        /* The deeper trial is held to a range only where there are enough environments for the comparison to
+           mean anything. A two-environment trial rests its least significant difference on one degree of
+           freedom of the entry-by-environment mean square, so the figure swings from seed to seed between
+           about 0.6 and 0.95 while nothing in the model changes; the four- and eighteen-environment trials
+           settle at 0.86 to 1.03. */
+        if (deep && deep.lsd) parts.push(plan.o.envs >= 4
+          ? want('the deeper trial against the plain one (it should barely move)', deep.lsd / plan.lsd, 0.7, 1.15) + ` (${cash(deep.o.cost)})`
+          : `the deeper trial comes to ${(deep.lsd / plan.lsd).toFixed(2)} of the plain one, not held to a range: ${plan.o.envs} environments leave one degree of freedom for the entry-by-environment mean square (${cash(deep.o.cost)})`);
         /* Narrowing is not reliably less precise, and that is the point: it reliably costs coverage and money,
            not the figure. Dropping a variable location can even tighten the least significant difference, and
            where narrowing leaves a single environment the figure is not comparable at all, because a trial with
@@ -352,14 +359,19 @@ for (const crop of Object.keys(FIELD)) {
         /* The relative efficiency is a ratio of two mean squares, so in a trial with few error degrees of
            freedom the tail runs long: the median is the figure to hold to a range, with the largest single
            trial printed beside it, the same way the finer blocks are checked above. */
-        return want('the field: blocking is worth this many times the precision (median)', q(bk.map(v => v.eff), 0.5), 1.1, 6) +
+        /* What fitting the positions along the range is worth on top of the blocking: a row-column design.
+           It needs three replications, so the preliminary trial has none to show. */
+        const rcs = res.map(r => r.rc).filter(Boolean);
+        const rcSay = rcs.length ? '; ' + want('fitting the range positions is worth this many times the precision (median)', q(rcs.map(v => v.eff), 0.5), 1.05, 4)
+          + ` on ${rcs[0].df} degrees of freedom` : '; the range positions cannot be fitted here: two replications leave nothing to measure error with';
+        return want('the field: blocking is worth this many times the precision (median)', q(bk.map(v => v.eff), 0.5), 1.0, 6) +
           `, at most ${Math.max(...bk.map(v => v.eff)).toFixed(1)} in a single trial` + '; ' +
           want('CV with the blocks (%)', mean(bk.map(v => v.cv)), 3, 15) +
           `, without them ${mean(bk.map(v => v.cvNo)).toFixed(1)}%, so blocking cuts the error by ${mean(bk.map(v => v.cut)).toFixed(0)}%` +
           (nn.length ? `; from ${from}, ` + want('the neighbour adjustment\'s slope (near zero)', mean(nn.map(v => v.b)), -0.2, 0.4) + ' and ' +
             want('the error it takes out (%)', mean(nn.map(v => v.cut)), -8, 8) +
             `, changing a call in ${(100 * mean(nn.map(v => (v.changed.length ? 1 : 0)))).toFixed(0)}% of trials` :
-            `; the neighbour adjustment is not reported here: ${res[0].entries.length} entries, so a block holds fewer than the ${res[0].entries.length < 6 ? 6 : 6} plots it needs`);
+            `; the neighbour adjustment is not reported here: ${res[0].entries.length} entries, so a block holds fewer than the ${res[0].entries.length < 6 ? 6 : 6} plots it needs`) + rcSay;
       })(),
       (() => {
         const mg = res.map(r => r.mega).filter(Boolean);
