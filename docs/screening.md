@@ -811,3 +811,45 @@ Round 31's figure moves, and upward. Measured over 720 lines across three stages
 lines gain and 6% lose, the worst by $7 a hectare, and 8 of 720 changed sign. The reason is worth saying: the
 player's lines carry resistance the susceptible yield check does not, so they fill better and make heavier
 grain, and part of what resistance is worth shows up at the elevator rather than in the yield column.
+
+## Round 44: the plant stand, and adjusting yield for it
+
+Every plot now has a plant stand, counted as a real trial counts it, and the field section regresses each plot's
+yield on how far its stand sat from its neighbours': an analysis of covariance, the textbook answer to a nuisance
+the trial measured. It is reported and not used, like the neighbour adjustment and the finer blocks.
+
+The stand takes its share of the plot-to-plot error rather than adding to it, so no earlier figure moves: the
+residual coefficient of variation for sugar beet, the crop whose stand matters most, is 6.31% against 6.31% on
+main over 250 trials. What is new is that part of the error is now explained by something the trial measured.
+
+The targets are published, one a crop: 30 plants a square foot for spring wheat (University of Minnesota
+Extension, which gives 30 to 32), 190,000 plants an acre for soybean (the Science for Success multi-state sheet,
+"maximum yields have required final harvest populations of 190,000 plants/acre"), 21,780 an acre for potato
+(UF/IFAS HS1446, Andrade and others 2022, 8-inch spacing in 36-inch rows), 200 beets per 100 feet of row (the
+middle of Michigan State Extension's 175 to 225) and 16 carrot plants a foot of twin row (the middle of
+University of Georgia Bulletin 1175's 14 to 18).
+
+How much of a thin stand a crop makes up is the round's real content. Soybean's 0.9 is derived from the same
+Science for Success sheet, which says over 95% of maximum yield came from populations as low as 105,000 an acre,
+45% below the 190,000 maximum yield needed: losing under 5% of the yield for 45% of the stand is a compensation
+of about 0.9. Wheat's 0.85 is a guess of the same shape, a little lower because a wheat plant fills a gap with
+tillers rather than branches. Potato's 0.6 and sugar beet's and carrot's 0.5 are guesses in the direction the
+agronomy gives: the harvested thing is the plant itself, and what is recovered is the neighbours growing larger,
+the "big beet-little beet syndrome" Michigan State describes. Two more guesses: the stand varies 5% from plot to
+plot, and the count itself is 2% off, which is why the covariate cannot recover everything.
+
+What the adjustment is worth, as the median of 60 trials a crop a stage (times the precision):
+
+| Crop | Preliminary (13 df) | Advanced (about 100 df) | Elite (about 340 df) |
+| --- | --- | --- | --- |
+| Wheat | 0.93 | 1.00 | 1.00 |
+| Soybean | 0.94 | 0.99 | 1.00 |
+| Potato | 0.94 | 1.02 | 1.02 |
+| Sugar beet | 0.98 | 1.07 | 1.09 |
+| Carrot | 0.93 | 1.01 | 1.03 |
+
+So it pays only where the crop cannot compensate and the trial is big enough to afford the degree of freedom the
+slope costs. At the preliminary stage every crop comes out worse for adjusting, which is the honest answer and
+not a fault. The report also carries the warning the arithmetic cannot: here every line establishes alike, so
+the stand is a pure nuisance and taking it out is free, while in a real trial part of a stand difference is the
+line's own emergence, and adjusting for it removes a real difference between lines along with the noise.

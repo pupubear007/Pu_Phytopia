@@ -181,6 +181,59 @@ export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12
        trials are commonly in the range the rectangle gives. The residual coefficient of variation comes out at
        6 to 11% against 7 to 12% with the blocks ignored, and both sit inside the 5 to 15% a real trial
        reports. */
+/* The plant stand: how many plants actually came up in a plot, and what a thin one costs.
+   A trial sows every plot the same, and still they come up differently: the seedbed is wetter in one corner, the
+   drill slips, a bird works a row. Stand is the classic covariate, the nuisance a plot carries that has nothing
+   to do with the entry sown in it, and an analysis of covariance is the textbook answer to it. Whether it is
+   worth doing turns on the crop, which is the point of the round: a cereal or a soybean sends out tillers or
+   branches and fills the gap, so a thin plot yields almost as much, while a beet or a carrot is the plant itself
+   and a missing plant is a missing root.
+   target: the stand a grower aims for, in that crop's own unit. All five are published figures.
+       wheat 30 plants a square foot: University of Minnesota Extension gives a desired harvest stand of 30 to 32
+           for spring wheat, 1.3 to 1.4 million an acre.
+       soy 190,000 plants an acre: the Science for Success multi-state extension sheet on soybean plant population
+           density says "In the Midwest maximum yields have required final harvest populations of 190,000
+           plants/acre".
+       potato 21,780 plants an acre: UF/IFAS HS1446 (Andrade and others, 2022), the table's 8-inch seed piece
+           spacing in 36-inch rows.
+       beet 200 beets per 100 feet of row: the middle of the 175 to 225 that Michigan State University Extension
+           gives from the Research Education Advisory Council.
+       carrot 16 plants a foot of twin row: the middle of the 14 to 18 that University of Georgia Bulletin 1175
+           calls ideal.
+   comp: the share of a stand shortfall the crop makes up by growing bigger plants, so a plot at a tenth below
+       target yields 1 - 0.1 * (1 - comp) of what it would have.
+       soy 0.9 is derived, not guessed: the same Science for Success sheet says "> 95% of the maximum yield was
+           achieved with final populations as low as 105,000 plants/acre", which is 45% below the 190,000 that
+           maximum yield needed, and losing under 5% of yield for 45% of the stand is a compensation of about 0.9.
+       wheat 0.85 is a guess of the same shape, a little less than soybean because a wheat plant fills a gap with
+           tillers rather than with branches and pods.
+       potato 0.6, beet 0.5 and carrot 0.5 are guesses in the direction the agronomy says: the harvested thing is
+           the plant, so a missing plant is mostly a missing yield, and what is recovered is the neighbours
+           growing larger. Michigan State's note on sugarbeet quality describes exactly that, the "big beet-little
+           beet syndrome" of a thin or uneven stand, and says a poor stand can cost as much as 2.5 percentage
+           points of sucrose, which this game does not model: only the yield side is here.
+       Range of use: stands within about a quarter of target, which is where the game's plots sit. Far below that
+       a real crop falls off a cliff and this straight line would flatter it.
+   cv 0.05: how much the established stand varies from plot to plot, as a share of the target. A guess, for a
+       trial that is drilled with care. Range of use: every crop and stage. Check: the field trial test holds the
+       trial's stands inside 0.8 to 1.2 of target.
+   count 0.02: the counting itself is a sample of the plot, so the number written down is not exactly the stand
+       the plot had. A guess. It matters because it is why the covariate cannot recover everything.
+   The stand takes its share of the plot-to-plot error rather than adding to it: the error of a plot is what it
+   always was, and part of it is now explained by something the trial measured. So no earlier figure moves. */
+export const STAND = {
+  cv: 0.05, count: 0.02,
+  target: { wheat: 30, soy: 190000, potato: 21780, beet: 200, carrot: 16 },
+  unit: {
+    wheat: { en: 'plants a square foot', zh: '株/平方英尺' },
+    soy: { en: 'plants an acre', zh: '株/英畝' },
+    potato: { en: 'plants an acre', zh: '株/英畝' },
+    beet: { en: 'beets per 100 feet of row', zh: '株/100 英尺行長' },
+    carrot: { en: 'plants a foot of row', zh: '株/英尺行長' },
+  },
+  comp: { wheat: 0.85, soy: 0.9, potato: 0.6, beet: 0.5, carrot: 0.5 },
+};
+
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -917,6 +970,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []))
   const wm = all.map(() => envs.map(() => []));          // moisture at harvest, the two grain crops only
   const tw = all.map(() => envs.map(() => []));          // test weight, wheat only
+  const st = all.map(() => envs.map(() => []));          // the plant stand counted in the plot
   const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
@@ -943,6 +997,9 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     const bt = [gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd)];
     const spread = F.cv * (S.strip ? STRIP.cv : 1);
     const sTrend = spread * Math.sqrt(TREND.share), sPlot = spread * Math.sqrt(1 - TREND.share);
+    /* The stand takes its share of the plot error rather than adding to it: a thin plot yields less by what
+       the crop cannot make up, and the rest of the plot error is scaled back so the total is what it was. */
+    const sStand = Math.min(0.95 * sPlot, STAND.cv * (1 - STAND.comp[crop])), sRest = Math.sqrt(Math.max(0, sPlot * sPlot - sStand * sStand));
     const lin = (q, n) => n > 1 ? ((q + 0.5) / n - 0.5) * Math.sqrt(12) : 0;        // position, variance 1
     const qua = (q, n) => n > 2 ? (((q + 0.5) / n - 0.5) ** 2 - 1 / 12) * Math.sqrt(180) : 0;
     // only the pieces that can vary count toward the standardizing, so a one-range trial keeps the same spread
@@ -953,6 +1010,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       for (let k = 0; k < r; k++) {
         let gy = 0, sus = 0, md = 0, lt = 0, qv = 0, dl = 0, tv = 0;
+        const zs = gauss(rnd);        // this plot's stand, in standard units: it moves the yield and is counted
         const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
@@ -975,7 +1033,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + sPlot * gauss(rnd))));
+        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + STAND.cv * zs + STAND.count * gauss(rnd))));
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + sStand * zs + sRest * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
@@ -1030,7 +1089,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null) });
   r2.dropped = dropped;
   r2.nursery = nursery;
@@ -1336,6 +1395,50 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* The plant stand as a covariate: an analysis of covariance, the textbook answer to a nuisance the trial
+     measured. Every plot's residual, after its entry's mean and its block's mean, is regressed on how far that
+     plot's stand sat from its environment's mean stand, and the slope's work comes out of the error. The slope
+     is in tonnes a hectare for each plant of stand, which is the figure an agronomist reads. Reported, never
+     used: the trial's own least significant difference, heritability and calls stay on the ordinary analysis.
+     Whether it is worth anything is the crop's business, not the method's: see STAND. */
+  let acov = null;
+  if (agro && agro.st && r >= 2 && mse != null && gm > 0) {
+    let sxx = 0, sxy = 0, n = 0;
+    const res = [], cov = [];
+    envs.forEach((_, e) => {
+      const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      let sm = 0, cnt = 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) { sm += agro.st[i][e][k]; cnt++; }
+      const smean = cnt ? sm / cnt : 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) {
+        const rr = y[i][e][k] - cell[i][e] - bm[k] + em[e], c = agro.st[i][e][k] - smean;
+        res.push(rr); cov.push(c); n++; sxx += c * c; sxy += c * rr;
+      }
+    });
+    if (n > 0 && sxx > 0) {
+      const b = sxy / sxx;
+      let ss = 0; for (let t = 0; t < n; t++) { const d = res[t] - b * cov[t]; ss += d * d; }
+      const dfA = Math.max(1, dfe - 1);                                            // one more parameter, the slope
+      const mseA = ss / dfA;
+      const lsdA = g >= 3 && E >= 2 && msgeCell != null
+        ? t05(dfge) * Math.sqrt(2 * Math.max(0, (r * msgeCell - mse + mseA) / r) / E)
+        : (E === 1 ? t05(dfA) * Math.sqrt(2 * mseA / r) : null);
+      const changed = [];
+      if (lsd != null && lsdA != null) for (let i = 0; i < g; i++) {
+        if (i === ck) continue;
+        const d = entryMean[i] - entryMean[ck];
+        if ((d > lsd) !== (d > lsdA) || (-d > lsd) !== (-d > lsdA)) changed.push(all[i].id);
+      }
+      const sAll = all.flatMap((A, i) => agro.st[i].flat());      // every plot, not the entry means
+      acov = {
+        b: Math.round(b * 1e5) / 1e5, target: STAND.target[crop], comp: STAND.comp[crop],
+        lo: r2(Math.min(...sAll) / STAND.target[crop]), hi: r2(Math.max(...sAll) / STAND.target[crop]),
+        cv: r2(100 * Math.sqrt(mse) / gm), cvAdj: r2(100 * Math.sqrt(mseA) / gm),
+        cut: mse > 0 ? Math.round(100 * (1 - mseA / mse)) : 0, eff: mseA > 0 ? r2(mse / mseA) : null,
+        lsd: lsd == null ? null : r2(lsd), lsdAdj: lsdA == null ? null : r2(lsdA), changed, df: dfe,
+      };
+    }
+  }
   /* Finer blocks fitted after the fact: cut each replication into contiguous sub-blocks and sweep entry,
      replication and sub-block effects until they settle. Reported, never used. */
   let ib = null;
@@ -1479,6 +1582,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       lod: agro && agro.lg ? Math.round(10 * mean(agro.lg[i].flat())) / 10 : null,
       wet: agro && agro.wm ? Math.round(10 * mean(agro.wm[i].flat())) / 10 : null,
       tw: agro && agro.tw ? Math.round(10 * mean(agro.tw[i].flat())) / 10 : null,
+      stand: agro && agro.st ? Math.round(10 * mean(agro.st[i].flat())) / 10 : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
     })),
@@ -1486,7 +1590,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc, moist,
+    split, fits, mega, nn, blk, ib, rc, moist, acov,
     need,
   };
 }

@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST, TW, twGrade, twDiscount } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST, TW, twGrade, twDiscount, STAND } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -92,6 +92,23 @@ for (const crop of Object.keys(FIELD)) {
         const mp = a => a.length ? mean(a.map(e => e.P)) : null;
         return want('fields following the same crop (%)', 100 * same.length / ev.length, 20, 40) +
           `; mean disease pressure after the same crop ${mp(same).toFixed(2)} vs ${mp(brk).toFixed(2)} after a break crop`;
+      })(),
+      (() => {
+        /* The plant stand and the covariance adjustment. The stand itself is held to a range around the target,
+           and what adjusting for it is worth is held as a median, because it is a ratio of two mean squares and
+           a single small trial's ratio swings wildly. The crops are meant to differ: a cereal or a soybean fills
+           the gap and leaves the covariate nothing, a sugar beet cannot and leaves it something. The floor is
+           below 1 on purpose: where there is nothing to recover, the slope still costs a degree of freedom, so
+           the preliminary trial comes out worse for adjusting, which is the honest answer and not a fault. */
+        const a = res.map(r => r.acov).filter(Boolean);
+        if (!a.length) return 'stand: no covariance fit';
+        const eff = a.map(x => x.eff).filter(v => v != null);
+        const lo = Math.min(...a.map(x => x.lo)), hi = Math.max(...a.map(x => x.hi));
+        return want('stand: the thinnest plot of these trials (of target)', lo, 0.7, 0.98)
+          + ', ' + want('the thickest (of target)', hi, 1.02, 1.3)
+          + '; ' + want('adjusting for it is worth this much precision (median)', q(eff, 0.5), 0.7, 1.4)
+          + ` (one trial ran from ${Math.min(...eff).toFixed(2)} to ${Math.max(...eff).toFixed(2)}), and this crop`
+          + ` makes up ${Math.round(100 * STAND.comp[crop])}% of what a thin stand would cost`;
       })(),
       (() => {
         /* Test weight. Three things are held: where the trial sits, which should land on the published trial mean
