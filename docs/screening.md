@@ -758,3 +758,26 @@ the trade-off breeders watch for in real crops (for example, the negative link b
 ## No quizzes
 
 The game has no quiz questions. Everything is learned by doing: diagnose, prove the cause, screen, measure and select.
+
+## Round 42: moisture at harvest, and the correction to standard moisture
+
+Grain is weighed wet, and a trial corrects every plot to a standard moisture before anything is compared:
+corrected = weighed x (100 - its moisture) / (100 - the standard). The two grain crops now carry that moisture,
+and the report shows it in a column of its own beside maturity and lodging, with the standard named and what the
+correction was worth spelled out underneath. Potato, sugar beet and carrot are sold by fresh weight and are not
+corrected, so they show no moisture.
+
+The standards and the trial means are read off published reports: wheat is standardized to 13.5% and came off at
+a trial mean of 14.3% in Michigan State University's 2021 wheat variety trial (entries 13.8 to 15.0%); soybean is
+standardized to 13% and came off at 13.8% in the University of Vermont's 2025 conventional soybean trial (entries
+13.0 to 16.8%). A line that matures later comes off wetter, because the whole trial is cut on one day: 0.3 points
+a day for soybean, read off the Vermont report's own spread of 2.7 points across 1.4 maturity groups, and 0.2 for
+wheat, a guess fitted to the Michigan State entries' 1.2-point spread over about 6 days of heading. A wet season
+leaves everything about 2 points wetter, which is a guess.
+
+The correction is applied exactly, so the trial's own yields are unchanged; what the round adds is the column and
+the counterfactual. Measured over 200 trials of six lines: wheat comes off between 12.1 and 15.4% and the worst
+entry would read 1.4 points of the check off uncorrected (up to 1.8), changing the order of the player's lines in
+13% of trials; soybean comes off between 10.2 and 15.1% and the worst entry 2.0 points (up to 2.3), changing the
+order in 45%. The bias runs with maturity, which is a trait the player is also choosing on, so skipping the
+correction would quietly pay the latest lines.
