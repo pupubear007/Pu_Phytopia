@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST, TW, twGrade, twDiscount } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -94,11 +94,37 @@ for (const crop of Object.keys(FIELD)) {
           `; mean disease pressure after the same crop ${mp(same).toFixed(2)} vs ${mp(brk).toFixed(2)} after a break crop`;
       })(),
       (() => {
+        /* Test weight. Three things are held: where the trial sits, which should land on the published trial mean
+           of 57.9 lb/bu once the disease docking is taken off; that the entries stay inside what a real report
+           shows; and that disease is what moves it, as the correlation between a plot's disease rating and its
+           test weight, which must be strongly negative. The grade and the discount are published step functions,
+           so they are checked as arithmetic rather than held to a range. */
+        if (crop !== TW.crop) return '';
+        const v = [], pair = [];
+        for (const r of res) for (const e of r.entries) { if (e.tw == null) continue; v.push(e.tw);
+          if (typeof e.dmean === 'number') pair.push([e.dmean, e.tw]); }
+        if (!v.length) return 'test weight: none recorded';
+        let rr = null;
+        if (pair.length > 2) { const n = pair.length, sx = pair.reduce((a, b) => a + b[0], 0), sy = pair.reduce((a, b) => a + b[1], 0);
+          const sxy = pair.reduce((a, b) => a + b[0] * b[1], 0), sxx = pair.reduce((a, b) => a + b[0] * b[0], 0), syy = pair.reduce((a, b) => a + b[1] * b[1], 0);
+          const dx = n * sxx - sx * sx, dy = n * syy - sy * sy;
+          if (dx > 0 && dy > 0) rr = (n * sxy - sx * sy) / Math.sqrt(dx * dy); }
+        const bad = [[61, 1], [59.9, 2], [57.9, 3], [53.5, 5], [50, null]].filter(([lb, g]) => twGrade(lb) !== g);
+        const steps = twDiscount(60) === 0 && twDiscount(57.5) === 9 && twDiscount(51.5) === 50;
+        return want('test weight: the trial sits at (mean lb/bu)', mean(v), 57, 58.8)
+          + `, between ${Math.min(...v).toFixed(1)} and ${Math.max(...v).toFixed(1)}, against a published trial mean of 57.9 and entries 56.2 to 59.8; `
+          + want('the lightest entry of all these trials (lb/bu)', Math.min(...v), 54, 57.5)
+          + '; ' + (rr == null ? 'too few plots to tie test weight to disease'
+            : want('disease is what moves it (correlation with the disease rating)', rr, -1, -0.5))
+          + `; the grade steps ${bad.length ? 'ARE WRONG at ' + bad.map(x => x[0]).join(', ') : 'are right'}`
+          + ` and the discount steps ${steps ? 'are right' : 'ARE WRONG'}`;
+      })(),
+      (() => {
         const P = PRICE[crop]; if (!P) return '';
         const ck = res[0].entries.find(e => e.role === 'yield') || res[0].entries[0];
         const w = [];
         for (const r of res) { const c = r.entries.find(e => e.role === 'yield') || r.entries[0];
-          for (const e of r.entries) if (!e.role) w.push({ d: e.mean - c.mean, W: worth(crop, e.mean - c.mean, e.q, c.q) }); }
+          for (const e of r.entries) if (!e.role) w.push({ d: e.mean - c.mean, W: worth(crop, e.mean - c.mean, e.q, c.q, e.tw, c.tw) }); }
         // the yield part is price times the yield difference, by definition: this catches a wrong conversion
         const off = Math.max(...w.map(x => Math.abs(x.W.fromYield - x.d * P.per)));
         const tot = mean(w.map(x => x.W.total)), fq = mean(w.map(x => x.W.fromQuality));
@@ -111,7 +137,7 @@ for (const crop of Object.keys(FIELD)) {
         const P = PRICE[crop]; if (!P) return '';
         const TC = trialCost(st, res[0].entries.length), LC = ladderCost();
         const best = res.map(r => { const c = r.entries.find(e => e.role === 'yield') || r.entries[0];
-          return Math.max(...r.entries.filter(e => !e.role).map(e => worth(crop, e.mean - c.mean, e.q, c.q).total)); });
+          return Math.max(...r.entries.filter(e => !e.role).map(e => worth(crop, e.mean - c.mean, e.q, c.q, e.tw, c.tw).total)); });
         const win = best.filter(v => v > 0);
         const area = win.map(v => LC.total / v);
         // the plots of one line in this stage, and the ground its best line must cover to repay the whole ladder

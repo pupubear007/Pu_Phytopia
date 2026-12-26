@@ -530,8 +530,10 @@ export const QPAY = {
 
 /* What one line is worth against the yield check, per hectare of the grower's field, for one season.
    dYield is the line's yield minus the check's, in tonnes a hectare; q and qCk are the two quality readings in the
-   crop's own unit. Returns the two parts and their sum in dollars. */
-export function worth(crop, dYield, q = null, qCk = null) {
+   crop's own unit; tw and twCk are the two test weights in lb/bu, wheat only. Returns the three parts and their
+   sum in dollars. The test weight part is what the elevator's discount schedule takes off the whole load for light
+   grain, against what it takes off the check's, so a line that fills badly loses money at the same yield. See TW. */
+export function worth(crop, dYield, q = null, qCk = null, tw = null, twCk = null) {
   const P = PRICE[crop]; if (!P) return null;
   const tonnes = Math.max(0, FIELD[crop].farm + dYield), Q = QPAY[crop];
   const fromYield = dYield * P.per;
@@ -545,8 +547,14 @@ export function worth(crop, dYield, q = null, qCk = null) {
       fromQuality = P.per * (q - qCk) / Q.base * tonnes;
     }
   }
+  let fromTW = 0, twPaid = false;
+  if (crop === TW.crop && tw != null && twCk != null) {
+    twPaid = true;
+    fromTW = -(twDiscount(tw) - twDiscount(twCk)) / 100 * Q.perT * tonnes;   // cents a bushel to dollars a tonne
+  }
   const r2 = v => Math.round(v * 100) / 100;
-  return { fromYield: r2(fromYield), fromQuality: r2(fromQuality), total: r2(fromYield + fromQuality), paid, tonnes: r2(tonnes) };
+  return { fromYield: r2(fromYield), fromQuality: r2(fromQuality), fromTW: r2(fromTW), twPaid,
+    total: r2(fromYield + fromQuality + fromTW), paid, tonnes: r2(tonnes) };
 }
 
 
@@ -772,6 +780,58 @@ export const AGRO = {
    The correction is applied exactly, with no meter error, so the trial's own yields are what they were: what
    this adds is the moisture column a real report carries and what the correction was worth. The check is the
    field trial test, which prints the trial's moisture range and the bias the correction took out. */
+/* Test weight: how much a bushel of the grain weighs, the oldest measure of grain quality there is and a column
+   in every wheat variety trial. It is bulk density, so it reads how plump and how well filled the kernels are:
+   grain that filled badly, because disease took the leaves or the season cut the fill short, is light and shrivelled
+   and packs loosely. It is also what the grain is graded and docked on, so a line can yield well and still cost the
+   grower money. Wheat only here. Soybean is graded on test weight too but is bought on weight and damage rather
+   than paid on density, and potato, sugar beet and carrot are not grain.
+   base 58.5: what a line of average yield alleles makes when disease takes nothing, reckoned back from the
+       published figure rather than guessed. Michigan State University's 2021 wheat variety trial report means out
+       at 57.9 lb/bu, with its red entries from 56.2 to 59.8. Measured over 60 trials a stage, the disease docking
+       below costs this game's wheat 0.40 lb/bu at the preliminary stage, 0.59 at the advanced and 0.67 at the
+       elite, so a base of 58.5 lands a trial near the published mean: the field trial test's own trials come out
+       at 58.0 to 58.3. Check: that test holds the trial mean between 57 and 58.8 lb/bu and the lightest entry of
+       a run between 54 and 57.5, against the Michigan State entries' 56.2.
+   span 1: how far the genotype alone moves it, in lb/bu across the whole range of yield alleles, which the game
+       scores from -1 to +1 as it does for protein and kernel weight. Test weight rises with the yield alleles here,
+       the same direction as the thousand-kernel weight the quality lab reports, which is the weak positive
+       relationship between yield and test weight that breeders see. A guess, set to leave room inside the Michigan
+       State spread for what disease and the season take. Range of use: the game's lines. Check: a trial's entries
+       should sit inside about 55 to 60 lb/bu, which the field trial test holds.
+   dis 13: lb/bu lost for each whole unit of yield the disease took, so a plot that lost 10% of its yield to rust
+       is docked 1.3 lb/bu. A guess, in a direction that is published: NDSU's leaf rust bulletin (McMullen and
+       Rasmussen, PP589 revised 2002) says leaf rust "causes reduction of test weight, which can lower market grade
+       and selling price" and puts severe losses at up to 30% of yield, and 30% of yield lost here costs 3.9 lb/bu,
+       which drops grain of average test weight from grade 2 to grade 4. Range of use: 0 to about 0.35 of yield lost.
+   noise 0.3: plot to plot, in lb/bu. A guess; the measure itself is a precise one, a filled quart cup weighed.
+   grade: the minimum test weight for each US grade, from the Official United States Standards for Grain,
+       7 CFR 810.2204(a), the table for all classes but hard red spring and white club, which are graded two pounds
+       lighter. The game does not model wheat classes, so it uses the common table.
+   disc and below: what a country elevator takes off for light grain, in cents a bushel, from the grain discount
+       schedule Frontier Cooperative published for autumn 2026 (frontiercooperative.com), read 2026-12-26: nothing
+       at 60 lb/bu and over, then 3, 5, 9, 14, 20, 26, 32 and 40 cents as each pound goes, and 10 cents more for
+       each pound under 52. The schedule is steep on purpose, because light grain costs the mill flour.
+   What this does not model: the season's own effect on grain fill apart from disease, and the drying and cleaning
+   that lift a quality lab's reading above the test weight at harvest, which the Michigan State report notes. */
+export const TW = {
+  crop: 'wheat', base: 58.5, span: 1, dis: 13, noise: 0.3,
+  grade: [[60, 1], [58, 2], [56, 3], [54, 4], [51, 5]],
+  disc: [[60, 0], [59, 3], [58, 5], [57, 9], [56, 14], [55, 20], [54, 26], [53, 32], [52, 40]],
+  below: 10,
+};
+
+/* The grade a sample of this test weight would make, 1 to 5, or null below grade 5. See TW. */
+export function twGrade(lb) { for (const [m, g] of TW.grade) if (lb >= m) return g; return null; }
+
+/* What the elevator takes off for light grain, in cents a bushel. See TW. */
+export function twDiscount(lb) {
+  if (lb >= TW.disc[0][0]) return 0;
+  for (const [m, c] of TW.disc) if (lb >= m) return c;
+  const last = TW.disc[TW.disc.length - 1];
+  return last[1] + TW.below * Math.ceil(last[0] - lb);
+}
+
 export const MOIST = {
   std: { wheat: 13.5, soy: 13 },
   mean: { wheat: 14.3, soy: 13.8 },
@@ -856,6 +916,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []))
   const wm = all.map(() => envs.map(() => []));          // moisture at harvest, the two grain crops only
+  const tw = all.map(() => envs.map(() => []));          // test weight, wheat only
   const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
@@ -891,21 +952,27 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       for (let k = 0; k < r; k++) {
-        let gy = 0, sus = 0, md = 0, lt = 0, qv = 0;
+        let gy = 0, sus = 0, md = 0, lt = 0, qv = 0, dl = 0, tv = 0;
         const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
           const s = E.race && ph.hasR ? 1 - ph.partial : susceptibility(crop, gg);
           const m = matOf(crop, gg, ckY), l = lodges ? clamp(1 + 8 * lodgeOf(gg) * envL, 1, 9) : 1;
-          md += m; lt += l; sus += s; if (Q) qv += Q.base + Q.span * (3 - yieldScore(gg)) / 3;
+          md += m; lt += l; sus += s;
+          const t = (3 - yieldScore(gg)) / 3;   // +1 at low yield genes, -1 at high, as the quality lab scores it
+          if (Q) qv += Q.base + Q.span * t;
+          if (crop === TW.crop) { dl += F.loss * E.P * s; tv += TW.base - TW.span * t; }
           gy += ph.yieldMult / checkMult * (1 - F.loss * E.P * s) * seasonMult(crop, E.loc, m - ckMat) * (1 - lLoss * (l - 1) / 8);
         }
         gy /= RANDOM.PLANTS; sus /= RANDOM.PLANTS; md /= RANDOM.PLANTS; lt /= RANDOM.PLANTS; qv /= RANDOM.PLANTS;
+        dl /= RANDOM.PLANTS; tv /= RANDOM.PLANTS;
         if (hasMat) mt[i][e].push(md + AGRO.noise * gauss(rnd));
         /* Moisture at harvest: the whole trial is cut on one day, so a line that matured later has had fewer
            days to dry in the field, and a wet season leaves everything wetter. See MOIST. */
         if (MOIST.std[crop] != null) wm[i][e].push(
           MOIST.mean[crop] + MOIST.perDay[crop] * (md - ckMat) + MOIST.wet * (E.wet - 0.5));
+        /* Test weight: what the genotype is worth, less what the disease took out of the grain fill. See TW. */
+        if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
         y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + sPlot * gauss(rnd))));
@@ -963,7 +1030,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null) });
   r2.dropped = dropped;
   r2.nursery = nursery;
@@ -1411,6 +1478,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       q: agro && agro.qt ? Math.round(100 * mean(agro.qt[i].flat())) / 100 : null,
       lod: agro && agro.lg ? Math.round(10 * mean(agro.lg[i].flat())) / 10 : null,
       wet: agro && agro.wm ? Math.round(10 * mean(agro.wm[i].flat())) / 10 : null,
+      tw: agro && agro.tw ? Math.round(10 * mean(agro.tw[i].flat())) / 10 : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
     })),
