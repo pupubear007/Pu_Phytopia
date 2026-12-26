@@ -201,19 +201,35 @@ export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12
        carrot 16 plants a foot of twin row: the middle of the 14 to 18 that University of Georgia Bulletin 1175
            calls ideal.
    comp: the share of a stand shortfall the crop makes up by growing bigger plants, so a plot at a tenth below
-       target yields 1 - 0.1 * (1 - comp) of what it would have.
-       soy 0.9 is derived, not guessed: the same Science for Success sheet says "> 95% of the maximum yield was
-           achieved with final populations as low as 105,000 plants/acre", which is 45% below the 190,000 that
-           maximum yield needed, and losing under 5% of yield for 45% of the stand is a compensation of about 0.9.
-       wheat 0.85 is a guess of the same shape, a little less than soybean because a wheat plant fills a gap with
-           tillers rather than with branches and pods.
-       potato 0.6, beet 0.5 and carrot 0.5 are guesses in the direction the agronomy says: the harvested thing is
-           the plant, so a missing plant is mostly a missing yield, and what is recovered is the neighbours
-           growing larger. Michigan State's note on sugarbeet quality describes exactly that, the "big beet-little
-           beet syndrome" of a thin or uneven stand, and says a poor stand can cost as much as 2.5 percentage
-           points of sucrose, which this game does not model: only the yield side is here.
+       target yields 1 - 0.1 * (1 - comp) of what it would have. Four of the five are read off published trials
+       that cut the population and weighed what came back, which is the only honest way to set them.
+       soy 0.9: the same Science for Success sheet says "> 95% of the maximum yield was achieved with final
+           populations as low as 105,000 plants/acre", which is 45% below the 190,000 that maximum yield needed.
+           Under 5% of the yield for 45% of the stand is a compensation of about 0.9.
+       beet 0.85: the Sugarbeet Research and Education Board's 2020 plant population study (chapter 9, Ada and
+           Prosper, North Dakota) sowed 75 to 275 plants per 100 feet and found root yield highest near 200.
+           At 75, which is 57% below that, the tonnage cultivar gave 29.3 against 32.0 t/ac at Ada and 28.5
+           against 31.1 at Prosper, 6 to 11% down. Losing about 8% of the yield for 57% of the stand is 0.85.
+           A beet grows to fill the room it is given, which is the opposite of what the game first assumed: this
+           figure replaced a guess of 0.5 once the trial was read. Michigan State's note on sugarbeet quality
+           warns about the same thin stand for a different reason, the "big beet-little beet syndrome" and up to
+           2.5 percentage points of sucrose, which is a quality cost the game does not model.
+       potato 0.6: UF/IFAS HS1446's own yields. From the 8-inch seed piece spacing this game takes as its target
+           to 12-inch, the stand falls a third, and total yield fell from 289 to 240, 335 to 309 and 353 to 292
+           cwt/acre in 2018, 2019 and 2020, about 14% on average. That is a compensation of 0.58.
+       wheat 0.9: the softest of the four. Nebraska Extension's seeding rate guide says winter wheat "is capable
+           of compensating among yield components" and that similar yields come "across a fairly wide range of
+           seeding rates", and gives optimum ranges that span 800,000 to 1,350,000 seeds an acre in central
+           Nebraska. Yield holding across a range that wide reads as a compensation near 0.9, which is the same
+           as soybean's; it is the game's reading of a published range rather than a measured figure.
+       carrot 0.6: the one guess left. Seminis's agronomic sheet on carrot populations gives the direction, "at
+           lower plant densities, roots grow larger while thinner roots are produced at higher densities", but no
+           yield against population, and a carrot that grows too large leaves its market class, so the game puts
+           carrot below the crops that can simply grow bigger.
        Range of use: stands within about a quarter of target, which is where the game's plots sit. Far below that
-       a real crop falls off a cliff and this straight line would flatter it.
+       a real crop falls off a cliff and this straight line would flatter it. The published trials behind these
+       figures all sowed an even stand at a lower rate; a plot that is patchy, with skips, loses a little more
+       than an evenly thinner one, which the game does not separate.
    cv 0.05: how much the established stand varies from plot to plot, as a share of the target. A guess, for a
        trial that is drilled with care. Range of use: every crop and stage. Check: the field trial test holds the
        trial's stands inside 0.7 to 1.3 of target.
@@ -238,7 +254,7 @@ export const STAND = {
     beet: { en: 'beets per 100 feet of row', zh: '株/100 英尺行長', one: { en: 'beet per 100 feet of row', zh: '每 100 英尺行長多一株' } },
     carrot: { en: 'plants a foot of row', zh: '株/英尺行長', one: { en: 'plant a foot of row', zh: '每英尺行長多一株' } },
   },
-  comp: { wheat: 0.85, soy: 0.9, potato: 0.6, beet: 0.5, carrot: 0.5 },
+  comp: { wheat: 0.9, soy: 0.9, potato: 0.6, beet: 0.85, carrot: 0.6 },
 };
 
 export const TREND = { share: 0.6 };

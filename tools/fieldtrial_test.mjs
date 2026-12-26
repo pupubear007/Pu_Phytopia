@@ -207,7 +207,11 @@ for (const crop of Object.keys(FIELD)) {
            the heritability behind the prediction is estimated from that same single contrast, and whether the
            better line is picked is close to a coin toss whenever the two sit near each other. Round 44 made
            that plain by giving every line its own emergence, which moved this crop's two test lines closer
-           together and sent a ratio that had always passed down to 0.53. The figures are printed either way. */
+           together and sent a ratio that had always passed down to 0.53. Measured afterwards on five fresh
+           streams, the two-line reading runs 0.73 to 1.03 with the emergence switched off and 0.73 to 1.01 with
+           it on, while the three-line reading sits at 0.88 to 0.97 either way: the statistic was always this
+           loose with two lines and the old pass owed something to the stream. The figures are printed either
+           way. */
         const held = entries.length >= 3;
         const rP = mP === 0 ? 1 : mR / mP, rS = mS === 0 ? 1 : mR / mS;
         return (held

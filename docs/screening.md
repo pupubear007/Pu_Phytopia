@@ -829,28 +829,36 @@ Extension, which gives 30 to 32), 190,000 plants an acre for soybean (the Scienc
 middle of Michigan State Extension's 175 to 225) and 16 carrot plants a foot of twin row (the middle of
 University of Georgia Bulletin 1175's 14 to 18).
 
-How much of a thin stand a crop makes up is the round's real content. Soybean's 0.9 is derived from the same
-Science for Success sheet, which says over 95% of maximum yield came from populations as low as 105,000 an acre,
-45% below the 190,000 maximum yield needed: losing under 5% of the yield for 45% of the stand is a compensation
-of about 0.9. Wheat's 0.85 is a guess of the same shape, a little lower because a wheat plant fills a gap with
-tillers rather than branches. Potato's 0.6 and sugar beet's and carrot's 0.5 are guesses in the direction the
-agronomy gives: the harvested thing is the plant itself, and what is recovered is the neighbours growing larger,
-the "big beet-little beet syndrome" Michigan State describes. Two more guesses: the stand varies 5% from plot to
-plot, and the count itself is 2% off, which is why the covariate cannot recover everything.
+How much of a thin stand a crop makes up is the round's real content, and four of the five figures are read off
+published trials that cut the population and weighed what came back. Soybean's 0.9 comes from the same Science
+for Success sheet: over 95% of maximum yield from populations as low as 105,000 an acre, 45% below the 190,000
+maximum yield needed, so under 5% of the yield for 45% of the stand. Sugar beet's 0.85 comes from the Sugarbeet
+Research and Education Board's 2020 population study at Ada and Prosper, which sowed 75 to 275 plants per 100
+feet, found root yield highest near 200, and at 75 still gave 29.3 against 32.0 t/ac at Ada and 28.5 against
+31.1 at Prosper: about 8% of the yield for 57% of the stand. Potato's 0.6 comes from UF/IFAS HS1446's own
+yields, 8-inch spacing against 12-inch, where the stand falls a third and total yield fell 289 to 240, 335 to
+309 and 353 to 292 cwt/acre over three seasons. Wheat's 0.9 is the softest: Nebraska Extension says winter wheat
+"is capable of compensating among yield components" with similar yields "across a fairly wide range of seeding
+rates" and gives optimum ranges spanning 800,000 to 1,350,000 seeds an acre, which reads as a compensation near
+0.9. Carrot's 0.6 is the one guess left, with only the direction published: Seminis says roots grow larger at
+lower densities, and a carrot that grows too large leaves its market class. Two more guesses: the stand varies
+5% from plot to plot, and the count itself is 2% off, which is why the covariate cannot recover everything.
 
 What the adjustment is worth, as the median of 60 trials a crop a stage (times the precision):
 
 | Crop | Preliminary (13 df) | Advanced (about 100 df) | Elite (about 340 df) |
 | --- | --- | --- | --- |
-| Wheat | 0.93 | 1.00 | 1.00 |
-| Soybean | 0.94 | 0.99 | 1.00 |
-| Potato | 0.94 | 1.02 | 1.02 |
-| Sugar beet | 0.98 | 1.07 | 1.09 |
-| Carrot | 0.93 | 1.01 | 1.03 |
+| Wheat | 0.94 | 0.99 | 1.00 |
+| Soybean | 0.95 | 0.99 | 1.00 |
+| Potato | 0.94 | 1.00 | 1.02 |
+| Sugar beet | 0.94 | 1.00 | 1.01 |
+| Carrot | 0.93 | 1.00 | 1.02 |
 
-So it pays only where the crop cannot compensate and the trial is big enough to afford the degree of freedom the
-slope costs. At the preliminary stage every crop comes out worse for adjusting, which is the honest answer and
-not a fault. The report also carries the warning the arithmetic cannot: here every line establishes alike, so
+So it is not worth doing in any of these five, and the reason is the crops themselves: every one of them makes
+up most of what a thin stand would cost, so there is little in the stand for the covariate to find, and the
+slope still costs a degree of freedom. At the preliminary stage every crop comes out worse for adjusting. The
+first draft of this round read differently, with sugar beet at 1.07 to 1.09, because it guessed that a beet
+could not compensate; the published population trial says it can, and the figure went with it. The report also carries the warning the arithmetic cannot: here every line establishes alike, so
 the stand is a pure nuisance and taking it out is free, while in a real trial part of a stand difference is the
 line's own emergence, and adjusting for it removes a real difference between lines along with the noise.
 
@@ -866,17 +874,20 @@ warning can be measured instead of asserted.
 The report now also gives the adjusted entry means, which is what an analysis of covariance is actually for.
 The slope is estimated inside the entries, where a thin plot is only the seedbed, and then applied between
 them, where part of a stand difference belongs to the line. The largest move it makes to a line's percent of
-check is 0.2 points in wheat and soybean, 0.6 in potato and sugar beet and 1.0 in carrot at the elite stage,
-and more at the preliminary stage where the trial is small.
+check at the elite stage is 0.1 points in soybean, 0.14 in wheat, 0.18 in sugar beet, 0.55 in potato and 0.78
+in carrot, and more at the preliminary stage where the trial is small.
 
 Measured against what the lines are really worth, over 60 trials a crop at the advanced and elite stages, the
-adjusted figure lands at 0.96 to 1.01 of the plain one's error: it buys a little precision where the trial is
-noisy (sugar beet at the advanced stage, 0.96) and pays a little bias where it is not (potato at the elite
-stage, 1.01). That is the answer to whether the trial should use it, and the answer is no.
+adjusted figure lands at 0.98 to 1.01 of the plain one's error: it buys a little precision where the trial is
+noisy (carrot at the advanced stage, 0.98) and pays a little bias where it is not (potato at the elite stage,
+1.01). That is the answer to whether the trial should use it, and the answer is no.
 
 One check was loosened honestly. The selection response ratio is now held only where three or more lines are
 being picked from. With two, the measured differential is half the gap between the pair, the heritability
 behind the prediction rests on that same single contrast, and the pick is close to a coin toss whenever the
 two sit near each other. Giving the lines their own emergence moved sugar beet's two test lines closer
 together and sent a ratio that had always passed down to 0.53, which is the statistic failing rather than the
-model. Potato, the other two-line crop, prints 0.92 to 1.04 and is held no longer either.
+model. Measured afterwards on five fresh streams, the two-line reading runs 0.73 to 1.03 with the emergence
+switched off and 0.73 to 1.01 with it on, while the three-line reading sits at 0.88 to 0.97 either way: it was
+always this loose, and the old pass owed something to the stream. Potato, the other two-line crop, prints 0.92
+to 1.04 and is held no longer either.
