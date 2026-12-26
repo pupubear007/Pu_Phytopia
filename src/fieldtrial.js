@@ -225,11 +225,11 @@ export const STAND = {
   cv: 0.05, count: 0.02,
   target: { wheat: 30, soy: 190000, potato: 21780, beet: 200, carrot: 16 },
   unit: {
-    wheat: { en: 'plants a square foot', zh: '株/平方英尺' },
-    soy: { en: 'plants an acre', zh: '株/英畝' },
-    potato: { en: 'plants an acre', zh: '株/英畝' },
-    beet: { en: 'beets per 100 feet of row', zh: '株/100 英尺行長' },
-    carrot: { en: 'plants a foot of row', zh: '株/英尺行長' },
+    wheat: { en: 'plants a square foot', zh: '株/平方英尺', one: { en: 'plant a square foot', zh: '每平方英尺多一株' } },
+    soy: { en: 'plants an acre', zh: '株/英畝', one: { en: 'plant an acre', zh: '每英畝多一株' } },
+    potato: { en: 'plants an acre', zh: '株/英畝', one: { en: 'plant an acre', zh: '每英畝多一株' } },
+    beet: { en: 'beets per 100 feet of row', zh: '株/100 英尺行長', one: { en: 'beet per 100 feet of row', zh: '每 100 英尺行長多一株' } },
+    carrot: { en: 'plants a foot of row', zh: '株/英尺行長', one: { en: 'plant a foot of row', zh: '每英尺行長多一株' } },
   },
   comp: { wheat: 0.85, soy: 0.9, potato: 0.6, beet: 0.5, carrot: 0.5 },
 };
