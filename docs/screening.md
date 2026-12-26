@@ -781,3 +781,33 @@ entry would read 1.4 points of the check off uncorrected (up to 1.8), changing t
 13% of trials; soybean comes off between 10.2 and 15.1% and the worst entry 2.0 points (up to 2.3), changing the
 order in 45%. The bias runs with maturity, which is a trait the player is also choosing on, so skipping the
 correction would quietly pay the latest lines.
+
+## Round 43: test weight, and what the elevator docks for light grain
+
+Wheat plots now carry a test weight, the weight of a bushel of the grain, which is the oldest measure of grain
+quality there is and a column in every wheat variety trial. It reads how well the kernels filled, so it is the
+place where the game's disease model meets the game's prices: a plant that lost its leaves to rust cannot fill
+the grain, the grain is light, and the elevator docks it. Soybean is graded on test weight too but bought on
+weight and damage rather than paid on density, and the other three crops are not grain, so wheat alone has it.
+
+The grade table is the Official United States Standards for Grain, 7 CFR 810.2204(a): 60 lb/bu for US No. 1,
+then 58, 56, 54 and 51. The discount schedule is a real one, published by a grain cooperative for the autumn of
+2026: nothing at 60 and over, then 3, 5, 9, 14, 20, 26, 32 and 40 cents a bushel as each pound goes, and 10 cents
+more for each pound under 52. Michigan State University's 2021 wheat variety trial, the same report round 42
+used, means out at 57.9 lb/bu with its red entries from 56.2 to 59.8.
+
+Three numbers are the game's own. The base, 58.5 lb/bu for a line of average yield alleles with no disease, is
+reckoned back from that published mean rather than guessed: the disease docking costs this game's wheat 0.40
+lb/bu at the preliminary stage, 0.59 at the advanced and 0.67 at the elite, so 58.5 lands a trial at 58.0 to
+58.3. The genotype moves it 1 lb/bu across the whole range of yield alleles, in the same direction as the
+thousand-kernel weight the quality lab reports, which is a guess. And each whole unit of yield the disease takes
+costs 13 lb/bu, so a plot that lost a tenth of its yield is docked 1.3: a guess in a published direction, since
+NDSU's leaf rust bulletin (McMullen and Rasmussen, PP589 revised 2002) says leaf rust lowers test weight and
+market grade and puts severe losses at up to 30% of yield, which here costs 3.9 lb/bu and drops average grain
+from grade 2 to grade 4.
+
+Round 31's figure moves, and upward. Measured over 720 lines across three stages, the test weight part is worth
++$6.40 a hectare on average and the mean worth of a line against the yield check goes from $63 to $70; 72% of
+lines gain and 6% lose, the worst by $7 a hectare, and 8 of 720 changed sign. The reason is worth saying: the
+player's lines carry resistance the susceptible yield check does not, so they fill better and make heavier
+grain, and part of what resistance is worth shows up at the elevator rather than in the yield column.
