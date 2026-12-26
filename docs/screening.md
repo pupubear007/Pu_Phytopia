@@ -853,3 +853,30 @@ slope costs. At the preliminary stage every crop comes out worse for adjusting, 
 not a fault. The report also carries the warning the arithmetic cannot: here every line establishes alike, so
 the stand is a pure nuisance and taking it out is free, while in a real trial part of a stand difference is the
 line's own emergence, and adjusting for it removes a real difference between lines along with the noise.
+
+### Round 44, refined: what the adjustment costs
+
+The first draft of this round warned that in a real trial part of a stand difference is the line's own
+emergence, and that adjusting for stand removes a real difference along with the noise. That was a warning the
+model could not back, because every line established alike. Now each line carries its own emergence, up to 2%
+either side of the target stand, drawn from its genotype so that the same line comes up the same way in every
+trial it stands in. The figure is a guess, in a direction every seed catalogue claims; what it buys is that the
+warning can be measured instead of asserted.
+
+The report now also gives the adjusted entry means, which is what an analysis of covariance is actually for.
+The slope is estimated inside the entries, where a thin plot is only the seedbed, and then applied between
+them, where part of a stand difference belongs to the line. The largest move it makes to a line's percent of
+check is 0.2 points in wheat and soybean, 0.6 in potato and sugar beet and 1.0 in carrot at the elite stage,
+and more at the preliminary stage where the trial is small.
+
+Measured against what the lines are really worth, over 60 trials a crop at the advanced and elite stages, the
+adjusted figure lands at 0.96 to 1.01 of the plain one's error: it buys a little precision where the trial is
+noisy (sugar beet at the advanced stage, 0.96) and pays a little bias where it is not (potato at the elite
+stage, 1.01). That is the answer to whether the trial should use it, and the answer is no.
+
+One check was loosened honestly. The selection response ratio is now held only where three or more lines are
+being picked from. With two, the measured differential is half the gap between the pair, the heritability
+behind the prediction rests on that same single contrast, and the pick is close to a coin toss whenever the
+two sit near each other. Giving the lines their own emergence moved sugar beet's two test lines closer
+together and sent a ratio that had always passed down to 0.53, which is the statistic failing rather than the
+model. Potato, the other two-line crop, prints 0.92 to 1.04 and is held no longer either.

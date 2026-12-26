@@ -216,13 +216,20 @@ export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12
        a real crop falls off a cliff and this straight line would flatter it.
    cv 0.05: how much the established stand varies from plot to plot, as a share of the target. A guess, for a
        trial that is drilled with care. Range of use: every crop and stage. Check: the field trial test holds the
-       trial's stands inside 0.8 to 1.2 of target.
+       trial's stands inside 0.7 to 1.3 of target.
+   emerge 0.02: how much a line's own emergence moves its stand, as a half-width either side of the target, drawn
+       from the line's genotype so that the same line establishes the same way in every trial. A guess, in a
+       direction every seed catalogue claims: varieties differ in seedling vigour, and a trial sows them all at
+       the same rate. It is the reason the covariate is dangerous rather than merely useless, because a line that
+       comes up thinner yields less for a reason that belongs to the line, and an adjustment for stand takes part
+       of that real difference away with the noise. Range of use: the game's lines. Check: the field trial test
+       holds what the adjustment does to a line's percent of check, which must be small but not nothing.
    count 0.02: the counting itself is a sample of the plot, so the number written down is not exactly the stand
        the plot had. A guess. It matters because it is why the covariate cannot recover everything.
    The stand takes its share of the plot-to-plot error rather than adding to it: the error of a plot is what it
    always was, and part of it is now explained by something the trial measured. So no earlier figure moves. */
 export const STAND = {
-  cv: 0.05, count: 0.02,
+  cv: 0.05, count: 0.02, emerge: 0.02,
   target: { wheat: 30, soy: 190000, potato: 21780, beet: 200, carrot: 16 },
   unit: {
     wheat: { en: 'plants a square foot', zh: '株/平方英尺', one: { en: 'plant a square foot', zh: '每平方英尺多一株' } },
@@ -1008,6 +1015,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
       return sTrend * (bt[0] * x + bt[1] * qua(j, g) + bt[2] * z + bt[3] * qua(k, r) + bt[4] * x * z) / Math.sqrt(terms); };
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
+      // the line's own emergence: a property of its genotype, the same in every trial it stands in
+      const emg = STAND.emerge * (2 * hashRnd('emg|' + (A.line.a || A.id))() - 1);
       for (let k = 0; k < r; k++) {
         let gy = 0, sus = 0, md = 0, lt = 0, qv = 0, dl = 0, tv = 0;
         const zs = gauss(rnd);        // this plot's stand, in standard units: it moves the yield and is counted
@@ -1033,8 +1042,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + STAND.cv * zs + STAND.count * gauss(rnd))));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + sStand * zs + sRest * gauss(rnd))));
+        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + STAND.cv * zs + STAND.count * gauss(rnd))));
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + (1 - STAND.comp[crop]) * emg + sStand * zs + sRest * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
@@ -1430,12 +1439,27 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
         if ((d > lsd) !== (d > lsdA) || (-d > lsd) !== (-d > lsdA)) changed.push(all[i].id);
       }
       const sAll = all.flatMap((A, i) => agro.st[i].flat());      // every plot, not the entry means
+      /* The adjusted entry means, which is what an analysis of covariance is actually for: each entry's mean
+         less the slope times how far its own stand sat from the trial's. This is where the danger is. The slope
+         is estimated within entries, where stand is nothing but the seedbed, and then applied between entries,
+         where part of a stand difference is the line's own emergence. So the adjustment moves a line's figure by
+         something that is partly real. The report gives the largest move it made. */
+      const smAll = mean(sAll);
+      const adj = all.map((A, i) => entryMean[i] - b * (mean(agro.st[i].flat()) - smAll));
+      const ckA = adj[ck] > 0 ? adj[ck] : null, ckM = entryMean[ck] > 0 ? entryMean[ck] : null;
+      let moved = null;
+      if (ckA && ckM) for (let i = 0; i < g; i++) {
+        if (i === ck || all[i].role) continue;
+        const d = 100 * adj[i] / ckA - 100 * entryMean[i] / ckM;
+        if (!moved || Math.abs(d) > Math.abs(moved.by)) moved = { id: all[i].id, by: r2(d) };
+      }
       acov = {
         b: Math.round(b * 1e5) / 1e5, target: STAND.target[crop], comp: STAND.comp[crop],
         lo: r2(Math.min(...sAll) / STAND.target[crop]), hi: r2(Math.max(...sAll) / STAND.target[crop]),
         cv: r2(100 * Math.sqrt(mse) / gm), cvAdj: r2(100 * Math.sqrt(mseA) / gm),
         cut: mse > 0 ? Math.round(100 * (1 - mseA / mse)) : 0, eff: mseA > 0 ? r2(mse / mseA) : null,
         lsd: lsd == null ? null : r2(lsd), lsdAdj: lsdA == null ? null : r2(lsdA), changed, df: dfe,
+        moved, emerge: STAND.emerge,
       };
     }
   }

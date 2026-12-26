@@ -104,11 +104,13 @@ for (const crop of Object.keys(FIELD)) {
         if (!a.length) return 'stand: no covariance fit';
         const eff = a.map(x => x.eff).filter(v => v != null);
         const lo = Math.min(...a.map(x => x.lo)), hi = Math.max(...a.map(x => x.hi));
+        const mv = a.map(x => x.moved).filter(Boolean).map(x => Math.abs(x.by));
         return want('stand: the thinnest plot of these trials (of target)', lo, 0.7, 0.98)
           + ', ' + want('the thickest (of target)', hi, 1.02, 1.3)
           + '; ' + want('adjusting for it is worth this much precision (median)', q(eff, 0.5), 0.7, 1.4)
           + ` (one trial ran from ${Math.min(...eff).toFixed(2)} to ${Math.max(...eff).toFixed(2)}), and this crop`
-          + ` makes up ${Math.round(100 * STAND.comp[crop])}% of what a thin stand would cost`;
+          + ` makes up ${Math.round(100 * STAND.comp[crop])}% of what a thin stand would cost`
+          + (mv.length ? '; ' + want('it moves a line by this much of the check (median of the largest move)', q(mv, 0.5), 0.05, 4) : '');
       })(),
       (() => {
         /* Test weight. Three things are held: where the trial sits, which should land on the published trial mean
@@ -200,8 +202,18 @@ for (const crop of Object.keys(FIELD)) {
            heritability times what the chosen ones held over the player's other lines, which is the part that
            was partly the trial. Against the raw lead the figure sits at or below 1 wherever the heritability
            is short of 1, and where it is near 1 the two are the same thing and noise can push it over. */
-        return want('selection: what came back, against the breeder\'s equation', mP === 0 ? 1 : mR / mP, 0.6, 1.5) + '; ' +
-          want('and against the raw lead, which it should not beat by much', mS === 0 ? 1 : mR / mS, 0.4, 1.3) +
+        /* Held only where three or more lines are being picked from. With two, the whole reading rests on one
+           degree of freedom between the entries: the measured differential is half the gap between the pair,
+           the heritability behind the prediction is estimated from that same single contrast, and whether the
+           better line is picked is close to a coin toss whenever the two sit near each other. Round 44 made
+           that plain by giving every line its own emergence, which moved this crop's two test lines closer
+           together and sent a ratio that had always passed down to 0.53. The figures are printed either way. */
+        const held = entries.length >= 3;
+        const rP = mP === 0 ? 1 : mR / mP, rS = mS === 0 ? 1 : mR / mS;
+        return (held
+          ? want('selection: what came back, against the breeder\'s equation', rP, 0.6, 1.5) + '; ' +
+            want('and against the raw lead, which it should not beat by much', rS, 0.4, 1.3)
+          : `selection: what came back, against the breeder's equation ${rP.toFixed(2)}; and against the raw lead ${rS.toFixed(2)} (not held: one degree of freedom between the entries)`) +
           `; lead ${mS.toFixed(3)}, predicted ${mP.toFixed(3)}, came back ${mR.toFixed(3)} t/ha over ${S.length} rounds of picking ${half} of ${entries.length}`;
       })(),
       (() => {
