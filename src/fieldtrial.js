@@ -315,6 +315,45 @@ export const SEEDLING = {
        to grow a plot. Range of use 0 to 10. */
 export const SEED_TREAT = { cut: 0.7 };
 
+/* Interplot competition: a plot does not yield in isolation. A plant on the edge of a plot whose neighbour came
+   up thin grows into the gap, so part of what a thin plot loses, the plots either side of it take. Trials are
+   built around this, with discard rows or only the middle rows of a plot harvested, and it matters here because
+   it is the first thing in this game that makes one plot's yield depend on another's: every statistic before it
+   assumed the plots were independent.
+   It also mends a double count that rounds 44's earlier passes carried. STAND.comp is how much of a thin
+   stand's yield a crop makes up, and those figures are measured in whole fields, where the plants that fill the
+   gap are the ones around it. In a trial the plants around a gap are partly in the plot next door, so counting
+   the whole of that compensation inside the thin plot credits it with yield that in a trial is growing a metre
+   away, which is why a stand effect in small plots reads larger than a seeding-rate study in a field suggests.
+   share 0.25: the share of the crop's compensation that happens across the plot boundary rather than inside the
+       plot. Two things fix it. A trial plot is several rows wide and only its outer rows border the plot next
+       door, so only part of a gap can be filled from outside, which is the same reason trials harvest the
+       middle rows and leave the edges; a quarter is this game's reading of that, and a guess, since what is
+       published is the compensation at field scale and not where in a trial it lands. The other is the evidence
+       already in the game: at a half the stand swamped the field trend, and blocking's worth fell to 0.94 to
+       1.19 times the precision, outside the 1.13 to 1.40 that round 41 measured against Patterson and Hunter's
+       published 24% cut in the variance of a difference. At a quarter every one of those figures stands where
+       it was. So the share is bounded above by the game's own published matches, which is as it should be.
+       At a quarter, wheat and soybean make up 67% of a thin plot's loss inside the plot and hand 23% to the
+       neighbours, potato and carrot 45% and 15%, and the trial as a whole still loses exactly what STAND.comp
+       says it should, because this moves the compensation rather than adding to it. Range of use 0 to 1: at 0
+       the plots are independent again, as round 44's earlier passes had them, and at 1 the whole of the
+       compensation happens next door.
+       The first draft of this round set the competition's strength directly instead, calibrated so that the
+       game's neighbour-stand covariate cut the error by the 17 to 25% that a 2025 study of hybrid maize trials
+       in Ethiopia reported. That made patchy fields yield more in total than clean ones, because the neighbours
+       took more than the thin plot had lost, and the measurement caught it: treating the seed then lowered the
+       trial mean. Splitting the published compensation keeps the trial's total honest by construction.
+       That study still fixes the shape of the answer: it fitted neighbour effects to multi-environment maize
+       trials, cut the error variance at a site by 17 to 25%, found the neighbour variance to be 4 to 10% of the
+       direct genetic variance at most sites and five times it at one stressed site, and concluded that the
+       competition slows genetic gain, with 20 to 70% of the top fifth of hybrids mismatched at optimum nitrogen
+       and 90% at low nitrogen (read 2026-12-27). Its competition is between genotypes, the aggressive hybrid
+       shading its neighbour, which this game does not model.
+       Check: the field trial test holds what the neighbour-stand covariate is worth, the largest bias it leaves
+       in an entry mean, and that the trial's own mean does not rise with the blights. */
+export const NEIGH = { share: 0.25 };
+
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -1113,25 +1152,69 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     const sTrend = spread * Math.sqrt(TREND.share), sPlot = spread * Math.sqrt(1 - TREND.share);
     /* The stand takes its share of the plot error rather than adding to it: a thin plot yields less by what
        the crop cannot make up, and the rest of the plot error is scaled back so the total is what it was. */
-    const sStand = Math.min(0.95 * sPlot, STAND.cv * (1 - STAND.comp[crop])), sRest = Math.sqrt(Math.max(0, sPlot * sPlot - sStand * sStand));
+    /* comp is measured in a field, where the plants that fill a gap are the ones around it; in a trial some of
+       them are in the plot next door, so the thin plot keeps only part of the compensation and the neighbours
+       take the rest. See NEIGH. */
+    const compOwn = STAND.comp[crop] * (1 - NEIGH.share), takeC = STAND.comp[crop] * NEIGH.share;
     const lin = (q, n) => n > 1 ? ((q + 0.5) / n - 0.5) * Math.sqrt(12) : 0;        // position, variance 1
     const qua = (q, n) => n > 2 ? (((q + 0.5) / n - 0.5) ** 2 - 1 / 12) * Math.sqrt(180) : 0;
     // only the pieces that can vary count toward the standardizing, so a one-range trial keeps the same spread
     const terms = Math.max(1, (g > 1 ? 1 : 0) + (g > 2 ? 1 : 0) + (r > 1 ? 1 : 0) + (r > 2 ? 1 : 0) + (g > 1 && r > 1 ? 1 : 0));
     const trend = (k, j) => { const x = lin(j, g), z = lin(k, r);
       return sTrend * (bt[0] * x + bt[1] * qua(j, g) + bt[2] * z + bt[3] * qua(k, r) + bt[4] * x * z) / Math.sqrt(terms); };
+    /* Every plot's stand is drawn before any yield is, because a plot's yield now depends on what its
+       neighbours did as well as on itself: a plant on the edge of a thin plot grows into the gap. See NEIGH.
+       The seedling blights come in patches: a plot either sits in one and takes the whole of the field's loss
+       or takes none of it. What it loses is stand, and what the stand costs the yield is the same share as for
+       any other thinning, so the crop's compensation applies. See SEEDLING. */
+    const emgOf = all.map(A => STAND.emerge * (2 * hashRnd('emg|' + (A.line.a || A.id))() - 1));
+    const zsOf = all.map(() => new Array(r).fill(0)), sdOf = all.map(() => new Array(r).fill(0));
+    for (let i = 0; i < all.length; i++) for (let k = 0; k < r; k++) {
+      zsOf[i][k] = gauss(rnd);
+      sdOf[i][k] = E.sdP > 0 && rnd() < SEEDLING.patch ? Math.min(SEEDLING.cap, E.sdP / SEEDLING.patch) : 0;
+      zEnv[i][k] = zsOf[i][k] - sdOf[i][k] / STAND.cv;   // the inspector sees the patches, not only the spread
+    }
+    // how far a plot's stand fell short of the trial's own average, as a fraction of it
+    const shortOf = (i, k) => sdOf[i][k] - emgOf[i] - STAND.cv * zsOf[i][k];
+    // the mean shortfall of the plots either side of this one along its range, which is what it can grow into
+    const nbOf = all.map((_, i) => Array.from({ length: r }, (_, k) => {
+      const j = at[k][i], nb = [];
+      if (j > 0) nb.push(shortOf(rows[k][j - 1], k));
+      if (j < all.length - 1) nb.push(shortOf(rows[k][j + 1], k));
+      return nb.length ? mean(nb) : 0;
+    }));
+    /* Competition and the blights' patches take their share of the plot error rather than adding to it, as the
+       stand does: both are measured here, their variances come out of what is left for the plain plot error,
+       and the total stays what the published trial variances said it should be. So what these rounds change is
+       the shape of the error, not its size. Three of its four parts can now be reached by an analysis: the
+       plot's own stand, the patches, and what the plots either side of it did; only the last part is noise.
+       The error still comes out a little above the plain plot error, because the neighbours' gains and the thin
+       plot's loss are negatively correlated and a mean square between correlated plots runs above their own
+       variance. That remainder is the price of the plots not being independent, which is this round's point. */
+    /* Everything the stand does to a plot's yield, in one term: what the line's own emergence and this plot's
+       own stand did, less what the blights' patch took, plus what it grew into its neighbours' gaps. */
+    const dStand = (i, k) => (1 - compOwn) * (emgOf[i] + STAND.cv * zsOf[i][k] - sdOf[i][k]) + takeC * nbOf[i][k];
+    /* How much of the plot error that term already is. What the analysis will call error is what is left of it
+       after the entry and range means come out, so that is what is measured here, on the same degrees of
+       freedom the analysis uses. Taking it this way carries the negative correlation between a thin plot's
+       loss and its neighbours' gains, which a sum of separate variances would miss. */
+    const standMS = (() => {
+      const G = all.length; if (G < 2 || r < 2) return 0;
+      const d = all.map((_, i) => Array.from({ length: r }, (_, k) => dStand(i, k)));
+      const rowM = d.map(row => mean(row)), colM = Array.from({ length: r }, (_, k) => mean(d.map(row => row[k])));
+      const gM = mean(rowM);
+      let ss = 0;
+      for (let i = 0; i < G; i++) for (let k = 0; k < r; k++) ss += (d[i][k] - rowM[i] - colM[k] + gM) ** 2;
+      return ss / ((G - 1) * (r - 1));
+    })();
+    const sRest2 = Math.sqrt(Math.max(0.05 * sPlot * sPlot, sPlot * sPlot - standMS));
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
       // the line's own emergence: a property of its genotype, the same in every trial it stands in
-      const emg = STAND.emerge * (2 * hashRnd('emg|' + (A.line.a || A.id))() - 1);
+      const emg = emgOf[i];
       for (let k = 0; k < r; k++) {
         let gy = 0, sus = 0, md = 0, lt = 0, qv = 0, dl = 0, tv = 0;
-        const zs = gauss(rnd);        // this plot's stand, in standard units: it moves the yield and is counted
-        /* The seedling blights come in patches: a plot either sits in one and takes the whole of the field's
-           loss or takes none of it. What it loses is stand, and what the stand costs the yield is the same
-           share as for any other thinning, so the crop's compensation applies. See SEEDLING. */
-        const sdLoss = E.sdP > 0 && rnd() < SEEDLING.patch ? Math.min(SEEDLING.cap, E.sdP / SEEDLING.patch) : 0;
-        zEnv[i][k] = zs - sdLoss / STAND.cv;   // the inspector sees the patches, not only the ordinary spread
+        const zs = zsOf[i][k], sdLoss = sdOf[i][k];
         sd[i][e].push(sdLoss);
         const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
@@ -1156,7 +1239,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
         st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + STAND.cv * zs + STAND.count * gauss(rnd)) * (1 - sdLoss)));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 - (1 - STAND.comp[crop]) * sdLoss) * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + (1 - STAND.comp[crop]) * emg + sStand * zs + sRest * gauss(rnd))));
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + dStand(i, k) + sRest2 * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
@@ -1587,6 +1670,78 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* The neighbours' stand as a second covariate. Round 44's covariance analysis regresses a plot on its own
+     stand, which cannot see interplot competition at all, because what competition does is tie a plot's yield
+     to the plot beside it. The trial already counted those plots, so their stand can go in as a second
+     regressor, which is the analysis the published work on competition fits. Both slopes are taken together by
+     solving the two normal equations, and what is reported is what the neighbour term adds over the own-stand
+     term alone: the error it takes off, and the largest move it makes in a line's percent of check. Reported,
+     never used, like the neighbour and block analyses before it. See NEIGH. */
+  let nbr = null;
+  if (agro && agro.st && agro.plan && r >= 2 && g >= 3 && mse != null && gm > 0 && acov) {
+    const xs = [], ns = [], rs = [];
+    envs.forEach((_, e) => {
+      const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      const rows = (agro.plan[e] || []);
+      let sm = 0, cnt = 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) { sm += agro.st[i][e][k]; cnt++; }
+      const smean = cnt ? sm / cnt : 0;
+      for (let k = 0; k < r; k++) {
+        const order = rows[k]; if (!order || order.length !== g) continue;
+        for (let j = 0; j < g; j++) {
+          const i = order[j], nb = [];
+          if (j > 0) nb.push(agro.st[order[j - 1]][e][k]);
+          if (j < g - 1) nb.push(agro.st[order[j + 1]][e][k]);
+          if (!nb.length) continue;
+          rs.push(y[i][e][k] - cell[i][e] - bm[k] + em[e]);
+          xs.push(agro.st[i][e][k] - smean);
+          ns.push(mean(nb) - smean);
+        }
+      }
+    });
+    const n = rs.length;
+    if (n > 3) {
+      let sxx = 0, snn = 0, sxn = 0, sxy = 0, sny = 0;
+      for (let t = 0; t < n; t++) {
+        sxx += xs[t] * xs[t]; snn += ns[t] * ns[t]; sxn += xs[t] * ns[t];
+        sxy += xs[t] * rs[t]; sny += ns[t] * rs[t];
+      }
+      const det = sxx * snn - sxn * sxn;
+      if (det !== 0 && snn > 0) {
+        const b1 = (snn * sxy - sxn * sny) / det, b2 = (sxx * sny - sxn * sxy) / det;
+        let ss = 0; for (let t = 0; t < n; t++) { const d = rs[t] - b1 * xs[t] - b2 * ns[t]; ss += d * d; }
+        const dfB = Math.max(1, dfe - 2), mseB = ss / dfB;
+        /* the own-stand fit on the same plots, so the two are compared on the same data and not on acov's,
+           which also uses the plots at the ends of a range that have one neighbour */
+        const bA = sxx > 0 ? sxy / sxx : 0;
+        let ssA = 0; for (let t = 0; t < n; t++) { const d = rs[t] - bA * xs[t]; ssA += d * d; }
+        const mseA = ssA / Math.max(1, dfe - 1);
+        // what the neighbour term moves: the adjusted entry means, as percent of the check
+        const smAll = mean(all.flatMap((A, i) => agro.st[i].flat()));
+        const nbMean = all.map((A, i) => {
+          const v = [];
+          envs.forEach((_, e) => { const rows2 = agro.plan[e] || [];
+            for (let k = 0; k < r; k++) { const order = rows2[k]; if (!order || order.length !== g) continue;
+              const j = order.indexOf(i); if (j < 0) continue; const nb = [];
+              if (j > 0) nb.push(agro.st[order[j - 1]][e][k]);
+              if (j < g - 1) nb.push(agro.st[order[j + 1]][e][k]);
+              if (nb.length) v.push(mean(nb)); } });
+          return v.length ? mean(v) : smAll;
+        });
+        const adj = all.map((A, i) => entryMean[i] - b1 * (mean(agro.st[i].flat()) - smAll) - b2 * (nbMean[i] - smAll));
+        const ckB = adj[ck] > 0 ? adj[ck] : null, ckM = entryMean[ck] > 0 ? entryMean[ck] : null;
+        let moved = null;
+        if (ckB && ckM) for (let i = 0; i < g; i++) {
+          if (i === ck || all[i].role) continue;
+          const d = 100 * adj[i] / ckB - 100 * entryMean[i] / ckM;
+          if (!moved || Math.abs(d) > Math.abs(moved.by)) moved = { id: all[i].id, by: r2(d) };
+        }
+        nbr = { b1: Math.round(b1 * 1e5) / 1e5, b2: Math.round(b2 * 1e5) / 1e5, take: r2(STAND.comp[crop] * NEIGH.share), own: r2(STAND.comp[crop] * (1 - NEIGH.share)),
+          cut: mseA > 0 ? Math.round(100 * (1 - mseB / mseA)) : 0, eff: mseB > 0 ? r2(mseA / mseB) : null,
+          cv: r2(100 * Math.sqrt(mseA) / gm), cvAdj: r2(100 * Math.sqrt(mseB) / gm), df: dfe, n, moved };
+      }
+    }
+  }
   /* What the seedling blights did to this trial: how hard they pressed, how many plots sat in a patch, what
      the worst one lost, and whether the break crop was any help in this crop. See SEEDLING. */
   let seed = null;
@@ -1764,7 +1919,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc, moist, acov, seed,
+    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed,
     need,
   };
 }

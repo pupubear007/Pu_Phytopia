@@ -129,6 +129,27 @@ for (const crop of Object.keys(FIELD)) {
             + ` and the blights cost ${q(sd.map(x => x.cost), 0.5).toFixed(2)}% of the yield at this crop's compensation` : '');
       })(),
       (() => {
+        /* The neighbours' stand as a second covariate, which is the only analysis in the game that can see
+           interplot competition. What it finds is small and real: the grain crops hand little of their
+           compensation next door, so there is little to find, and the trial's own mean must not rise with the
+           patches, which is the check that caught this round's first draft. */
+        const nb = res.map(r => r.nbr).filter(Boolean);
+        if (!nb.length) return 'neighbours: no fit at this stage';
+        const mv = nb.map(x => x.moved).filter(Boolean).map(x => Math.abs(x.by));
+        /* Held only where the error has 20 degrees of freedom or more. A second covariate costs a second
+           degree of freedom, and at the preliminary stage, two environments of two replications, that is a bad
+           trade: the error comes out 10 to 44% worse there, against 3 to 5% better at the advanced and elite
+           stages. The small trials' figure is printed rather than held, as the row-column design's is, because
+           what it measures there is the cost of fitting it and not the competition. */
+        const big = nb.filter(x => x.df >= 20), small = nb.filter(x => x.df < 20);
+        if (!big.length) return 'neighbours: ' + (small.length
+          ? `too few degrees of freedom to hold this here; the second covariate costs ${Math.abs(q(small.map(x => x.cut), 0.5)).toFixed(0)}% of the error at ${small[0].df} of them`
+          : 'no fit at this stage');
+        return want('neighbours: what their stand adds as a second covariate (% off the error)', q(big.map(x => x.cut), 0.5), -4, 25)
+          + ', ' + want('what a plot takes from a thin neighbour (share of its shortfall)', nb[0].take, 0.02, 0.3)
+          + (mv.length ? ', ' + want('and the largest move it makes in a line (% of check)', q(mv, 0.5), 0, 4) : '');
+      })(),
+      (() => {
         /* The seed treatment, run on its own random stream so the pair of trials sees the same fields and the
            rest of the suite's stream does not move. What it should buy is stand and plots kept, not a narrower
            least significant difference: measured over 200 pairs the difference barely moves, which is the
@@ -495,7 +516,13 @@ for (const crop of Object.keys(FIELD)) {
           `, at most ${Math.max(...bk.map(v => v.eff)).toFixed(1)} in a single trial` + '; ' +
           want('CV with the blocks (%)', mean(bk.map(v => v.cv)), 3, 15) +
           `, without them ${mean(bk.map(v => v.cvNo)).toFixed(1)}%, so blocking cuts the error by ${mean(bk.map(v => v.cut)).toFixed(0)}%` +
-          (nn.length ? `; from ${from}, ` + want('the neighbour adjustment\'s slope (near zero)', mean(nn.map(v => v.b)), -0.2, 0.4) + ' and ' +
+          (nn.length ? `; from ${from}, ` + /* The slope used to sit a little above zero, because the field trend makes a plot and its neighbours
+             alike. Round 44's competition pulls the other way, since a plot gains exactly when its neighbours
+             came up thin, and the two nearly cancel: measured over 600 trials across every crop and stage the
+             slope now runs at a median of 0.05, from -1.20 to 0.81 in single trials, where without competition
+             it ran at 0.20 to 0.25. The range here is widened downward for that, and a slope well below it
+             would mean the competition has grown past the trend. */
+          want('the neighbour adjustment\'s slope', mean(nn.map(v => v.b)), -0.45, 0.4) + ' and ' +
             want('the error it takes out (%)', mean(nn.map(v => v.cut)), -8, 8) +
             `, changing a call in ${(100 * mean(nn.map(v => (v.changed.length ? 1 : 0)))).toFixed(0)}% of trials` :
             `; the neighbour adjustment is not reported here: ${res[0].entries.length} entries, so a block holds fewer than the ${res[0].entries.length < 6 ? 6 : 6} plots it needs`) + rcSay;

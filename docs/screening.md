@@ -983,3 +983,46 @@ something else, since patches are error and error is what a trial is built to be
 pressure that hope does not come true either, because the patches were never a big share of the error. What the
 breeder does get is a fuller stand and more plots kept, which is to say more degrees of freedom, and that is
 what the report tells them they paid for.
+
+### Round 44, sixth pass: the plots stop being independent
+
+Every statistic in this game up to here assumed that one plot's yield says nothing about the next plot's. Real
+trials are built as though that were false, with discard rows and plots harvested from the middle rows only,
+because a plant on the edge of a plot whose neighbour came up thin grows into the gap. This pass makes that true
+here, and it mends a double count the earlier passes carried while it does it.
+
+STAND.comp is how much of a thin stand's yield a crop makes up, and those figures come from whole fields, where
+the plants that fill a gap are the ones around it. In a trial the plants around a gap are partly in the plot next
+door, so crediting the whole of that compensation to the thin plot gives it yield that is growing a metre away.
+NEIGH.share, a quarter, is the part that happens across the boundary: wheat and soybean now keep 67% of a thin
+plot's compensation and hand 23% to the plots either side, potato and carrot 45% and 15%, and the trial as a
+whole still loses exactly what STAND.comp says, because the yield moves rather than appears.
+
+The quarter is fixed by two things. A trial plot is several rows wide and only its outer rows border the plot
+next door, which is the same reason trials harvest the middle rows. And the game's own published matches bound it
+from above: at a half the stand swamped the field trend and blocking's worth fell to 0.94 to 1.19 times the
+precision, outside the 1.13 to 1.40 that round 41 measured against Patterson and Hunter. At a quarter blocking
+reads 1.10 to 1.38 across the stages, the finer blocks 1.25, the residual CV 6.7 to 11.3, and round 36's trial
+shapes stand where they were.
+
+The first draft did it the other way around and was wrong. It set the competition's strength directly, at the
+level that made this game's neighbour-stand covariate cut the error by the 17 to 25% that a 2025 study of hybrid
+maize trials in Ethiopia reported. That made patchy fields yield more in total than clean ones, because the
+neighbours took more than the thin plot had lost, and the measurement caught it: treating the seed then lowered
+the trial mean, which cannot be right. Splitting the published compensation keeps the trial's total honest by
+construction, and the share, not the strength, carries the guess.
+
+The trial counts its neighbours' stands as well as its own, so they go in as a second covariate beside the
+plot's own stand, which is the only analysis in the game that can see competition at all. Where the error has
+20 degrees of freedom or more it takes 3 to 5% off, and at the preliminary stage, two environments of two
+replications, it costs 10 to 44%, because a second covariate costs a second degree of freedom and there are not
+enough left to spare. The report says which of the two it is doing. The own-stand covariate gained as well, from
+nothing to 1.06 to 1.15 times the precision, because a thin plot in a trial now loses more than a field-scale
+compensation figure would suggest.
+
+One figure moved and it is the interesting one. The nearest-neighbour slope that rounds 33 and 41 have reported
+all along sat a little above zero, because the field trend makes a plot and its neighbours alike. Competition
+pulls the other way, since a plot gains exactly when its neighbours came up thin, and the two nearly cancel: over
+600 trials across every crop and stage the slope now runs at a median of 0.05 where it used to run at 0.20 to
+0.25, and in single trials from -1.20 to 0.81. The Papadakis adjustment was built to find smooth soil; in a trial
+where the plots compete it is looking for two things at once that point in opposite directions.
