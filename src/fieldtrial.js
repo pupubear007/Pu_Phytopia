@@ -257,6 +257,43 @@ export const STAND = {
   comp: { wheat: 0.9, soy: 0.9, potato: 0.6, beet: 0.85, carrot: 0.6 },
 };
 
+/* Seedling disease: the soil-borne damping-off and seedling blights that thin a stand before the crop is up.
+   This is a different thing from the disease the trial is scoring. The trial's pathogen takes leaves or roots
+   from plants that established; these take the seedlings themselves, and in trials they are the usual reason a
+   stand is uneven. Two things make them worth modelling here rather than treating a thin stand as bad luck.
+   They come in patches, so plots in one field differ, which is what a covariate can correct. And a breeder
+   cannot select around them: Minnesota Extension's page on soybean seed and seedling diseases says genetic
+   resistance "is only clearly available for managing Phytophthora infections", so for the rest a thin stand is
+   a nuisance to measure, not a trait to breed (extension.umn.edu, read 2026-12-26).
+   base 0.05: the share of the target stand the seedling blights take in a field of middling wetness after a
+       break crop. A guess, because no source gives a figure a model can use; North Dakota State University's
+       Rhizoctonia bulletin (PP1495) says only that entire fields can be lost where inoculum is high, which
+       fixes the top end and not the ordinary one. Range of use 0 to 0.2. Check: the field trial test holds the
+       trial's average stand loss and the worst field's.
+   wet 1: how much a wet season multiplies it, as 1 + wet x (the year's wetness - 0.5), so the wettest year is
+       three times the driest. Damping-off needs cold wet soil, which Minnesota Extension gives as the reason
+       for delaying planting until the soil is above 55 F. The direction is published, the size a guess.
+   soil: the location's own wetness trait multiplies it as 0.5 + that trait, so heavy wet ground carries three
+       times what light dry ground does. No number of its own; it reuses the trait FIELD already carries.
+   mult: how much the pressure rises when the crop follows itself, the counterpart of ROT.mult for the foliar
+       diseases, and the lesson is again that the break crop helps for some pathogens and not others. 1.4 for
+       sugar beet, because NDSU PP1495 names wheat and barley as non-hosts that lower the inoculum while
+       soybean, dry bean and maize host Rhizoctonia AG 2-2 and raise it. 1 for soybean, because Iowa State's
+       2014 seedling disease summary says crop rotation "may not be an effective management option", since
+       maize and soybean host the same Pythium and Fusarium species. The other three, 1.2, are guesses between
+       those two published ends.
+   patch 0.25: the share of a field's plots that sit in a patch. The plots in a patch take the whole of the
+       field's loss, so each loses base-and-the-rest divided by this share and the others lose none, which
+       leaves the field's average where it was and puts all of the variation between plots. A guess; what is
+       published is that these diseases are patchy, not how patchy. Range of use 0.05 to 1, where 1 is a field
+       that thins evenly and gives a covariate nothing to work with.
+   cap 0.5: the most stand one plot can lose. A guess, and a plot past it would be scored out at the
+       inspection in any case. */
+export const SEEDLING = {
+  base: 0.05, wet: 1, patch: 0.25, cap: 0.5,
+  mult: { beet: 1.4, soy: 1, wheat: 1.2, potato: 1.2, carrot: 1.2 },
+};
+
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -343,20 +380,27 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
    trials score every plot 1 to 4 and exclude the yield of any plot scored 1, for a drilling fault, a washed-out
    patch, bird or deer damage or a harvest error; one Suffolk site in their account had six plots excluded. So the
    hole is not a rarity to be designed away, it is part of running a trial.
-   lose 0.02: the chance each plot is scored out. A guess. AHDB give no rate, only that the trials harvest about
-       25,000 plots and that whole trials are rejected as well; at 2% a 24-plot environment loses a plot about
-       four times in ten, so most trials show nothing and some show one or two, which is how it reads in a real
-       season's reports. Range of use 0 to 0.1; above that the estimate below is being asked to carry the trial.
+   lose 0.011: the chance a plot of average stand is scored out. A guess, and reckoned back from the rate that
+       matters rather than set directly. AHDB give no rate, only that the trials harvest about 25,000 plots and
+       that whole trials are rejected as well; round 35 asked for 2% of plots, at which a 24-plot environment
+       loses a plot about four times in ten, so most trials show nothing and some show one or two, which is how
+       it reads in a real season's reports. The figure was 0.02 while the inspector was blind to the stand. Now
+       that thin plots are likelier to go (thin below) and the seedling blights thin some of them badly
+       (SEEDLING), 0.02 would have scored out 3.3% of plots, so it is set at 0.011 to hold the realized rate at
+       the 2% that round 35 asked for: measured 1.96% over 900 trials across every crop and replicated stage.
+       Fewer plots now go where nothing thinned them and more where a patch did, which is the point.
+       Range of use 0 to 0.1; above that the estimate below is being asked to carry the trial.
    thin 1: the inspector is not blind. Three of the four reasons below, a gap in the drill row, a washed-out
        patch and grazing, are things that leave a plot thin, so a plot's chance of being scored out rises as its
        stand falls: the chance is lose x (1 + thin x how many standard deviations below its neighbours the plot
        came up), floored at zero, which leaves the average rate at lose because those deviations average zero.
        At 1 a plot one deviation thin is twice as likely to go and a plot one deviation thick never goes. A
        guess; what is published is only that inspectors score plots on condition, not how steeply. The floor at
-       zero lifts the average rate a little above lose, to 2.17% where 2% was asked for, and across the test's
-       trials it reads 1.95 to 2.2% of plots. A scored-out plot is then 0.78 of a standard deviation thinner than
-       the rest, about 4% of the target stand, which is the rule's own arithmetic rather than a measurement of
-       the game. Range of use
+       zero lifts the average rate a little above lose, by about 8% where the stand is ordinary, and the
+       seedling blights' patches lift it a good deal further, which is why lose was reckoned back from the
+       realized rate above. A scored-out plot of ordinary stand is 0.78 of a standard deviation thinner than the
+       rest, about 4% of the target stand, which is the rule's own arithmetic rather than a measurement of the
+       game. Range of use
        0 (blind, as rounds 35 to 43 had it) to 2. Check: the field trial test holds the share of plots scored out
        where it was, and the stand of a scored-out plot against the stand of the rest.
    maxShare 0.1: more than a tenth of an environment's plots scored out and the environment goes, like a whole
@@ -380,7 +424,7 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
    goes wrong there takes the farm, which the farm's own chance of being lost before harvest already covers.
    Range of use: every crop and stage. The check is the field trial test, which counts the plots filled and holds
    the error's coefficient of variation and the heritability to the same ranges as before. */
-export const PLOT = { lose: 0.02, maxShare: 0.1, thin: 1, why: {
+export const PLOT = { lose: 0.011, maxShare: 0.1, thin: 1, why: {
   skip: { en: 'a gap in the drill row', zh: '播種行有缺口' },
   wash: { en: 'a washed-out patch', zh: '有一塊被水沖掉' },
   graze: { en: 'birds or deer', zh: '鳥或鹿吃掉一部分' },
@@ -1006,12 +1050,16 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     const race = !!(RS && C.rGene && rnd() < boom * (loc.id === 'south' ? RS.south : RS.other));
     const same = rnd() < ROT.same;                                  // the field grew the same crop last year
     const P = clamp(pressure(loc, d, wet) * (same ? (ROT.mult[d] || 1) : 1), 0, 1);
-    envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
+    /* the seedling blights' own pressure in this field, which is not the trial's pathogen. See SEEDLING. */
+    const sdP = clamp(SEEDLING.base * (1 + SEEDLING.wet * (wet - 0.5)) * (0.5 + loc.wet)
+      * (same ? (SEEDLING.mult[crop] || 1) : 1), 0, SEEDLING.cap);
+    envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, sdP, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []))
   const wm = all.map(() => envs.map(() => []));          // moisture at harvest, the two grain crops only
   const tw = all.map(() => envs.map(() => []));          // test weight, wheat only
+  const sd = all.map(() => envs.map(() => []));          // what the seedling blights took from each plot's stand
   const st = all.map(() => envs.map(() => []));          // the plant stand counted in the plot
   const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
   envs.forEach((E, e) => {
@@ -1056,7 +1104,12 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
       for (let k = 0; k < r; k++) {
         let gy = 0, sus = 0, md = 0, lt = 0, qv = 0, dl = 0, tv = 0;
         const zs = gauss(rnd);        // this plot's stand, in standard units: it moves the yield and is counted
-        zEnv[i][k] = zs;
+        /* The seedling blights come in patches: a plot either sits in one and takes the whole of the field's
+           loss or takes none of it. What it loses is stand, and what the stand costs the yield is the same
+           share as for any other thinning, so the crop's compensation applies. See SEEDLING. */
+        const sdLoss = E.sdP > 0 && rnd() < SEEDLING.patch ? Math.min(SEEDLING.cap, E.sdP / SEEDLING.patch) : 0;
+        zEnv[i][k] = zs - sdLoss / STAND.cv;   // the inspector sees the patches, not only the ordinary spread
+        sd[i][e].push(sdLoss);
         const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
@@ -1079,8 +1132,8 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + STAND.cv * zs + STAND.count * gauss(rnd))));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + (1 - STAND.comp[crop]) * emg + sStand * zs + sRest * gauss(rnd))));
+        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + STAND.cv * zs + STAND.count * gauss(rnd)) * (1 - sdLoss)));
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 - (1 - STAND.comp[crop]) * sdLoss) * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + (1 - STAND.comp[crop]) * emg + sStand * zs + sRest * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
@@ -1138,7 +1191,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), sd: sd.map(pick), plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null) });
   r2.dropped = dropped;
   r2.nursery = nursery;
@@ -1494,10 +1547,11 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       const smAll = mean(sAll);
       const adj = all.map((A, i) => entryMean[i] - b * (mean(agro.st[i].flat()) - smAll));
       const ckA = adj[ck] > 0 ? adj[ck] : null, ckM = entryMean[ck] > 0 ? entryMean[ck] : null;
-      let moved = null;
+      let moved = null; const moves = {};
       if (ckA && ckM) for (let i = 0; i < g; i++) {
         if (i === ck || all[i].role) continue;
         const d = 100 * adj[i] / ckA - 100 * entryMean[i] / ckM;
+        moves[all[i].id] = r2(d);
         if (!moved || Math.abs(d) > Math.abs(moved.by)) moved = { id: all[i].id, by: r2(d) };
       }
       acov = {
@@ -1506,7 +1560,25 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
         cv: r2(100 * Math.sqrt(mse) / gm), cvAdj: r2(100 * Math.sqrt(mseA) / gm),
         cut: mse > 0 ? Math.round(100 * (1 - mseA / mse)) : 0, eff: mseA > 0 ? r2(mse / mseA) : null,
         lsd: lsd == null ? null : r2(lsd), lsdAdj: lsdA == null ? null : r2(lsdA), changed, df: dfe,
-        moved, emerge: STAND.emerge,
+        moved, moves, emerge: STAND.emerge,
+      };
+    }
+  }
+  /* What the seedling blights did to this trial: how hard they pressed, how many plots sat in a patch, what
+     the worst one lost, and whether the break crop was any help in this crop. See SEEDLING. */
+  let seed = null;
+  if (agro && agro.sd) {
+    const all2 = agro.sd.flatMap(row => row.flat());
+    if (all2.length) {
+      const hit = all2.filter(v => v > 0);
+      const ps = envs.map(E => E.sdP || 0);
+      seed = {
+        p: r2(100 * mean(ps)), worstP: r2(100 * Math.max(...ps)),
+        share: Math.round(1000 * hit.length / all2.length) / 10,
+        lost: r2(100 * mean(all2)), worst: r2(100 * Math.max(...all2, 0)),
+        same: envs.filter(E => E.prev === 'same').length, of: envs.length,
+        mult: SEEDLING.mult[crop] || 1, comp: STAND.comp[crop],
+        cost: r2(100 * (1 - STAND.comp[crop]) * mean(all2)),
       };
     }
   }
@@ -1663,7 +1735,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc, moist, acov,
+    split, fits, mega, nn, blk, ib, rc, moist, acov, seed,
     need,
   };
 }

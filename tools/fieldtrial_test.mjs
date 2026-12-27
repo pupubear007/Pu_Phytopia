@@ -105,9 +105,14 @@ for (const crop of Object.keys(FIELD)) {
         const eff = a.map(x => x.eff).filter(v => v != null);
         const lo = Math.min(...a.map(x => x.lo)), hi = Math.max(...a.map(x => x.hi));
         const mv = a.map(x => x.moved).filter(Boolean).map(x => Math.abs(x.by));
+        const sd = res.map(r => r.seed).filter(Boolean);
         const marked = res.flatMap(r => r.entries.filter(e => !e.role)).filter(e => e.flags && e.flags.includes('stand')).length;
         const lines = res.reduce((n, r) => n + r.entries.filter(e => !e.role).length, 0);
-        return want('stand: the thinnest plot of these trials (of target)', lo, 0.7, 0.98)
+        /* The floor fell from 0.7 to 0.4 when the seedling blights arrived: a plot in a patch loses the
+           field's whole loss, which runs to about 45% of its stand in the worst field, so the thinnest plot of
+           a few hundred trials now sits near half the target. Above 0.4 and the patches are doing nothing;
+           below it they are taking more than a trial would carry to harvest. */
+        return want('stand: the thinnest plot of these trials (of target)', lo, 0.4, 0.98)
           + ', ' + want('the thickest (of target)', hi, 1.02, 1.3)
           + '; ' + want('adjusting for it is worth this much precision (median)', q(eff, 0.5), 0.7, 1.4)
           + ` (one trial ran from ${Math.min(...eff).toFixed(2)} to ${Math.max(...eff).toFixed(2)}), and this crop`
@@ -118,6 +123,10 @@ for (const crop of Object.keys(FIELD)) {
              a small trial measures it loosely: before the test against the standard error was added, the
              preliminary trial marked a fifth of its lines on counting noise. */
           + '; ' + want('lines the committee marks as poor establishers (%)', lines ? 100 * marked / lines : 0, 0, 12);
+          + (sd.length ? '; ' + want('the stand the seedling blights took (%)', q(sd.map(x => x.lost), 0.5), 1, 9)
+            + ', ' + want('plots in a patch (%)', q(sd.map(x => x.share), 0.5), 15, 40)
+            + ', ' + want("the worst plot's loss (%)", Math.max(...sd.map(x => x.worst)), 10, 50)
+            + ` and the blights cost ${q(sd.map(x => x.cost), 0.5).toFixed(2)}% of the yield at this crop's compensation` : '');
       })(),
       (() => {
         /* Test weight. Three things are held: where the trial sits, which should land on the published trial mean
@@ -429,7 +438,12 @@ for (const crop of Object.keys(FIELD)) {
            holes, because the estimate is fitted and must not blow the error up. */
         const plots = res.reduce((t, r) => t + r.entries.length * r.reps * r.envs.length, 0);
         const rate = 100 * m.reduce((t, v) => t + v.n, 0) / plots;
-        return want('plots scored out and filled (% of the plots kept)', rate, 0, 1 + 100 * PLOT.lose) + '; ' +
+        /* The range is 1.4 to 2.6% of plots, not PLOT.lose itself. Round 35 asked for 2% and PLOT.lose is now
+           reckoned back from that, but the realized rate differs by crop, because the seedling blights press
+           harder where the break crop does not help: over the fifteen crop and stage cells it runs 1.7 to 2.4%
+           and averages about 2.0%. A cell outside this range means the patches have changed, not that a
+           particular trial was unlucky. */
+        return want('plots scored out and filled (% of the plots kept)', rate, 1.4, 2.6) + '; ' +
           want("of the error's degrees of freedom, the share given up by the trials that lost a plot (%)", mean(m.map(v => v.pct)), 0, 40) + '; ' +
           want('CV of the trials that lost a plot (%)', mean(res.filter(r => r.misses).map(r => r.envs.map(e => e.cv).filter(v => v != null)).filter(a => a.length).map(mean)), 3, 15) +
           `; ${(100 * m.length / res.length).toFixed(0)}% of trials lost at least one plot, and ${(100 * binned / res.length).toFixed(0)}% dropped an environment for too many`;

@@ -917,3 +917,40 @@ came up), floored at zero. The slope of 1 is a guess, since what is published is
 condition, not how steeply. The average rate is unchanged in intent and reads 1.95 to 2.2% of plots against the
 2% round 35 set, and a scored-out plot is 0.78 of a standard deviation thinner than the rest, about 4% of the
 target stand.
+
+### Round 44, fourth pass: the seedling blights behind a thin stand
+
+Three passes gave the stand a size, a cost and a place in the report, but nothing in the game said why a plot
+came up thin. The first paragraph even told the player it was "the seedbed, the drill and what the birds took",
+which is not what thins trial plots. The damping-off and seedling rots do, and they are worth modelling here for
+two reasons: they come in patches, so plots in one field differ, which is what a covariate can correct; and a
+breeder cannot select around them, because Minnesota Extension's page on soybean seed and seedling diseases says
+genetic resistance "is only clearly available for managing Phytophthora infections". So a thin stand is a
+nuisance to measure, not a trait to breed, which is the case for the analysis of covariance in a sentence.
+
+Each field now carries its own seedling-blight pressure, separate from the disease the trial is scoring: base
+0.05 of the target stand, multiplied by 1 + (the year's wetness - 0.5) and by 0.5 + the location's own wetness
+trait, and again where the crop follows itself. Those two field factors average 0.8, so the pressure comes out at
+about 3 to 4% of the stand on average and 7 to 9% in the hardest-pressed field. A quarter of plots sit in a
+patch and take the whole of the field's loss, so the worst plot loses 28 to 35% of its stand where the others
+lose none, and the thinnest plot across a few hundred trials now sits near half the target rather than at 0.7 of
+it. The yield follows through the crop's compensation, so the blights cost about 0.4% of a wheat or soybean
+trial's yield and 1.3% of a carrot's.
+
+The rotation multipliers carry the round's lesson, and it is the same shape as the one round 17 teaches for the
+foliar diseases: the break crop helps for some pathogens and not for others. Sugar beet gets 1.4, because NDSU's
+Rhizoctonia bulletin PP1495 names wheat and barley as non-hosts that lower the inoculum while soybean, dry bean
+and maize host Rhizoctonia AG 2-2 and raise it. Soybean gets 1, because Iowa State's 2014 seedling disease
+summary says crop rotation "may not be an effective management option", since maize and soybean host the same
+Pythium and Fusarium species. The other three sit at 1.2, guesses between those two published ends.
+
+Two figures moved and both were re-measured. The chance a plot is scored out at the pre-harvest inspection fell
+from 0.02 to 0.011, because the patches now push thin plots over the edge and 0.02 would have scored out 3.3% of
+plots where round 35 asked for 2%; at 0.011 the realized rate is 1.96% over 900 trials, running 1.7 to 2.4%
+across the fifteen crop and stage cells, which is itself the point, since the blights press hardest where the
+break crop does not help. And the covariate's verdict improved: measured against what the lines are really worth,
+the adjusted figure's error is now 0.99 to 1.00 of the plain one's, where before the blights it was 0.98 to 1.01.
+It is still only a few percent of precision, and at the preliminary stage the slope costs a degree of freedom and
+leaves the trial slightly worse, but the patches have given the adjustment something real to remove. Nothing else
+moved: the residual CV reads 7.34 against 7.38 and the blocking efficiency 1.35 against 1.37, both within the
+noise of 250 trials, because the loss is small on average and the crops that compensate most are the grains.
