@@ -129,6 +129,29 @@ for (const crop of Object.keys(FIELD)) {
             + ` and the blights cost ${q(sd.map(x => x.cost), 0.5).toFixed(2)}% of the yield at this crop's compensation` : '');
       })(),
       (() => {
+        /* The seed treatment, run on its own random stream so the pair of trials sees the same fields and the
+           rest of the suite's stream does not move. What it should buy is stand and plots kept, not a narrower
+           least significant difference: measured over 200 pairs the difference barely moves, which is the
+           honest answer and the one the report gives. */
+        if (!trialShapes(st)) return 'seed treatment: no shape at this stage';
+        const sh = trialShapes(st, entries.length + 2)[0];
+        const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
+        const dl = [], dn = []; let gu = 0, gv = 0, pu = 0, pv = 0;
+        for (let i = 0; i < 40; i++) {
+          const u = runFieldTrial(crop, st, entries, mk(31000 + i), null, 0, { ...sh });
+          const v = runFieldTrial(crop, st, entries, mk(31000 + i), null, 0, { ...sh, treat: true });
+          if (!u || !v || !u.seed || !v.seed) continue;
+          dl.push(u.seed.lost - v.seed.lost);
+          if (u.lsd && v.lsd) dn.push(100 * (v.lsd / u.lsd - 1));
+          gu += u.misses ? u.misses.n : 0; gv += v.misses ? v.misses.n : 0;
+          pu += u.misses ? u.misses.plots : sh.allPlots; pv += v.misses ? v.misses.plots : sh.allPlots;
+        }
+        if (!dl.length) return 'seed treatment: no pairs';
+        return want('seed treatment: the stand it saves (points)', q(dl, 0.5), 0.5, 6)
+          + ', ' + want('the plots it keeps from being scored out (% of plots)', 100 * (gu / pu - gv / pv), -0.2, 2)
+          + (dn.length ? ', ' + want('and what it does to the least significant difference (%)', q(dn, 0.5), -6, 4) : '');
+      })(),
+      (() => {
         /* Test weight. Three things are held: where the trial sits, which should land on the published trial mean
            of 57.9 lb/bu once the disease docking is taken off; that the entries stay inside what a real report
            shows; and that disease is what moves it, as the correlation between a plot's disease rating and its

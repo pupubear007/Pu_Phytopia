@@ -294,6 +294,27 @@ export const SEEDLING = {
   mult: { beet: 1.4, soy: 1, wheat: 1.2, potato: 1.2, carrot: 1.2 },
 };
 
+/* Treating the seed, the one thing a programme can do about the blights before the drill goes in. A grower and a
+   breeder buy different things with it, and that difference is the point of offering it here.
+   A grower buys yield, and mostly does not get it: of 11 site-years in Nebraska's on-farm trials only one
+   showed a yield advantage from a full chemical seed treatment, at $13.72 to $29.00 an acre
+   (cropwatch.unl.edu, read 2026-12-27). A breeder buys a comparison. The blights' patches are error, and error
+   is what a trial is built to beat down, so the question here is not what the treatment adds to the yield but
+   what it takes off the least significant difference.
+   cut 0.7: the share of the blights' pressure the treatment takes away. A guess, because what is published is a
+       net difference and not a share. The anchor is North Carolina State's work over 18 production environments
+       in 2020 and 2021, where treated plots stood at 110,757 plants an acre against 101,570 untreated, about 9%
+       more stand, with the difference significant in 7 of those 18 (read 2026-12-27). That 9% sits at the top of
+       this game's range, where its hardest-pressed fields are, and not at its average: the blights take 3 to 5%
+       of the stand in an average field here, so the treatment buys 2 to 3% of stand on average and up to about
+       7% in the worst field. Range of use 0 to 1, where 1 is a treatment that stops them altogether, which no
+       seed treatment does. Check: the field trial test runs the same trials treated and untreated and holds the
+       stand between them, the share of plots scored out, and what it does to the least significant difference.
+   COST.treat 2: dollars a plot, on top of the plot's own $25. A guess in proportion: the published $13.72 to
+       $29.00 an acre is small beside what it costs to grow a crop, and this keeps it small beside what it costs
+       to grow a plot. Range of use 0 to 10. */
+export const SEED_TREAT = { cut: 0.7 };
+
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -718,7 +739,7 @@ export function worth(crop, dYield, q = null, qCk = null, tw = null, twCk = null
    than a real program's, whose preliminary trial alone holds hundreds of lines, so the plot bill here is a small
    fraction of that; what carries over is the shape of the answer, which is that a variety grown over a district
    repays its testing many times in its first season. */
-export const COST = { plot: 25, strip: 75, site: 400 };
+export const COST = { plot: 25, strip: 75, site: 400, treat: 2 };
 
 /* site 400: what one location costs for one season before a single plot is sown. A guess. It stands for the land,
    the travel, sowing and harvesting the site, and the cooperator's time, none of which a programme pays twice for
@@ -1030,6 +1051,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
      default, and a strip trial keeps its shape, because a farm's field is not the programme's to divide. */
   const nLoc = shape && !S.strip ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
   const nRep = shape && !S.strip ? Math.max(1, shape.reps) : S.reps;
+  const treated = !!(shape && shape.treat);                    // the seed was treated against the blights
   /* which locations, not only how many. A programme names the places a variety is meant for, its target
      population of environments, and the trial answers for those places and no others. Where the shape names
      none, the trial takes the first of the list, as it always did. */
@@ -1051,9 +1073,10 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     const same = rnd() < ROT.same;                                  // the field grew the same crop last year
     const P = clamp(pressure(loc, d, wet) * (same ? (ROT.mult[d] || 1) : 1), 0, 1);
     /* the seedling blights' own pressure in this field, which is not the trial's pathogen. See SEEDLING. */
-    const sdP = clamp(SEEDLING.base * (1 + SEEDLING.wet * (wet - 0.5)) * (0.5 + loc.wet)
+    const sdRaw = clamp(SEEDLING.base * (1 + SEEDLING.wet * (wet - 0.5)) * (0.5 + loc.wet)
       * (same ? (SEEDLING.mult[crop] || 1) : 1), 0, SEEDLING.cap);
-    envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, sdP, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
+    const sdP = treated ? sdRaw * (1 - SEED_TREAT.cut) : sdRaw;         // what the seed treatment leaves
+    envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, sdP, sdRaw, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []))
@@ -1579,6 +1602,12 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
         same: envs.filter(E => E.prev === 'same').length, of: envs.length,
         mult: SEEDLING.mult[crop] || 1, comp: STAND.comp[crop],
         cost: r2(100 * (1 - STAND.comp[crop]) * mean(all2)),
+        /* treated: what the seed treatment held back, as the stand it saved. The pressure it took off is the
+           difference between the field's raw pressure and the one that ran, and the stand saved is that
+           difference, since a patch takes the field's whole loss and the patches are a quarter of the plots. */
+        treated: envs.some(E => E.sdRaw != null && E.sdP !== E.sdRaw),
+        saved: r2(100 * mean(envs.map(E => (E.sdRaw == null ? 0 : E.sdRaw - E.sdP)))),
+        wouldBe: r2(100 * mean(envs.map(E => (E.sdRaw == null ? E.sdP : E.sdRaw)))),
       };
     }
   }

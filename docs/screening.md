@@ -954,3 +954,32 @@ It is still only a few percent of precision, and at the preliminary stage the sl
 leaves the trial slightly worse, but the patches have given the adjustment something real to remove. Nothing else
 moved: the residual CV reads 7.34 against 7.38 and the blocking efficiency 1.35 against 1.37, both within the
 noise of 250 trials, because the loss is small on average and the crops that compensate most are the grains.
+
+### Round 44, fifth pass: treating the seed, and what it actually buys
+
+The blights arrived in the fourth pass with nothing the player could do about them. Treating the seed is the one
+thing a programme does before the drill goes in, so it is now a tick box in the pre-plant panel beside the trial's
+shape and its locations, at $2 a plot on top of the plot's own $25. The $2 is a guess in proportion: Nebraska
+Extension's CropWatch puts a full company seed treatment at $13.72 to $29.00 an acre, which is small beside what
+it costs to grow a crop, and $2 keeps it small beside what it costs to grow a plot.
+
+The treatment takes 70% of a field's seedling-blight pressure away. That share is a guess, because what is
+published is a net difference and not a share, but it is anchored: North Carolina State's work over 18 production
+environments in 2020 and 2021 found treated plots at 110,757 plants an acre against 101,570 untreated, about 9%
+more stand, with the difference significant in 7 of the 18. Those were early-planted soybean trials under more
+pressure than this game's average field, so that 9% sits at the top of the game's range rather than at its
+middle: here the treatment buys 2 to 3% of stand on average and up to about 7% in the worst field.
+
+What it is worth was measured rather than argued, over 200 pairs of trials grown on the same fields, one treated
+and one not. It saves 2.2 to 2.5 points of stand, lifts the trial mean 0.3% in soybean and 0.9% in carrot, and
+keeps about a quarter of the plots that would have been scored out at the inspection from going, 2.00% down to
+1.44% in soybean and 2.23% to 1.62% in carrot. What it does not do is narrow the least significant difference:
+that reads 0.0% in soybean and swings either side of zero in carrot with no pattern against the field's pressure.
+
+That null result is the round, and the panel and the report both say it rather than promising otherwise. A grower
+treats to protect the yield and mostly does not get it, which is CropWatch's own finding: of 11 site-years in
+Nebraska's on-farm trials, only one showed a yield advantage from a full chemical treatment. A breeder hopes for
+something else, since patches are error and error is what a trial is built to beat down, and at this much
+pressure that hope does not come true either, because the patches were never a big share of the error. What the
+breeder does get is a fuller stand and more plots kept, which is to say more degrees of freedom, and that is
+what the report tells them they paid for.
