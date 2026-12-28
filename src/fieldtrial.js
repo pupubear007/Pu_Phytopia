@@ -289,6 +289,9 @@ export const STAND = {
        that thins evenly and gives a covariate nothing to work with.
    cap 0.5: the most stand one plot can lose. A guess, and a plot past it would be scored out at the
        inspection in any case. */
+/* COST.vigour 15: dollars an entry to put its lot through an accelerated ageing test. A guess in proportion to
+   the rest of the bill, since commercial seed testing is charged per sample and a trial has one sample an
+   entry; at 15 a six-line trial pays about what three plots cost. Range of use 0 to 100. */
 export const SEEDLING = {
   base: 0.05, wet: 1, patch: 0.25, cap: 0.5,
   mult: { beet: 1.4, soy: 1, wheat: 1.2, potato: 1.2, carrot: 1.2 },
@@ -365,10 +368,23 @@ export const NEIGH = { share: 0.25 };
    69%, 63% and 82% by sowing date, a lot testing 89% came up at 63% in the hardest sowing, which is a field
    emergence index of 71, and lots near 100% germination came up above 90%. So the shortfall grows as the lot
    falls away from perfect, and it is worse in a hard sowing.
-   gap 1.6: how many points of stand are lost for each point of germination below the trial's own mean, before
-       the field's wetness is counted. Reckoned back from those figures: at a mean germination of 91% the
-       hardest sowing lost about 2.6 points of stand per point of germination and the kindest about 1.1, so 1.6
-       sits between them and the field's wetness carries the rest of the spread. Range of use 0 to 4.
+   gap 1.6: how many points of stand are lost for each point of vigour below the trial's own average lot, in
+       the units the germination test is scattered in, before the field's wetness is counted. Reckoned back from
+       those figures: at a mean germination of 91% the hardest sowing lost about 2.6 points of stand per point
+       of germination and the kindest about 1.1, so 1.6 sits between them and the field's wetness carries the
+       rest of the spread. Range of use 0 to 4.
+   A lot's vigour is its own thing and no test sees all of it, which is the part the seventh pass had wrong: it
+   let the analysis correct a stand by the shortfall the model had laid down, which no trial ever knows. Now the
+   lot carries a vigour of its own and the tests are readings of it.
+   rGerm 0.5: how closely the standard germination test tracks that vigour. A guess, bounded by what is
+       published: the same soybean study puts the ageing test's correlation with field emergence at 0.68 to
+       0.86 and its correlation with standard germination at about the same, and it is the ageing test, not the
+       germination test, that predicts the field, so germination must track the field less closely than 0.68.
+       Range of use 0 to 1, where 1 would make a germination test all a programme needs.
+   rAA 0.8: how closely the accelerated ageing test tracks it, which is the middle of that published 0.68 to
+       0.86. Range of use rGerm to 1. The test is run only if the programme pays for it (COST.vigour), and what
+       it buys is a better estimate of a lot and nothing else: the seed in the ground is the same either way.
+       Check: the field trial test holds how often the committee marks a line with the test and without it.
    What is applied is the difference from the trial's own mean lot, not the shortfall itself, so the trial's
    average stand is where STAND.target puts it and what this adds is the difference between entries. That
    difference is the point: it is the same size in every plot of that entry in that trial, so replication cannot
@@ -376,7 +392,7 @@ export const NEIGH = { share: 0.25 };
    can, because the lot is new each time and the line's emergence is not, which is what the record is for.
    Check: the field trial test holds the spread of the lots, the stand difference they make, and that a line's
    stand repeats across trials less well than its yield does. */
-export const VIGOUR = { gap: 1.6 };
+export const VIGOUR = { gap: 1.6, rGerm: 0.5, rAA: 0.8 };
 
 export const TREND = { share: 0.6 };
 
@@ -802,7 +818,7 @@ export function worth(crop, dYield, q = null, qCk = null, tw = null, twCk = null
    than a real program's, whose preliminary trial alone holds hundreds of lines, so the plot bill here is a small
    fraction of that; what carries over is the shape of the answer, which is that a variety grown over a district
    repays its testing many times in its first season. */
-export const COST = { plot: 25, strip: 75, site: 400, treat: 2 };
+export const COST = { plot: 25, strip: 75, site: 400, treat: 2, vigour: 15 };
 
 /* site 400: what one location costs for one season before a single plot is sown. A guess. It stands for the land,
    the travel, sowing and harvesting the site, and the cooperator's time, none of which a programme pays twice for
@@ -1115,6 +1131,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const nLoc = shape && !S.strip ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
   const nRep = shape && !S.strip ? Math.max(1, shape.reps) : S.reps;
   const treated = !!(shape && shape.treat);                    // the seed was treated against the blights
+  const tested = !!(shape && shape.vigour);                    // the seed lots were vigour-tested
   /* which locations, not only how many. A programme names the places a variety is meant for, its target
      population of environments, and the trial answers for those places and no others. Where the shape names
      none, the trial takes the first of the list, as it always did. */
@@ -1151,9 +1168,29 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   /* The seed lot each entry was sown from. One lot carries the whole trial, which is the point of it: the same
      shortfall sits in every plot of that entry at every location, so replication cannot average it away. See
      VIGOUR. */
-  const germOf = all.map(() => clamp(SEED_LOT.germMean + SEED_LOT.germSd * gauss(rnd), 0, 1));
-  const gBar = mean(germOf);
-  const seedShortOf = all.map(() => 0);     // filled per entry as the environments are built, see below
+  const vigOf = all.map(() => gauss(rnd));                       // the lot's own vigour, which no test sees whole
+  const germOf = all.map((_, i) => clamp(SEED_LOT.germMean + SEED_LOT.germSd
+    * (VIGOUR.rGerm * vigOf[i] + Math.sqrt(1 - VIGOUR.rGerm ** 2) * gauss(rnd)), 0, 1));
+  /* The accelerated ageing test, run only if the programme paid for it: a second reading of the same vigour,
+     and a closer one than the germination test. See VIGOUR. */
+  const aaOf = all.map((_, i) => tested
+    ? clamp(SEED_LOT.germMean + SEED_LOT.germSd * 2 * (VIGOUR.rAA * vigOf[i] + Math.sqrt(1 - VIGOUR.rAA ** 2) * gauss(rnd)), 0, 1)
+    : null);
+  const gBar = mean(germOf), vBar = mean(vigOf);
+  /* What the trial can predict of a lot's field shortfall from the tests it holds. Nothing here reads the lot's
+     real vigour: with the germination test alone the best guess of it is rGerm times that test in standard
+     units, and with the ageing test as well the two are weighted as the normal equations say. See VIGOUR. */
+  const zOf = v => SEED_LOT.germSd > 0 ? (v - SEED_LOT.germMean) / SEED_LOT.germSd : 0;
+  const guessOf = all.map((_, i) => {
+    const zg = zOf(germOf[i]);
+    if (aaOf[i] == null) return VIGOUR.rGerm * zg;
+    const za = zOf(aaOf[i]) / 2, rga = VIGOUR.rGerm * VIGOUR.rAA;       // the two tests' own correlation
+    const det = 1 - rga * rga;
+    if (det <= 0) return VIGOUR.rAA * za;
+    return ((VIGOUR.rGerm - rga * VIGOUR.rAA) * zg + (VIGOUR.rAA - rga * VIGOUR.rGerm) * za) / det;
+  });
+  const seedShortOf = all.map(() => 0);     // the trial's average shortfall per entry, filled below
+  const seedGuessOf = all.map(() => 0);     // and what the tests predicted of it
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
     // a random order of the entries in each row, and where each entry sits in it
@@ -1198,8 +1235,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
        or takes none of it. What it loses is stand, and what the stand costs the yield is the same share as for
        any other thinning, so the crop's compensation applies. See SEEDLING. */
     const emgOf = all.map(A => STAND.emerge * (2 * hashRnd('emg|' + (A.line.a || A.id))() - 1));
-    const seedOf = all.map((_, i) => VIGOUR.gap * (gBar - germOf[i]) * (0.5 + E.wet));
-    seedOf.forEach((v, i) => { seedShortOf[i] += v / envs.length; });   // the trial's average, for the report
+    /* What the lot costs the stand: its vigour against the trial's own average lot, scaled as VIGOUR.gap says
+       and by how hard the sowing was. The tests only estimate this. */
+    const seedOf = all.map((_, i) => VIGOUR.gap * SEED_LOT.germSd * (vBar - vigOf[i]) * (0.5 + E.wet));
+    seedOf.forEach((v, i) => { seedShortOf[i] += v / envs.length; });
+    all.forEach((_, i) => { seedGuessOf[i] += VIGOUR.gap * SEED_LOT.germSd * (mean(guessOf) - guessOf[i]) * (0.5 + E.wet) / envs.length; });
     const zsOf = all.map(() => new Array(r).fill(0)), sdOf = all.map(() => new Array(r).fill(0));
     for (let i = 0; i < all.length; i++) for (let k = 0; k < r; k++) {
       zsOf[i][k] = gauss(rnd);
@@ -1333,7 +1373,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), sd: sd.map(pick), germ: germOf, seedShort: seedShortOf, plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), sd: sd.map(pick), germ: germOf, aa: aaOf, seedShort: seedShortOf, seedGuess: seedGuessOf, plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null) });
   r2.dropped = dropped;
   r2.nursery = nursery;
@@ -1955,8 +1995,11 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       /* the lot this entry was sown from, and the stand it would have shown on the trial's average lot: the
          germination test is what lets a thin stand be blamed on the seed rather than the variety. See VIGOUR. */
       germ: agro && agro.germ && agro.germ[i] != null ? Math.round(1000 * agro.germ[i]) / 10 : null,
-      standPar: (agro && agro.st && agro.seedShort && agro.seedShort[i] != null && agro.seedShort[i] < 1)
-        ? Math.round(10 * mean(agro.st[i].flat()) / (1 - agro.seedShort[i])) / 10 : null,
+      aa: agro && agro.aa && agro.aa[i] != null ? Math.round(1000 * agro.aa[i]) / 10 : null,
+      /* the stand this entry would have shown on the trial's average lot, as far as its seed tests can say: the
+         estimate, never the lot's real vigour, because a trial only ever holds the tests. See VIGOUR. */
+      standPar: (agro && agro.st && agro.seedGuess && agro.seedGuess[i] != null && agro.seedGuess[i] < 1)
+        ? Math.round(10 * mean(agro.st[i].flat()) / (1 - agro.seedGuess[i])) / 10 : null,
       standSe: agro && agro.st ? (() => { const v = agro.st[i].flat(); if (v.length < 2) return null;
         const m = mean(v); return Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / (v.length - 1) / v.length) })() : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,

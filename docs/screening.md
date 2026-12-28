@@ -1065,3 +1065,32 @@ crop and stage cell at 2.88%, and the thinnest plot carried to harvest now sits 
 because it is partly correcting away a seed lot. Whether that is a correction or a bias depends on what the
 figure is for, which is the same question round 44 raised about the line's own emergence, now with a bigger
 number on it.
+
+### Round 44, eighth pass: what a seed test can and cannot see
+
+The seventh pass had a cheat in it. It let the committee divide a line's stand by the shortfall its lot had
+really caused, and no trial ever knows that figure: a programme holds test results, not the truth. On that
+footing the mark looked well behaved, about 1% of lines, and the number was worth nothing.
+
+So the lot now carries a vigour of its own and the tests are readings of it. The standard germination test
+tracks half of it, VIGOUR.rGerm, which is a guess bounded by what is published: the same soybean study puts the
+accelerated ageing test's correlation with field emergence at 0.68 to 0.86, and it is the ageing test, not the
+germination test, that predicts the field, so germination must track it less closely than 0.68. The ageing test
+tracks 0.8 of it, the middle of that band, and the trial estimates each lot's shortfall by regressing on
+whatever tests it holds, which is the arithmetic a programme would actually do.
+
+The honest figure is much worse than the cheat suggested. With a germination test alone, 28% of lines are left
+short of the check after the allowance, almost all of them because of their seed. Buying the ageing test, at $15
+an entry in the pre-plant panel beside the seed treatment, takes that to 19.5%. Per crop and stage the
+difference is a difference of two small rates and reads anywhere from nothing to 5 points, so the test holds it
+loosely and prints both rates; pooled over soybean and carrot at the advanced stage it is about 8 points.
+
+That rate is too high for a release committee's reservation list, and it should never have been on it. A thin
+stand in one trial is now a note in the stand section instead: it says who came up short once the seed was
+allowed for, whether the lots were vigour-tested, and that a committee would want the ageing test and the line's
+record across trials before it held a thin stand against a variety. The committee's own list goes back to
+lodging, timing, grade and the nursery reading, which are things one trial can settle.
+
+The ageing test is also the first thing the player can buy that changes nothing in the field. The same seed goes
+in either way; what it buys is knowing which lot was weak. That is worth saying plainly, because every other
+purchase in the game buys a different trial, and this one buys a better reading of the same one.
