@@ -1946,6 +1946,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     const costs = lineIdx.map(costOf);
     date = {
       warmed: !!D.warmed, days: D.days, perDay: r2(100 * D.loss), sdCut: Math.round(100 * D.sdCut),
+      cvCut: Math.round(100 * PLANT.cv),          // what waiting takes off the stand variation, warmed or not
       cv: r2(100 * D.cv), cvPlain: r2(100 * D.cvPlain),
       cost: r2(100 * D.days * D.loss),                       // what the wait costs a line of the check's maturity
       worst: costs.length ? r2(Math.max(...costs)) : null,   // and the latest-maturing line of the trial
