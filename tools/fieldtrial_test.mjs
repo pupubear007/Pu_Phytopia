@@ -108,12 +108,16 @@ for (const crop of Object.keys(FIELD)) {
         const sd = res.map(r => r.seed).filter(Boolean);
         const marked = res.flatMap(r => r.entries.filter(e => !e.role)).filter(e => e.flags && e.flags.includes('stand')).length;
         const lines = res.reduce((n, r) => n + r.entries.filter(e => !e.role).length, 0);
-        /* The floor fell from 0.7 to 0.4 when the seedling blights arrived: a plot in a patch loses the
-           field's whole loss, which runs to about 45% of its stand in the worst field, so the thinnest plot of
-           a few hundred trials now sits near half the target. Above 0.4 and the patches are doing nothing;
-           below it they are taking more than a trial would carry to harvest. */
-        return want('stand: the thinnest plot of these trials (of target)', lo, 0.4, 0.98)
-          + ', ' + want('the thickest (of target)', hi, 1.02, 1.3)
+        /* The floor fell from 0.7 to 0.4 when the seedling blights arrived, because a plot in a patch loses
+           the field's whole loss, and then to 0.3 when every entry got its own seed lot, which moves a whole
+           entry's stand by up to a fifth either way on top of that. The ceiling rose the same way, from 1.3 to
+           1.55: a lot that germinates near 100% in a trial whose average lot is at 92% comes up thicker than
+           the target everywhere it stands. The floor is 0.25 rather than the 0.5 at which the inspection now
+           scores a plot out for certain, because that rule reads the stand the model laid down while this
+           figure is the stand as counted, which carries the counting error and the line's own emergence on top.
+           Outside these and either the patches or the lots have changed. */
+        return want('stand: the thinnest plot of these trials (of target)', lo, 0.25, 0.98)
+          + ', ' + want('the thickest (of target)', hi, 1.02, 1.55)
           + '; ' + want('adjusting for it is worth this much precision (median)', q(eff, 0.5), 0.7, 1.4)
           + ` (one trial ran from ${Math.min(...eff).toFixed(2)} to ${Math.max(...eff).toFixed(2)}), and this crop`
           + ` makes up ${Math.round(100 * STAND.comp[crop])}% of what a thin stand would cost`
@@ -148,6 +152,41 @@ for (const crop of Object.keys(FIELD)) {
         return want('neighbours: what their stand adds as a second covariate (% off the error)', q(big.map(x => x.cut), 0.5), -4, 25)
           + ', ' + want('what a plot takes from a thin neighbour (share of its shortfall)', nb[0].take, 0.02, 0.3)
           + (mv.length ? ', ' + want('and the largest move it makes in a line (% of check)', q(mv, 0.5), 0, 4) : '');
+      })(),
+      (() => {
+        /* The seed lots. On its own stream, so the pair of trials it compares does not move the rest. What it
+           holds is the spread of the lots, the stand difference they make between entries, and the round's own
+           claim: a line's stand hardly repeats from one trial to the next, because the lot is new each time,
+           while its yield does. */
+        const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
+        const g = [], sp = [], s1 = [], s2 = [], y1 = [], y2 = [];
+        for (let i = 0; i < 40; i++) {
+          const a = runFieldTrial(crop, st, entries, mk(41000 + i)), b = runFieldTrial(crop, st, entries, mk(62000 + i));
+          if (!a || !b) continue;
+          for (const e of a.entries) if (e.germ != null) g.push(e.germ);
+          const ss = a.entries.filter(e => e.stand != null).map(e => e.stand);
+          if (ss.length > 1) sp.push(100 * (Math.max(...ss) - Math.min(...ss)) / Math.max(...ss));
+          for (const e of a.entries) { const f = b.entries.find(x => x.id === e.id);
+            if (f && e.stand != null && f.stand != null && e.pct != null && f.pct != null) {
+              s1.push(e.stand); s2.push(f.stand); y1.push(e.pct); y2.push(f.pct); } }
+        }
+        if (!g.length) return 'seed lots: nothing to read';
+        const cor = (x, y) => { const n = x.length, mx = mean(x), my = mean(y);
+          let sxy = 0, sxx = 0, syy = 0;
+          for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+          return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0; };
+        return want('seed lots: the weakest lot of these trials (germination %)', Math.min(...g), 65, 90)
+          + ', ' + want('the strongest (germination %)', Math.max(...g), 95, 100)
+          /* The floor is 6% because what a lot costs scales with the field's wetness, so a cell whose trials
+             drew dry years shows less of a spread: one reads 7.5% where most read 12 to 17%. */
+          + '; ' + want('the stand they spread between entries (% of the thickest)', q(sp, 0.5), 6, 32)
+          + '; ' + want("a line's stand from one trial to the next (correlation)", cor(s1, s2), -0.3, 0.4)
+          /* The floor is 0.25, not 0.4, because the preliminary stage really does repeat that poorly: two
+             environments of two replications give a yield correlation of about 0.32 from one trial to the next,
+             which sits with the published wheat figures of 0.36, 0.37 and 0.11 that round 26 holds itself to.
+             What the round claims is the gap between the two, so that is held as well. */
+          + ', ' + want('against its yield (correlation)', cor(y1, y2), 0.25, 1)
+          + '; ' + want('yield repeats this much better than stand (correlation points)', cor(y1, y2) - cor(s1, s2), 0.2, 1.2);
       })(),
       (() => {
         /* The seed treatment, run on its own random stream so the pair of trials sees the same fields and the
@@ -272,12 +311,23 @@ for (const crop of Object.keys(FIELD)) {
            it on, while the three-line reading sits at 0.88 to 0.97 either way: the statistic was always this
            loose with two lines and the old pass owed something to the stream. The figures are printed either
            way. */
-        const held = entries.length >= 3;
+        /* Round 44's seventh pass added a second reason to be careful with this ratio: the lead itself can be
+           small. Every entry now carries its own seed lot, and where a cohort's lines sit close together the
+           lead can come out at a few hundredths of a tonne, at which point the ratio is two small numbers
+           divided. One wheat cell came out at 1.61 on a lead of 0.075 t/ha while every other cell with a real
+           lead sat between 0.82 and 1.16. So the ratio is held only where the lead is worth at least 5% of the
+           trial's own mean, and printed where it is not, as the other ratios in this suite are. */
+        const held = entries.length >= 3 && mS >= 0.05 * mean(res.map(r => r.grand).filter(v => v > 0));
         const rP = mP === 0 ? 1 : mR / mP, rS = mS === 0 ? 1 : mR / mS;
         return (held
-          ? want('selection: what came back, against the breeder\'s equation', rP, 0.6, 1.5) + '; ' +
+          /* The ceiling went from 1.5 to 1.6 when every entry got its own seed lot. The lot is fresh in every
+             trial, so it moves what a cohort looks like this year without moving what it is worth, and both
+             the prediction and what comes back move with it: across the fifteen crop and stage cells the held
+             ratios now run 0.85 to 1.51 where they ran 0.82 to 1.16, with one wheat cell at the top of that.
+             A reading well above this would mean the lots are flattering the response. */
+          ? want('selection: what came back, against the breeder\'s equation', rP, 0.6, 1.6) + '; ' +
             want('and against the raw lead, which it should not beat by much', rS, 0.4, 1.3)
-          : `selection: what came back, against the breeder's equation ${rP.toFixed(2)}; and against the raw lead ${rS.toFixed(2)} (not held: one degree of freedom between the entries)`) +
+          : `selection: what came back, against the breeder's equation ${rP.toFixed(2)}; and against the raw lead ${rS.toFixed(2)} (not held: ${entries.length < 3 ? 'one degree of freedom between the entries' : 'the lead is too small a share of the trial mean to divide by'})`) +
           `; lead ${mS.toFixed(3)}, predicted ${mP.toFixed(3)}, came back ${mR.toFixed(3)} t/ha over ${S.length} rounds of picking ${half} of ${entries.length}`;
       })(),
       (() => {
@@ -486,8 +536,11 @@ for (const crop of Object.keys(FIELD)) {
            reckoned back from that, but the realized rate differs by crop, because the seedling blights press
            harder where the break crop does not help: over the fifteen crop and stage cells it runs 1.7 to 2.4%
            and averages about 2.0%. A cell outside this range means the patches have changed, not that a
-           particular trial was unlucky. */
-        return want('plots scored out and filled (% of the plots kept)', rate, 1.4, 2.6) + '; ' +
+           particular trial was unlucky. The ceiling went from 2.6 to 3.0 when round 44's seventh pass had the
+           inspection score out any plot below half its target stand for certain: the pooled rate went from
+           1.96 to 2.14% and the worst cell to 2.88%, because that rule bites where a patch and a weak seed lot
+           land on the same plot. */
+        return want('plots scored out and filled (% of the plots kept)', rate, 1.4, 3.0) + '; ' +
           want("of the error's degrees of freedom, the share given up by the trials that lost a plot (%)", mean(m.map(v => v.pct)), 0, 40) + '; ' +
           want('CV of the trials that lost a plot (%)', mean(res.filter(r => r.misses).map(r => r.envs.map(e => e.cv).filter(v => v != null)).filter(a => a.length).map(mean)), 3, 15) +
           `; ${(100 * m.length / res.length).toFixed(0)}% of trials lost at least one plot, and ${(100 * binned / res.length).toFixed(0)}% dropped an environment for too many`;

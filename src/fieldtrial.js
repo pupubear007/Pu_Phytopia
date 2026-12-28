@@ -354,6 +354,30 @@ export const SEED_TREAT = { cut: 0.7 };
        in an entry mean, and that the trial's own mean does not rise with the blights. */
 export const NEIGH = { share: 0.25 };
 
+/* The seed that was sown. Every entry in a trial comes out of its own increase, and lots differ: the game
+   already models that for the certification of a released variety (SEED_LOT, germination averaging 92% with a
+   standard deviation of 5 points), and the same spread applies to the seed a trial is sown with. A trial knows
+   its germination test and sows to a live-seed rate, so the germination itself is corrected out. What is left
+   is the part a germination test does not measure, which is why vigour tests exist at all: field emergence runs
+   below laboratory germination, and by more in a poor lot than a good one.
+   Published, for soybean over three years and several sowing dates in Brazil (Scientia Agricola, read
+   2026-12-28): standard germination ran from 61 to 98% across lots with a mean of 91%, field emergence averaged
+   69%, 63% and 82% by sowing date, a lot testing 89% came up at 63% in the hardest sowing, which is a field
+   emergence index of 71, and lots near 100% germination came up above 90%. So the shortfall grows as the lot
+   falls away from perfect, and it is worse in a hard sowing.
+   gap 1.6: how many points of stand are lost for each point of germination below the trial's own mean, before
+       the field's wetness is counted. Reckoned back from those figures: at a mean germination of 91% the
+       hardest sowing lost about 2.6 points of stand per point of germination and the kindest about 1.1, so 1.6
+       sits between them and the field's wetness carries the rest of the spread. Range of use 0 to 4.
+   What is applied is the difference from the trial's own mean lot, not the shortfall itself, so the trial's
+   average stand is where STAND.target puts it and what this adds is the difference between entries. That
+   difference is the point: it is the same size in every plot of that entry in that trial, so replication cannot
+   average it away, and within one trial it cannot be told apart from the line's own emergence. Across trials it
+   can, because the lot is new each time and the line's emergence is not, which is what the record is for.
+   Check: the field trial test holds the spread of the lots, the stand difference they make, and that a line's
+   stand repeats across trials less well than its yield does. */
+export const VIGOUR = { gap: 1.6 };
+
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -484,7 +508,7 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
    goes wrong there takes the farm, which the farm's own chance of being lost before harvest already covers.
    Range of use: every crop and stage. The check is the field trial test, which counts the plots filled and holds
    the error's coefficient of variation and the heritability to the same ranges as before. */
-export const PLOT = { lose: 0.011, maxShare: 0.1, thin: 1, why: {
+export const PLOT = { lose: 0.011, maxShare: 0.1, thin: 1, outAt: 0.5, why: {
   skip: { en: 'a gap in the drill row', zh: '播種行有缺口' },
   wash: { en: 'a washed-out patch', zh: '有一塊被水沖掉' },
   graze: { en: 'birds or deer', zh: '鳥或鹿吃掉一部分' },
@@ -1124,6 +1148,12 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const sd = all.map(() => envs.map(() => []));          // what the seedling blights took from each plot's stand
   const st = all.map(() => envs.map(() => []));          // the plant stand counted in the plot
   const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
+  /* The seed lot each entry was sown from. One lot carries the whole trial, which is the point of it: the same
+     shortfall sits in every plot of that entry at every location, so replication cannot average it away. See
+     VIGOUR. */
+  const germOf = all.map(() => clamp(SEED_LOT.germMean + SEED_LOT.germSd * gauss(rnd), 0, 1));
+  const gBar = mean(germOf);
+  const seedShortOf = all.map(() => 0);     // filled per entry as the environments are built, see below
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
     // a random order of the entries in each row, and where each entry sits in it
@@ -1168,14 +1198,16 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
        or takes none of it. What it loses is stand, and what the stand costs the yield is the same share as for
        any other thinning, so the crop's compensation applies. See SEEDLING. */
     const emgOf = all.map(A => STAND.emerge * (2 * hashRnd('emg|' + (A.line.a || A.id))() - 1));
+    const seedOf = all.map((_, i) => VIGOUR.gap * (gBar - germOf[i]) * (0.5 + E.wet));
+    seedOf.forEach((v, i) => { seedShortOf[i] += v / envs.length; });   // the trial's average, for the report
     const zsOf = all.map(() => new Array(r).fill(0)), sdOf = all.map(() => new Array(r).fill(0));
     for (let i = 0; i < all.length; i++) for (let k = 0; k < r; k++) {
       zsOf[i][k] = gauss(rnd);
       sdOf[i][k] = E.sdP > 0 && rnd() < SEEDLING.patch ? Math.min(SEEDLING.cap, E.sdP / SEEDLING.patch) : 0;
-      zEnv[i][k] = zsOf[i][k] - sdOf[i][k] / STAND.cv;   // the inspector sees the patches, not only the spread
+      zEnv[i][k] = zsOf[i][k] - (sdOf[i][k] + seedOf[i]) / STAND.cv;   // the inspector sees the patches and a weak lot
     }
     // how far a plot's stand fell short of the trial's own average, as a fraction of it
-    const shortOf = (i, k) => sdOf[i][k] - emgOf[i] - STAND.cv * zsOf[i][k];
+    const shortOf = (i, k) => sdOf[i][k] + seedOf[i] - emgOf[i] - STAND.cv * zsOf[i][k];
     // the mean shortfall of the plots either side of this one along its range, which is what it can grow into
     const nbOf = all.map((_, i) => Array.from({ length: r }, (_, k) => {
       const j = at[k][i], nb = [];
@@ -1193,7 +1225,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
        variance. That remainder is the price of the plots not being independent, which is this round's point. */
     /* Everything the stand does to a plot's yield, in one term: what the line's own emergence and this plot's
        own stand did, less what the blights' patch took, plus what it grew into its neighbours' gaps. */
-    const dStand = (i, k) => (1 - compOwn) * (emgOf[i] + STAND.cv * zsOf[i][k] - sdOf[i][k]) + takeC * nbOf[i][k];
+    const dStand = (i, k) => (1 - compOwn) * (emgOf[i] + STAND.cv * zsOf[i][k] - sdOf[i][k] - seedOf[i]) + takeC * nbOf[i][k];
     /* How much of the plot error that term already is. What the analysis will call error is what is left of it
        after the entry and range means come out, so that is what is measured here, on the same degrees of
        freedom the analysis uses. Taking it this way carries the negative correlation between a thin plot's
@@ -1238,7 +1270,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + STAND.cv * zs + STAND.count * gauss(rnd)) * (1 - sdLoss)));
+        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + STAND.cv * zs + STAND.count * gauss(rnd)) * (1 - sdLoss - seedOf[i])));
         y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + dStand(i, k) + sRest2 * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
@@ -1246,7 +1278,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     // plots scored out at the pre-harvest inspection, then filled by Yates's estimate
     const gone = [], whyP = Object.keys(PLOT.why);
     if (r >= 2) for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) {
-      const chance = Math.max(0, PLOT.lose * (1 - PLOT.thin * zEnv[i][k]));       // a thin plot is likelier to go
+      /* A plot thinner than PLOT.outAt of its target is scored out for certain: an inspector does not pass a
+         plot that lost half its stand, and a trial does not carry one to harvest. Otherwise a thin plot is
+         only likelier to go. See PLOT. */
+      const gone0 = 1 + STAND.cv * zEnv[i][k] < PLOT.outAt;
+      const chance = gone0 ? 1 : Math.max(0, PLOT.lose * (1 - PLOT.thin * zEnv[i][k]));
       if (rnd() < chance) gone.push([i, k, whyP[Math.floor(rnd() * whyP.length)]]);
     }
     if (gone.length) {
@@ -1297,7 +1333,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), sd: sd.map(pick), plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), sd: sd.map(pick), germ: germOf, seedShort: seedShortOf, plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null) });
   r2.dropped = dropped;
   r2.nursery = nursery;
@@ -1315,13 +1351,19 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (e.mat != null && ck.mat != null && e.mat - ck.mat > STD.matLate) f.push('mat');
         if (e.q != null && ck.q != null && Q && ck.q - e.q > Q.sd) f.push('qual');
         if (e.q != null && Q && Q.floor != null && e.q < Q.floor && ck.q >= Q.floor) f.push('grade');
-        /* A line is marked a poor establisher only if it is both more than STD.stand below the check and
-           further below than the counting can explain: the gap has to beat twice the standard error of the two
-           entries' stands together. Without that second test a preliminary trial of four plots marks a fifth of
-           its lines on noise alone. */
-        if (e.stand != null && ck.stand != null && ck.stand > 0 && e.stand / ck.stand < STD.stand
-          && e.standSe != null && ck.standSe != null
-          && ck.stand - e.stand > 2 * Math.sqrt(e.standSe ** 2 + ck.standSe ** 2)) f.push('stand');
+        /* A line is marked a poor establisher only if three things hold. It is more than STD.stand below the
+           check. The gap beats twice the standard error of the two entries' stands together, because without
+           that a preliminary trial of four plots marks a fifth of its lines on noise alone. And the gap is
+           still there once the seed is accounted for: the trial germination-tested what it sowed, so a thin
+           stand that the entry's own lot explains is the seed and not the variety, and a committee asks that
+           question before it asks about the variety. Without that third test the mark fired on nearly a third
+           of lines, almost all of them on the lot. See VIGOUR. */
+        const par = v => (v.standPar != null ? v.standPar : v.stand);
+        if (e.stand != null && ck.stand != null && ck.stand > 0) {
+          const eP = par(e), cP = par(ck);
+          if (cP > 0 && eP / cP < STD.stand && e.standSe != null && ck.standSe != null
+            && cP - eP > 2 * Math.sqrt(e.standSe ** 2 + ck.standSe ** 2)) f.push('stand');
+        }
         if (half != null && nd[e.id] != null && nd[e.id] >= half) f.push('dis');
       }
       e.flags = f;
@@ -1910,6 +1952,11 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       wet: agro && agro.wm ? Math.round(10 * mean(agro.wm[i].flat())) / 10 : null,
       tw: agro && agro.tw ? Math.round(10 * mean(agro.tw[i].flat())) / 10 : null,
       stand: agro && agro.st ? Math.round(10 * mean(agro.st[i].flat())) / 10 : null,
+      /* the lot this entry was sown from, and the stand it would have shown on the trial's average lot: the
+         germination test is what lets a thin stand be blamed on the seed rather than the variety. See VIGOUR. */
+      germ: agro && agro.germ && agro.germ[i] != null ? Math.round(1000 * agro.germ[i]) / 10 : null,
+      standPar: (agro && agro.st && agro.seedShort && agro.seedShort[i] != null && agro.seedShort[i] < 1)
+        ? Math.round(10 * mean(agro.st[i].flat()) / (1 - agro.seedShort[i])) / 10 : null,
       standSe: agro && agro.st ? (() => { const v = agro.st[i].flat(); if (v.length < 2) return null;
         const m = mean(v); return Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / (v.length - 1) / v.length) })() : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,

@@ -1026,3 +1026,42 @@ pulls the other way, since a plot gains exactly when its neighbours came up thin
 600 trials across every crop and stage the slope now runs at a median of 0.05 where it used to run at 0.20 to
 0.25, and in single trials from -1.20 to 0.81. The Papadakis adjustment was built to find smooth soil; in a trial
 where the plots compete it is looking for two things at once that point in opposite directions.
+
+### Round 44, seventh pass: the seed that was sown
+
+Six passes treated the stand as something the field did to the trial. The seed does it too, and in a variety
+trial it does more of it than the variety: every entry comes out of its own increase, and lots differ. The game
+already models that for certification, where a lot's germination averages 92% with a standard deviation of five
+points, and the same spread now applies to the seed a trial is sown with: here the lots test from about 77 to
+100%.
+
+A trial knows its germination test and sows to a live-seed rate, so germination itself is corrected out. What is
+left is the part a germination test does not measure, which is why vigour tests exist: field emergence runs
+below laboratory germination, and by more in a poor lot. Published, for soybean over three years and several
+sowing dates in Brazil (Scientia Agricola, read 2026-12-28): standard germination ran from 61 to 98% across lots
+with a mean of 91%, field emergence averaged 69%, 63% and 82% by sowing date, a lot testing 89% came up at 63%
+in the hardest sowing, and lots near 100% germination came up above 90%. From those figures the hardest sowing
+lost about 2.6 points of stand for each point of germination below the mean and the kindest about 1.1, so
+VIGOUR.gap sits between them at 1.6 and the field's own wetness carries the rest of the spread. What is applied
+is the difference from the trial's own average lot, so the trial's mean stand stays where STAND.target puts it.
+
+One lot carries a whole trial, which is the point of it. The shortfall sits in every plot of that entry at every
+location, so replication cannot average it away, and within one trial it cannot be told apart from the line's own
+emergence. Across trials it can, because the lot is new each time and the line is not, and that is now measured:
+over 120 pairs of trials a line's stand repeats at a correlation of about zero, against 0.18 before the lots,
+while its yield repeats at 0.77. A thin stand in one trial proves very little, and selecting for establishment
+from these trials is not on.
+
+The release committee's mark had to learn the same lesson. With the lots in and nothing else changed it fired on
+29 to 30% of lines, almost all of them on the seed. It now asks the germination test first: a stand that the
+entry's own lot explains is the seed and not the variety, and only what is left over counts against it. That puts
+the rate back to 0.7 to 1.3%, which is the genetic signal it was built to catch.
+
+Two other things moved and both were re-measured. The inspection now scores out for certain any plot that came up
+below half its target stand, because an inspector does not pass a plot that lost half its stand and a trial does
+not carry one to harvest: that lifted the share of plots scored out from 1.96 to 2.14% overall, with the worst
+crop and stage cell at 2.88%, and the thinnest plot carried to harvest now sits near 0.3 of target rather than
+0.15. And the covariance adjustment moves a line twice as far as it did, 1.69 points of the check against 0.76,
+because it is partly correcting away a seed lot. Whether that is a correction or a bias depends on what the
+figure is for, which is the same question round 44 raised about the line's own emergence, now with a bigger
+number on it.
