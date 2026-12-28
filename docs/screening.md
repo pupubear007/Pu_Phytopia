@@ -1135,3 +1135,36 @@ So the precision is a wash and the reranking is not. Waiting costs the latest-ma
 soybean and 5.2 in wheat, and the leading line changes in 7 to 22% of trials. A trial ranked on a shorter season
 than the grower will have can name the wrong variety. The panel says so in those words, and the tick box stays
 in the game because seeing why the wrong answer looks right is the lesson.
+
+### Round 44, tenth pass: who counted the stand, and what it cost
+
+Nine passes of this round have rested on a number nobody paid for. Every plant stand in it was counted by
+somebody walking the plots with a metre stick, and the published variety trial reports this game takes its other
+figures from do not carry that number at all: North Dakota State's spring wheat and soybean trials, Michigan
+State's wheat trial and Vermont's soybean trial all report yield, moisture, test weight, lodging and maturity,
+and not one of them reports a plant stand. So counting is something a programme chooses, and mostly does not,
+which makes assuming it the wrong default. It is now a fourth tick box in the panel before planting, off by
+default, at $2 a plot, the same as the seed treatment and for the same reason: a few minutes of someone's time
+should be small beside the $25 the plot itself costs.
+
+Without the count the field is unchanged. The blights still thin the plots, the thin plots still yield less, and
+the inspector still scores a plot out, because looking at a plot takes no counting. What goes is the seeing: no
+stand column, no covariance adjustment, no neighbours' stands as a second covariate, and no way to tell a thin
+line from a thin seed lot. The report says so where the stand section used to be, and names what the count would
+have cost. The test holds the other half of that: run with and without the count on the same seed, a trial must
+give the same yields, the same error and the same least significant difference to the last digit, because a
+count is an observation and not a treatment.
+
+Then the measurement said what the count is worth, and it is not precision. Over 300 trials a stage the
+covariance adjustment is worth 1.07 times the precision in the elite trial and 1.06 in the advanced, which is
+about 6% of the plots, or $1.50 a plot against the $2 the count costs. In the preliminary trial it is worth 0.97
+and beats 1 in only 37% of trials, because a slope fitted on few degrees of freedom can cost more than it
+explains. It changes the verdict on 1.2% of differences at the preliminary stage and 0.2 to 0.3% later.
+
+So the count does not pay for itself in precision at any stage, and the panel says so before the player ticks
+it. What pays for it is the other thing the round built: knowing whose stand was short and whether it was the
+seed. That is the difference between marking a variety and marking its lot, and no amount of replication
+recovers it.
+
+One small robustness fix came with this. A shape that carries only the flags, with no locations or replications
+of its own, now takes the stage's own design instead of producing a trial with no environments.

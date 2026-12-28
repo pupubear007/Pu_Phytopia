@@ -33,7 +33,7 @@ for (const crop of Object.keys(FIELD)) {
   for (const st of STAGE_ORDER) {
     const entries = LINES[crop].map(([name, a], i) => ({ id: 'test' + i, line: { how: 'pure', a }, name }));
     if (SEG[crop]) entries.push({ id: 'seg', line: SEG[crop] });
-    const res = []; for (let t = 0; t < N; t++) res.push(runFieldTrial(crop, st, entries, rnd));
+    const res = []; for (let t = 0; t < N; t++) res.push(runFieldTrial(crop, st, entries, rnd, null, 0, { count: true }));
     const ck = res.map(r => r.entries[0].mean / FIELD[crop].farm);
     const cv = res.map(r => r.cv).filter(v => v != null), h2 = res.map(r => r.h2).filter(v => v != null);
     const lsdPct = res.map(r => r.lsd == null ? null : 100 * r.lsd / r.grand).filter(v => v != null);
@@ -54,7 +54,7 @@ for (const crop of Object.keys(FIELD)) {
       res[0].envs[0].q != null && res[0].envs.length > 2 ? `quality spread across environments (standard deviation of environment means), median ${q(res.map(r => { const v = r.envs.map(e => e.q), m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }), 0.5).toFixed(2)}` : '',
       (() => {
         if (!['wheat', 'potato'].includes(crop)) return '';
-        const run = dep => { let r = 0, n = 0; for (let t = 0; t < Math.max(300, Math.min(N, 300)); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, dep); r += x.envs.filter(e => e.race).length; n += x.envs.length; } return 100 * r / n; };
+        const run = dep => { let r = 0, n = 0; for (let t = 0; t < Math.max(300, Math.min(N, 300)); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, dep, { count: true }); r += x.envs.filter(e => e.race).length; n += x.envs.length; } return 100 * r / n; };
         const a0 = run(0), a1 = run(1), a2 = run(2);
         /* A ratio of two small rates is a noisy estimator: measured over six seeds at 300 trials the base ran
            8 to 12% and the ratio 2.0 to 2.5, while at 2000 trials the base settled at 10.2% and the ratio at
@@ -166,7 +166,7 @@ for (const crop of Object.keys(FIELD)) {
         const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
         const g = [], sp = [], s1 = [], s2 = [], y1 = [], y2 = [];
         for (let i = 0; i < 40; i++) {
-          const a = runFieldTrial(crop, st, entries, mk(41000 + i)), b = runFieldTrial(crop, st, entries, mk(62000 + i));
+          const a = runFieldTrial(crop, st, entries, mk(41000 + i), null, 0, { count: true }), b = runFieldTrial(crop, st, entries, mk(62000 + i), null, 0, { count: true });
           if (!a || !b) continue;
           for (const e of a.entries) if (e.germ != null) g.push(e.germ);
           const ss = a.entries.filter(e => e.stand != null).map(e => e.stand);
@@ -204,8 +204,8 @@ for (const crop of Object.keys(FIELD)) {
             if (!sh) return 'the ageing test cannot be bought at this stage';
             let m0 = 0, n0 = 0, m1 = 0, n1 = 0;
             for (let i = 0; i < 60; i++) {
-              const a2 = runFieldTrial(crop, st, entries, mk(73000 + i), null, 0, { ...sh[0] });
-              const b2 = runFieldTrial(crop, st, entries, mk(73000 + i), null, 0, { ...sh[0], vigour: true });
+              const a2 = runFieldTrial(crop, st, entries, mk(73000 + i), null, 0, { ...sh[0], count: true });
+              const b2 = runFieldTrial(crop, st, entries, mk(73000 + i), null, 0, { ...sh[0], vigour: true, count: true });
               for (const e of (a2 ? a2.entries : [])) if (!e.role) { n0++; if (e.flags.includes('stand')) m0++; }
               for (const e of (b2 ? b2.entries : [])) if (!e.role) { n1++; if (e.flags.includes('stand')) m1++; }
             }
@@ -227,8 +227,8 @@ for (const crop of Object.keys(FIELD)) {
         const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
         const dl = [], dn = []; let gu = 0, gv = 0, pu = 0, pv = 0;
         for (let i = 0; i < 40; i++) {
-          const u = runFieldTrial(crop, st, entries, mk(31000 + i), null, 0, { ...sh });
-          const v = runFieldTrial(crop, st, entries, mk(31000 + i), null, 0, { ...sh, treat: true });
+          const u = runFieldTrial(crop, st, entries, mk(31000 + i), null, 0, { ...sh, count: true });
+          const v = runFieldTrial(crop, st, entries, mk(31000 + i), null, 0, { ...sh, treat: true, count: true });
           if (!u || !v || !u.seed || !v.seed) continue;
           dl.push(u.seed.lost - v.seed.lost);
           if (u.lsd && v.lsd) dn.push(100 * (v.lsd / u.lsd - 1));
@@ -239,6 +239,35 @@ for (const crop of Object.keys(FIELD)) {
         return want('seed treatment: the stand it saves (points)', q(dl, 0.5), 0.5, 6)
           + ', ' + want('the plots it keeps from being scored out (% of plots)', 100 * (gu / pu - gv / pv), -0.2, 2)
           + (dn.length ? ', ' + want('and what it does to the least significant difference (%)', q(dn, 0.5), -6, 4) : '');
+      })(),
+      (() => {
+        /* Counting the stand. The first thing to hold is that counting changes nothing in the field: a trial
+           run with and without the count, on the same seed, must give the same yields, the same error and the
+           same least significant difference, because a count is an observation and not a treatment. The second
+           is what the count buys, which is the covariance adjustment's precision and the verdicts it changes,
+           against what it costs as a share of the plot bill. The precision runs from below 1 to above it, the
+           same range the stand block above holds, because in a small trial the slope can cost a degree of
+           freedom and explain nothing: that the count sometimes buys a worse error is part of what the round
+           is for. */
+        if (!trialShapes(st)) return 'the stand count: no shape at this stage';
+        const sh = trialShapes(st, entries.length + 2)[0];
+        const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
+        let worstMean = 0, worstLsd = 0; const eff = []; let chg = 0, chgOf = 0;
+        for (let i = 0; i < 30; i++) {
+          const u = runFieldTrial(crop, st, entries, mk(51000 + i), null, 0, { ...sh, count: false });
+          const v = runFieldTrial(crop, st, entries, mk(51000 + i), null, 0, { ...sh, count: true });
+          if (!u || !v) continue;
+          if (u.grand && v.grand) worstMean = Math.max(worstMean, Math.abs(100 * (v.grand / u.grand - 1)));
+          if (u.lsd && v.lsd) worstLsd = Math.max(worstLsd, Math.abs(100 * (v.lsd / u.lsd - 1)));
+          if (v.acov && v.acov.eff != null) eff.push(v.acov.eff);
+          if (v.acov && v.acov.changed) { chg += v.acov.changed.length; chgOf += v.entries.length - 1; }
+        }
+        if (!eff.length && !worstMean) return 'the stand count: no pairs';
+        return want('the stand count: what it changes in the field (%)', worstMean, 0, 0.0001)
+          + ', ' + want('and in the least significant difference (%)', worstLsd, 0, 0.0001)
+          + '; ' + (eff.length ? want('what the adjustment it pays for is worth (precision)', q(eff, 0.5), 0.7, 1.6) : 'no adjustment to read')
+          + (chgOf ? ', ' + want('and the verdicts it changes (% of differences)', 100 * chg / chgOf, 0, 30) : '')
+          + `; it costs ${Math.round(100 * COST.count / COST.plot)}% of the plot bill`;
       })(),
       (() => {
         /* The planting date, on its own random stream so the pair of trials sees the same fields. The round's
@@ -255,8 +284,8 @@ for (const crop of Object.keys(FIELD)) {
         const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
         const dAbs = [], dPct = [], dMean = [], rat = [], gap = []; let moved = 0, pairs = 0;
         for (let i = 0; i < 40; i++) {
-          const u = runFieldTrial(crop, st, entries, mk(41000 + i), null, 0, { ...sh });
-          const v = runFieldTrial(crop, st, entries, mk(41000 + i), null, 0, { ...sh, warm: true });
+          const u = runFieldTrial(crop, st, entries, mk(41000 + i), null, 0, { ...sh, count: true });
+          const v = runFieldTrial(crop, st, entries, mk(41000 + i), null, 0, { ...sh, warm: true, count: true });
           if (!u || !v) continue;
           if (u.lsd && v.lsd && u.grand && v.grand) {
             dAbs.push(100 * (v.lsd / u.lsd - 1));
@@ -360,10 +389,10 @@ for (const crop of Object.keys(FIELD)) {
         const base = (trialShapes(st, entries.length) || [])[0] || null;
         const S = [], P = [], R = [];
         for (let t = 0; t < Math.min(N, 120); t++) {
-          const a = runFieldTrial(crop, st, entries, rnd, null, 0, base);
+          const a = runFieldTrial(crop, st, entries, rnd, null, 0, { ...base, count: true });
           const keep = a.entries.filter(e => !e.role).sort((x, y) => y.mean - x.mean).slice(0, half).map(e => e.id);
           const g = selectGain(a, keep); if (!g || g.pred == null) continue;
-          const b = runFieldTrial(crop, st, entries.filter(e => keep.includes(e.id)), rnd, null, 0, base);
+          const b = runFieldTrial(crop, st, entries.filter(e => keep.includes(e.id)), rnd, null, 0, { ...base, count: true });
           const ck = b.entries.find(e => e.role === 'yield') || b.entries[0], t2 = b.entries.filter(e => !e.role);
           if (!ck || !t2.length) continue;
           S.push(g.d); P.push(g.pred); R.push(mean(t2.map(e => e.mean - ck.mean)));
@@ -452,13 +481,13 @@ for (const crop of Object.keys(FIELD)) {
         const rnd2 = () => { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296 };
         const runs = Math.max(20, Math.min(N, 60));
         const truth = {};
-        for (let t = 0; t < runs; t++) { const r = runFieldTrial(crop, st, entries, rnd2);
+        for (let t = 0; t < runs; t++) { const r = runFieldTrial(crop, st, entries, rnd2, null, 0, { count: true });
           for (const e of r.entries) if (!e.role) (truth[e.id] = truth[e.id] || []).push(e.pct) }
         const TR = Object.fromEntries(Object.entries(truth).map(([k, v]) => [k, mean(v)]));
         let sp = 0, sh = 0, got = 0, movedIn = 0, wlo = 1, whi = 0;
         for (let k = 0; k < runs; k++) {
           const trials = [];
-          for (let t = 0; t < 3; t++) trials.push(runFieldTrial(crop, st, entries, rnd2));
+          for (let t = 0; t < 3; t++) trials.push(runFieldTrial(crop, st, entries, rnd2, null, 0, { count: true }));
           const rec = {};
           for (const e of entries) { const use = trials.filter(() => rnd2() < 0.6);
             rec[e.id] = (use.length ? use : [trials[0]]).map(r => { const x = r.entries.find(q => q.id === e.id);
@@ -474,13 +503,13 @@ for (const crop of Object.keys(FIELD)) {
         const same = LINES[crop][0][1];
         const alike = [0, 1, 2, 3, 4, 5].map(i => ({ id: 'alike' + i, line: { how: 'pure', a: same } }));
         const tA = {};
-        for (let t = 0; t < runs; t++) { const r = runFieldTrial(crop, st, alike, rnd2);
+        for (let t = 0; t < runs; t++) { const r = runFieldTrial(crop, st, alike, rnd2, null, 0, { count: true });
           for (const e of r.entries) if (!e.role) (tA[e.id] = tA[e.id] || []).push(e.pct) }
         const TA = Object.fromEntries(Object.entries(tA).map(([k, v]) => [k, mean(v)]));
         let ap = 0, ah = 0;
         for (let k = 0; k < runs; k++) {
           const trials = [];
-          for (let t = 0; t < 3; t++) trials.push(runFieldTrial(crop, st, alike, rnd2));
+          for (let t = 0; t < 3; t++) trials.push(runFieldTrial(crop, st, alike, rnd2, null, 0, { count: true }));
           const rec = {};
           for (const e of alike) { const use = trials.filter(() => rnd2() < 0.6);
             rec[e.id] = (use.length ? use : [trials[0]]).map(r => { const x = r.entries.find(q => q.id === e.id);
@@ -543,7 +572,7 @@ for (const crop of Object.keys(FIELD)) {
         const n = Math.min(SHL[0].locs, 3);
         const easy = byDz.slice(0, n).map(L => L.id), hard = byDz.slice(-n).map(L => L.id);
         const runAt = ids => { const o = { ...SHL[0], locs: ids.length, locIds: ids }; const v = [];
-          for (let t = 0; t < Math.min(N, 120); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, 0, o);
+          for (let t = 0; t < Math.min(N, 120); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, 0, { ...o, count: true });
             const e = x.entries.find(y => !y.role); if (e) v.push(e.pct); } return mean(v); };
         const pe = runAt(easy), ph = runAt(hard);
         /* The gap runs either way and it is large. Where the test lines carry resistance the check lacks, the
@@ -563,7 +592,7 @@ for (const crop of Object.keys(FIELD)) {
            environments to compare at all, the wider should also come out at or below the deeper. */
         const got = SH.map(o => {
           const L = [];
-          for (let t = 0; t < Math.min(N, 150); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, 0, o); if (x.lsd != null) L.push(x.lsd); }
+          for (let t = 0; t < Math.min(N, 150); t++) { const x = runFieldTrial(crop, st, entries, rnd, null, 0, { ...o, count: true }); if (x.lsd != null) L.push(x.lsd); }
           return { o, lsd: L.length ? q(L, 0.5) : null };
         });
         const plan = got[0], wide = got.find(x => x.o.key === 'wide'), deep = got.find(x => x.o.key === 'deep'), narrow = got.find(x => x.o.key === 'narrow');
@@ -628,7 +657,7 @@ for (const crop of Object.keys(FIELD)) {
         let nn = res.map(r => r.nn).filter(Boolean), from = 'this trial';
         if (!nn.length && crop === 'wheat') {
           from = 'a run of six lines'; nn = [];
-          for (let t = 0; t < Math.min(N, 200); t++) { const x = runFieldTrial(crop, st, wide, rnd); if (x.nn) nn.push(x.nn); }
+          for (let t = 0; t < Math.min(N, 200); t++) { const x = runFieldTrial(crop, st, wide, rnd, null, 0, { count: true }); if (x.nn) nn.push(x.nn); }
         }
         /* The relative efficiency is a ratio of two mean squares, so in a trial with few error degrees of
            freedom the tail runs long: the median is the figure to hold to a range, with the largest single
@@ -722,7 +751,7 @@ for (const crop of ['soy', 'wheat']) {
     for (let t = 0; t < runs; t++) {
       const rec = {}; for (const e of ent) rec[e.id] = [];
       for (const st of STAGE_ORDER) {
-        const r = runFieldTrial(crop, st, ent, rnd);
+        const r = runFieldTrial(crop, st, ent, rnd, null, 0, { count: true });
         for (const e of r.entries) if (!e.role) rec[e.id].push({ stage: st, pct: e.pct });
       }
       for (const v of stagePredict(rec)) {

@@ -443,6 +443,22 @@ export const VIGOUR = { gap: 1.6, rGerm: 0.5, rAA: 0.8 };
        5 days of it at 40 days late needs 40 x loss x late x 5 to come to 0.106 in soybean and 0.156 in wheat,
        which gives 0.053 and 0.052. The two crops agree, so 0.05. Range of use 0 to 0.2. Check: the field trial
        test holds how far the lines' order moves between the two dates. */
+/* Counting the stand, which this round has quietly assumed since its first pass. It should not have. Everything
+   round 44 built rests on a number somebody walked out and counted, plot by plot, and the published variety
+   trial reports this game draws its other figures from do not carry that number at all: North Dakota State's
+   spring wheat and soybean trials, Michigan State's wheat trial and Vermont's soybean trial all report yield,
+   moisture, test weight, lodging and maturity, and none of them reports a plant stand. So counting is a thing a
+   programme chooses to do, and mostly does not, which makes it the honest thing to charge for.
+   Without a count the blights still thin the plots and a thin plot still yields less. What goes is the seeing:
+   no stand column, no covariance adjustment, no neighbour covariate, and no way to tell a thin stand that is
+   the line from one that is the seed lot. The plots are still scored out at the inspection, because an
+   inspector looks at a plot without counting it.
+   COST.count 2: dollars a plot to count it. A guess in proportion, set beside COST.treat, which is also 2: a
+       count is a few minutes of someone's time with a metre stick in two or three places in the plot, and the
+       bill for it should be small beside the $25 the plot itself costs. Range of use 0 to 20. Check: the field
+       trial test runs the same trials counted and uncounted and holds what the count buys against what it
+       costs, which is close enough to even that the report gives both figures rather than a verdict. */
+
 export const PLANT = {
   days: 14,
   loss: { wheat: 0.015, soy: 0.01, potato: 0.01, beet: 0.007, carrot: 0.01 },
@@ -873,7 +889,7 @@ export function worth(crop, dYield, q = null, qCk = null, tw = null, twCk = null
    than a real program's, whose preliminary trial alone holds hundreds of lines, so the plot bill here is a small
    fraction of that; what carries over is the shape of the answer, which is that a variety grown over a district
    repays its testing many times in its first season. */
-export const COST = { plot: 25, strip: 75, site: 400, treat: 2, vigour: 15 };
+export const COST = { plot: 25, strip: 75, site: 400, treat: 2, vigour: 15, count: 2 };
 
 /* site 400: what one location costs for one season before a single plot is sown. A guess. It stands for the land,
    the travel, sowing and harvesting the site, and the cooperator's time, none of which a programme pays twice for
@@ -1183,13 +1199,16 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     ...entries.slice(0, MAX_ENTRIES).map(e => ({ id: e.id, role: null, line: e.line }))];
   /* shape: the locations and replications the player paid for, from trialShapes. The stage's own design is the
      default, and a strip trial keeps its shape, because a farm's field is not the programme's to divide. */
-  const nLoc = shape && !S.strip ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
-  const nRep = shape && !S.strip ? Math.max(1, shape.reps) : S.reps;
+  /* A shape may carry only the flags, with no locations or replications of its own, in which case the stage's
+     own design stands: the shape says what the player chose and silence is no choice. */
+  const nLoc = shape && !S.strip && shape.locs != null ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
+  const nRep = shape && !S.strip && shape.reps != null ? Math.max(1, shape.reps) : S.reps;
   const treated = !!(shape && shape.treat);                    // the seed was treated against the blights
   const tested = !!(shape && shape.vigour);                    // the seed lots were vigour-tested
   /* the programme waited for the soil to warm before drilling. The usual date is the reference, so waiting is
      what changes the numbers and nothing an earlier round published moves. See PLANT. */
   const warmed = !!(shape && shape.warm);
+  const counted = !!(shape && shape.count);                   // somebody walked the plots and counted the stand
   const standCv = STAND.cv * (warmed ? 1 - PLANT.cv : 1);     // warm soil brings a plot's stand up more evenly
   const dayLoss = PLANT.loss[crop] || 0;                      // what one day past the optimum date costs
   /* which locations, not only how many. A programme names the places a variety is meant for, its target
@@ -1453,10 +1472,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), sd: sd.map(pick), germ: germOf, aa: aaOf, seedShort: seedShortOf, seedGuess: seedGuessOf, plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: counted ? st.map(pick) : null, sd: counted ? sd.map(pick) : null, germ: germOf, aa: aaOf, seedShort: counted ? seedShortOf : null, seedGuess: counted ? seedGuessOf : null, plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null),
       /* when the trial was drilled, and what that date did to it. See PLANT. */
-      date: { warmed, days: PLANT.days, loss: dayLoss, late: PLANT.late, cv: standCv, cvPlain: STAND.cv, sdCut: PLANT.sd } });
+      date: { warmed, days: PLANT.days, loss: dayLoss, late: PLANT.late, cv: standCv, cvPlain: STAND.cv, sdCut: PLANT.sd },
+      counted });
   r2.dropped = dropped;
   r2.nursery = nursery;
   r2.deployed = deployed || 0;
@@ -1930,6 +1950,18 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* Whether anybody counted the stand, and what the count bought: the covariance adjustment's own figures sit
+     in the acov block, and what matters here is the price beside them. See COST.count. */
+  let count = null;
+  if (agro && agro.counted != null) {
+    const plots = all.length * envs.length * r;
+    count = {
+      counted: !!agro.counted, per: COST.count, bill: plots * COST.count, plots,
+      /* what the adjustment was worth, where it could be fitted: the precision it bought and the verdicts it
+         changed. Both are null in a trial that did not count. */
+      eff: acov ? acov.eff : null, changed: acov && acov.changed ? acov.changed.length : null,
+    };
+  }
   /* The planting date: whether the programme waited for the soil to warm, and what the wait cost. The cost is
      worked out from each line's own maturity, because the season a late sowing loses is the season a late line
      needed. See PLANT. */
@@ -2116,7 +2148,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed, date,
+    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed, date, count,
     need,
   };
 }
