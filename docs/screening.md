@@ -1168,3 +1168,29 @@ recovers it.
 
 One small robustness fix came with this. A shape that carries only the flags, with no locations or replications
 of its own, now takes the stage's own design instead of producing a trial with no environments.
+
+### Round 44, eleventh pass: how much of the plot the count sees
+
+Ten passes used one guessed figure for the counting error, 0.02 for every crop. It can be derived, and the
+derivation is worth more than the guess because it says where the guess was wrong.
+
+A count is not of the plot but of a sample of it. Nebraska Extension's method is a tape measure over a
+thousandth of an acre, which at 30-inch rows is 17 feet 5 inches of row, and each crop's published unit says
+the same thing in different words: wheat is quoted in plants a square foot, sugar beet in beets per hundred
+feet of row. What differs between two samples of the same plot is not the plants, which a drill places evenly,
+but the misses. That is a binomial draw, so a sample expected to hold S plants at an establishment share p was
+sown with S/p seeds and the count's relative error is the square root of (1 - p) over S. At the game's own
+germination mean of 0.92 that gives 2.0% for a sample of 200 plants and 6.0% for a sample of 22.
+
+Taking each crop's own published unit as the sample: wheat 90 plants in three square feet, 2.98%; soybean 190
+in a thousandth of an acre, 2.05%; sugar beet 200 in a hundred feet of row, 2.00%; carrot 160 in ten feet of
+twin row, 2.24%; potato 22 in a thousandth of an acre, 6.03%, because a potato stand at 21,780 plants an acre
+is sparse. So the guess was right for four crops and three times too kind to potato.
+
+Then the measurement said it hardly matters, which is the pass's real finding. Sweeping the sample from 4
+plants to 100,000 moves the covariance adjustment from 1.030 to 1.090, and it stops improving at about a 2%
+counting error: 6.0% costs 0.03 of it and a perfect count buys nothing over 2%. Potato's adjustment reads 1.06
+at the advanced stage, the same as wheat's and soybean's. The tenth pass found that the count does not pay for
+itself in precision, and the obvious answer to that is to count better. It is the wrong lever. What limits the
+adjustment is the slope it has to fit, not the sample it is fitted on, and the panel and the report both say so
+now, with the sample and its error named in each trial.

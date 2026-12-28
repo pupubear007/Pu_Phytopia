@@ -240,12 +240,12 @@ export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12
        comes up thinner yields less for a reason that belongs to the line, and an adjustment for stand takes part
        of that real difference away with the noise. Range of use: the game's lines. Check: the field trial test
        holds what the adjustment does to a line's percent of check, which must be small but not nothing.
-   count 0.02: the counting itself is a sample of the plot, so the number written down is not exactly the stand
-       the plot had. A guess. It matters because it is why the covariate cannot recover everything.
+   The counting error used to sit here as a guessed 0.02 for every crop. It is now derived from how much of a
+   plot a count actually samples, which gives 2.0% to 3.0% in four crops and 6.0% in potato. See COUNT.
    The stand takes its share of the plot-to-plot error rather than adding to it: the error of a plot is what it
    always was, and part of it is now explained by something the trial measured. So no earlier figure moves. */
 export const STAND = {
-  cv: 0.05, count: 0.02, emerge: 0.02,
+  cv: 0.05, emerge: 0.02,
   target: { wheat: 30, soy: 190000, potato: 21780, beet: 200, carrot: 16 },
   unit: {
     wheat: { en: 'plants a square foot', zh: '株/平方英尺', one: { en: 'plant a square foot', zh: '每平方英尺多一株' } },
@@ -458,6 +458,40 @@ export const VIGOUR = { gap: 1.6, rGerm: 0.5, rAA: 0.8 };
        bill for it should be small beside the $25 the plot itself costs. Range of use 0 to 20. Check: the field
        trial test runs the same trials counted and uncounted and holds what the count buys against what it
        costs, which is close enough to even that the report gives both figures rather than a verdict. */
+
+/* How much of a plot a stand count actually sees, and what that does to the number written down. Ten passes of
+   this round have used one guessed figure for the counting error, STAND.count 0.02, for every crop. It can be
+   derived instead, which is better, and the derivation says the guess was right for four crops and wrong for
+   the fifth.
+   A count is not of the plot. It is of a sample of it: Nebraska Extension's method is a tape measure over a
+   thousandth of an acre, which at 30-inch rows is 17 feet 5 inches of row (cropwatch.unl.edu, read 2026-12-28),
+   and the published units each crop's stand is quoted in say the same thing in different words, which is why
+   wheat is counted in a square foot and sugar beet over a hundred feet of row.
+   What varies between two samples of the same plot is not the plants, which a drill places evenly, but the
+   misses: whether each sown seed came up. That is a binomial draw, so if a sample is expected to hold S plants
+   at an establishment share p, it was sown with S/p seeds and the count's relative standard error is the square
+   root of (1 - p) over S. With p the game's own germination mean of 0.92, a sample of 200 plants gives 2.0% and
+   a sample of 22 gives 6.0%. Nothing else is needed: the error falls out of how many plants the count holds.
+   sample: how many plants a count's sample is expected to hold at the target stand, one figure a crop, each
+       from that crop's own published unit and the sampling practice behind it.
+       wheat 90: three square feet at the published 30 plants a square foot, since a square foot is the unit
+           Minnesota quotes the stand in and "several places" in a plot is the practice.
+       soy 190: a thousandth of an acre at the published 190,000 plants an acre, which is Nebraska's method
+           exactly.
+       potato 22: a thousandth of an acre at the published 21,780 plants an acre, which is 14 and a half feet of
+           36-inch row and about 22 plants, because a potato stand is sparse.
+       beet 200: a hundred feet of row at the published 200 beets per hundred feet, since that unit is itself
+           the sample Michigan State quotes.
+       carrot 160: ten feet of twin row at the published 16 plants a foot.
+       Each is a guess only in how much is sampled, and each amount is the one the crop's own published unit
+       implies. Range of use 10 to 1,000 plants. Check: the field trial test holds the counting error it gives
+       and what the covariance adjustment is worth in each crop, potato apart from the rest. */
+export const COUNT = {
+  sample: { wheat: 90, soy: 190, potato: 22, beet: 200, carrot: 160 },
+};
+
+/* The relative standard error of a stand count in this crop, from the sample it holds. See COUNT. */
+export const countSd = crop => Math.sqrt((1 - SEED_LOT.germMean) / (COUNT.sample[crop] || 100));
 
 export const PLANT = {
   days: 14,
@@ -1209,6 +1243,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
      what changes the numbers and nothing an earlier round published moves. See PLANT. */
   const warmed = !!(shape && shape.warm);
   const counted = !!(shape && shape.count);                   // somebody walked the plots and counted the stand
+  const cntSd = countSd(crop);                                // what a count's own sample does to the number
   const standCv = STAND.cv * (warmed ? 1 - PLANT.cv : 1);     // warm soil brings a plot's stand up more evenly
   const dayLoss = PLANT.loss[crop] || 0;                      // what one day past the optimum date costs
   /* which locations, not only how many. A programme names the places a variety is meant for, its target
@@ -1406,7 +1441,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + standCv * zs + STAND.count * gauss(rnd)) * (1 - sdLoss - seedOf[i])));
+        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + standCv * zs + cntSd * gauss(rnd)) * (1 - sdLoss - seedOf[i])));
         /* What waiting cost this plot: the days at the crop's published rate, and more of it the later the
            line matures, because the season it lost is the season the late line needed. See PLANT. */
         const dDate = warmed ? -PLANT.days * dayLoss * (1 + PLANT.late * (md - ckMat)) : 0;
@@ -1957,6 +1992,8 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     const plots = all.length * envs.length * r;
     count = {
       counted: !!agro.counted, per: COST.count, bill: plots * COST.count, plots,
+      /* what one sample of a plot holds, and the error that gives. See COUNT. */
+      sample: COUNT.sample[crop] || null, sd: r2(100 * countSd(crop)),
       /* what the adjustment was worth, where it could be fitted: the precision it bought and the verdicts it
          changed. Both are null in a trial that did not count. */
       eff: acov ? acov.eff : null, changed: acov && acov.changed ? acov.changed.length : null,

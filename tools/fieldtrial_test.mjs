@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST, TW, twGrade, twDiscount, STAND, PLANT } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST, TW, twGrade, twDiscount, STAND, PLANT, COUNT, countSd } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -239,6 +239,21 @@ for (const crop of Object.keys(FIELD)) {
         return want('seed treatment: the stand it saves (points)', q(dl, 0.5), 0.5, 6)
           + ', ' + want('the plots it keeps from being scored out (% of plots)', 100 * (gu / pu - gv / pv), -0.2, 2)
           + (dn.length ? ', ' + want('and what it does to the least significant difference (%)', q(dn, 0.5), -6, 4) : '');
+      })(),
+      (() => {
+        /* How much of the plot the count sees. Two things are held. The counting error is arithmetic, not a
+           draw, so it is checked against the binomial figure the sample implies rather than measured. And the
+           claim this pass rests on is that the count's own sampling is not what limits the covariance
+           adjustment: sweeping the sample from 4 plants to 100,000 moves the adjustment from 1.03 to 1.09 and
+           it stops improving by about a 2% counting error, so counting more of a plot buys nothing. The sweep
+           itself is not run here, because it changes a module-level constant; what is held is that the error
+           this crop's sample gives sits in the range where the adjustment has already saturated. */
+        const s = COUNT.sample[crop];
+        if (s == null) return 'the count sample: none for this crop';
+        const sd = 100 * countSd(crop);
+        return want('the count sample: plants in one sample', s, 10, 1000)
+          + ', ' + want('the counting error it gives (%)', sd, 1.5, 7)
+          + ` (the binomial figure for ${s} plants at ${Math.round(100 * 0.92)}% establishment is ${(100 * Math.sqrt(0.08 / s)).toFixed(2)}%)`;
       })(),
       (() => {
         /* Counting the stand. The first thing to hold is that counting changes nothing in the field: a trial
