@@ -394,6 +394,61 @@ export const NEIGH = { share: 0.25 };
    stand repeats across trials less well than its yield does. */
 export const VIGOUR = { gap: 1.6, rGerm: 0.5, rAA: 0.8 };
 
+/* The planting date, the one decision that comes before everything else round 44 models. Every earlier pass of
+   this round asked what to do about a thin stand; this one asks when to put the seed in the ground, which is
+   what decides how thin it is. A programme can drill at the first date the field is fit, which in the upper
+   Midwest means cold soil, or wait for the soil to warm. Waiting buys a cleaner trial and costs the calendar.
+   What makes it worth a decision is that the two things it trades are not the same kind of thing. A breeder is
+   not paid for the trial's yield, so a trial that yields less is no loss in itself; what a breeder buys with a
+   clean stand is a smaller least significant difference. The catch is the last number here: waiting shortens
+   the season, and a shorter season takes more off a late-maturing line than an early one, so the trial can
+   compare its lines more precisely and still name the wrong one.
+   Nothing already published by an earlier round moves, because the trial's usual date is the reference: waiting
+   is what multiplies, and the figures rounds 44's earlier passes measured all stand at the usual date.
+   days 14: how many days later the trial goes in if the programme waits. A guess, with its size set by the
+       published window rather than invented: Minnesota Extension's small grains table puts the last recommended
+       planting date about four weeks after the optimum one for every part of the state, so two weeks is half
+       the window a programme has (extension.umn.edu, read 2026-12-28). Range of use 0 to 28.
+   loss: the share of the yield each of those days costs, by crop.
+       wheat 0.015: North Dakota State University's planting date table gives spring wheat 1.5% a day after the
+           optimum date, with barley 1.7 and oats 1.2 beside it (ndsu.edu, read 2026-12-28). Published.
+       soy 0.01: Minnesota Extension's delayed soybean planting page gives "around 1 percent (or about 0.5
+           bushels per acre)" for each day of delay, and its table runs from no loss on May 1 to 30% on June 14
+           (extension.umn.edu, read 2026-12-28). Published.
+       beet 0.007: derived, not guessed. The University of Wisconsin's sugar beet page gives yields declining
+           "about 1.5 tons/week with each week delay in planting after May 10" (corn.agronomy.wisc.edu, read
+           2026-12-28); against this game's own farm figure of 73 t/ha, which is 32.5 short tons an acre, that
+           is 4.6% a week, or 0.66% a day.
+       potato 0.01 and carrot 0.01: guesses, set to the middle of the three figures above because no source
+           gives either crop a per-day figure a model can use.
+       Range of use 0 to 0.03. Check: the field trial test holds what waiting does to the trial mean.
+   sd 0.4: the share of the seedling blights' pressure that warm soil takes away. The direction is published and
+       the size is a guess. Minnesota Extension's soybean planting page warns that cold wet soil raises Pythium
+       seedling disease, and the Science for Success soybean planting date paper says seedling disease risk
+       rises when soils are below 60 F and that soybean planted below 50 F runs a higher risk of seed and
+       seedling infection and lower stands (canr.msu.edu, read 2026-12-28). Neither gives a share. Range of use
+       0 to 1, where 1 is warm soil that stops them altogether, which it does not.
+   cv 0.3: the share of the plot-to-plot stand variation that warm soil takes away. A guess in a published
+       direction: the same Science for Success paper puts emergence at 15 to 20 days in soil of 50 to 60 F
+       against rapid emergence above 75 F, and Minnesota Extension gives small grains 8 to 10 days with days in
+       the 60s, so the cold sowing is the slow one and a slow emergence is an uneven one. Range of use 0 to 1.
+       Check: the field trial test holds the residual coefficient of variation and the least significant
+       difference at both dates.
+   late 0.05: for each day a line matures later than the check, the share by which its own loss to a day of
+       delay rises. Reckoned back from published advice rather than guessed. Minnesota Extension says to switch
+       to a variety 0.5 relative maturity units shorter once planting runs to about June 10, 40 days past the
+       optimum, and round 42 took 8 to 11 days as one maturity unit from the University of Vermont's trial, so
+       that advice means a line about 5 days later than the check has lost its whole advantage by then. In this
+       game a day of later maturity is worth 2.1 points of check in soybean and 3.1 in wheat, so wiping out
+       5 days of it at 40 days late needs 40 x loss x late x 5 to come to 0.106 in soybean and 0.156 in wheat,
+       which gives 0.053 and 0.052. The two crops agree, so 0.05. Range of use 0 to 0.2. Check: the field trial
+       test holds how far the lines' order moves between the two dates. */
+export const PLANT = {
+  days: 14,
+  loss: { wheat: 0.015, soy: 0.01, potato: 0.01, beet: 0.007, carrot: 0.01 },
+  sd: 0.4, cv: 0.3, late: 0.05,
+};
+
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -1132,6 +1187,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const nRep = shape && !S.strip ? Math.max(1, shape.reps) : S.reps;
   const treated = !!(shape && shape.treat);                    // the seed was treated against the blights
   const tested = !!(shape && shape.vigour);                    // the seed lots were vigour-tested
+  /* the programme waited for the soil to warm before drilling. The usual date is the reference, so waiting is
+     what changes the numbers and nothing an earlier round published moves. See PLANT. */
+  const warmed = !!(shape && shape.warm);
+  const standCv = STAND.cv * (warmed ? 1 - PLANT.cv : 1);     // warm soil brings a plot's stand up more evenly
+  const dayLoss = PLANT.loss[crop] || 0;                      // what one day past the optimum date costs
   /* which locations, not only how many. A programme names the places a variety is meant for, its target
      population of environments, and the trial answers for those places and no others. Where the shape names
      none, the trial takes the first of the list, as it always did. */
@@ -1154,7 +1214,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     const P = clamp(pressure(loc, d, wet) * (same ? (ROT.mult[d] || 1) : 1), 0, 1);
     /* the seedling blights' own pressure in this field, which is not the trial's pathogen. See SEEDLING. */
     const sdRaw = clamp(SEEDLING.base * (1 + SEEDLING.wet * (wet - 0.5)) * (0.5 + loc.wet)
-      * (same ? (SEEDLING.mult[crop] || 1) : 1), 0, SEEDLING.cap);
+      * (same ? (SEEDLING.mult[crop] || 1) : 1) * (warmed ? 1 - PLANT.sd : 1), 0, SEEDLING.cap);
     const sdP = treated ? sdRaw * (1 - SEED_TREAT.cut) : sdRaw;         // what the seed treatment leaves
     envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, sdP, sdRaw, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
@@ -1244,10 +1304,10 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     for (let i = 0; i < all.length; i++) for (let k = 0; k < r; k++) {
       zsOf[i][k] = gauss(rnd);
       sdOf[i][k] = E.sdP > 0 && rnd() < SEEDLING.patch ? Math.min(SEEDLING.cap, E.sdP / SEEDLING.patch) : 0;
-      zEnv[i][k] = zsOf[i][k] - (sdOf[i][k] + seedOf[i]) / STAND.cv;   // the inspector sees the patches and a weak lot
+      zEnv[i][k] = zsOf[i][k] - (sdOf[i][k] + seedOf[i]) / standCv;   // the inspector sees the patches and a weak lot
     }
     // how far a plot's stand fell short of the trial's own average, as a fraction of it
-    const shortOf = (i, k) => sdOf[i][k] + seedOf[i] - emgOf[i] - STAND.cv * zsOf[i][k];
+    const shortOf = (i, k) => sdOf[i][k] + seedOf[i] - emgOf[i] - standCv * zsOf[i][k];
     // the mean shortfall of the plots either side of this one along its range, which is what it can grow into
     const nbOf = all.map((_, i) => Array.from({ length: r }, (_, k) => {
       const j = at[k][i], nb = [];
@@ -1265,14 +1325,31 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
        variance. That remainder is the price of the plots not being independent, which is this round's point. */
     /* Everything the stand does to a plot's yield, in one term: what the line's own emergence and this plot's
        own stand did, less what the blights' patch took, plus what it grew into its neighbours' gaps. */
-    const dStand = (i, k) => (1 - compOwn) * (emgOf[i] + STAND.cv * zsOf[i][k] - sdOf[i][k] - seedOf[i]) + takeC * nbOf[i][k];
+    const dStand = (i, k) => (1 - compOwn) * (emgOf[i] + standCv * zsOf[i][k] - sdOf[i][k] - seedOf[i]) + takeC * nbOf[i][k];
     /* How much of the plot error that term already is. What the analysis will call error is what is left of it
        after the entry and range means come out, so that is what is measured here, on the same degrees of
        freedom the analysis uses. Taking it this way carries the negative correlation between a thin plot's
        loss and its neighbours' gains, which a sum of separate variances would miss. */
+    /* The reference is the usual date. The published trial variances this game is pinned to were measured in
+       trials drilled when trials are drilled, so the plot error of a first-chance sowing is what they say and
+       the error of a sowing into warm soil is allowed to come out below them. That is why the mean square taken
+       out of the plot error here is the one the usual date would have given, not the one this date gave: with
+       the warm sowing the difference between the two stays out of the error instead of being handed back to the
+       part that no analysis can reach. At the usual date the two are the same thing and nothing moves. */
+    const dStand0 = warmed
+      ? (i, k) => (1 - compOwn) * (emgOf[i] + STAND.cv * zsOf[i][k]
+          - Math.min(SEEDLING.cap, sdOf[i][k] / (1 - PLANT.sd)) - seedOf[i])
+        + takeC * (() => {
+          const j = at[k][i], nb = [];
+          const s0 = (ii, kk) => Math.min(SEEDLING.cap, sdOf[ii][kk] / (1 - PLANT.sd)) + seedOf[ii] - emgOf[ii] - STAND.cv * zsOf[ii][kk];
+          if (j > 0) nb.push(s0(rows[k][j - 1], k));
+          if (j < all.length - 1) nb.push(s0(rows[k][j + 1], k));
+          return nb.length ? mean(nb) : 0;
+        })()
+      : dStand;
     const standMS = (() => {
       const G = all.length; if (G < 2 || r < 2) return 0;
-      const d = all.map((_, i) => Array.from({ length: r }, (_, k) => dStand(i, k)));
+      const d = all.map((_, i) => Array.from({ length: r }, (_, k) => dStand0(i, k)));
       const rowM = d.map(row => mean(row)), colM = Array.from({ length: r }, (_, k) => mean(d.map(row => row[k])));
       const gM = mean(rowM);
       let ss = 0;
@@ -1310,8 +1387,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + STAND.cv * zs + STAND.count * gauss(rnd)) * (1 - sdLoss - seedOf[i])));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + dStand(i, k) + sRest2 * gauss(rnd))));
+        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + standCv * zs + STAND.count * gauss(rnd)) * (1 - sdLoss - seedOf[i])));
+        /* What waiting cost this plot: the days at the crop's published rate, and more of it the later the
+           line matures, because the season it lost is the season the late line needed. See PLANT. */
+        const dDate = warmed ? -PLANT.days * dayLoss * (1 + PLANT.late * (md - ckMat)) : 0;
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + dStand(i, k) + dDate + sRest2 * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
@@ -1321,7 +1401,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
       /* A plot thinner than PLOT.outAt of its target is scored out for certain: an inspector does not pass a
          plot that lost half its stand, and a trial does not carry one to harvest. Otherwise a thin plot is
          only likelier to go. See PLOT. */
-      const gone0 = 1 + STAND.cv * zEnv[i][k] < PLOT.outAt;
+      const gone0 = 1 + standCv * zEnv[i][k] < PLOT.outAt;
       const chance = gone0 ? 1 : Math.max(0, PLOT.lose * (1 - PLOT.thin * zEnv[i][k]));
       if (rnd() < chance) gone.push([i, k, whyP[Math.floor(rnd() * whyP.length)]]);
     }
@@ -1374,7 +1454,9 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
     { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: st.map(pick), sd: sd.map(pick), germ: germOf, aa: aaOf, seedShort: seedShortOf, seedGuess: seedGuessOf, plan: kept.map(e => plan[e]),
-      gone: kept.map(e => envs[e].gone || null) });
+      gone: kept.map(e => envs[e].gone || null),
+      /* when the trial was drilled, and what that date did to it. See PLANT. */
+      date: { warmed, days: PLANT.days, loss: dayLoss, late: PLANT.late, cv: standCv, cvPlain: STAND.cv, sdCut: PLANT.sd } });
   r2.dropped = dropped;
   r2.nursery = nursery;
   r2.deployed = deployed || 0;
@@ -1848,6 +1930,30 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* The planting date: whether the programme waited for the soil to warm, and what the wait cost. The cost is
+     worked out from each line's own maturity, because the season a late sowing loses is the season a late line
+     needed. See PLANT. */
+  let date = null;
+  if (agro && agro.date) {
+    const D = agro.date;
+    const matsOf = i => (agro.mt && agro.mt[i] ? mean(agro.mt[i].flat()) : null);
+    const ckM = matsOf(ck);
+    const costOf = i => {
+      const m = matsOf(i), c = ckM;
+      return 100 * D.days * D.loss * (1 + (m != null && c != null ? D.late * (m - c) : 0));
+    };
+    const lineIdx = all.map((A, i) => i).filter(i => !all[i].role);
+    const costs = lineIdx.map(costOf);
+    date = {
+      warmed: !!D.warmed, days: D.days, perDay: r2(100 * D.loss), sdCut: Math.round(100 * D.sdCut),
+      cv: r2(100 * D.cv), cvPlain: r2(100 * D.cvPlain),
+      cost: r2(100 * D.days * D.loss),                       // what the wait costs a line of the check's maturity
+      worst: costs.length ? r2(Math.max(...costs)) : null,   // and the latest-maturing line of the trial
+      best: costs.length ? r2(Math.min(...costs)) : null,
+      spread: costs.length ? r2(Math.max(...costs) - Math.min(...costs)) : null,
+      hasMat: ckM != null,
+    };
+  }
   /* Finer blocks fitted after the fact: cut each replication into contiguous sub-blocks and sweep entry,
      replication and sub-block effects until they settle. Reported, never used. */
   let ib = null;
@@ -2009,7 +2115,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed,
+    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed, date,
     need,
   };
 }
@@ -2289,6 +2395,7 @@ export const SEED_INC = { out: 4, cost: 1 };
    Range of use: every crop and every class, each time a lot is grown on. The check is the field trial test,
    which draws many lots per crop and class and prints the pass rate and the mean readings. */
 export const SEED_STD = { germ: 0.85, off: { breeder: 0.0005, foundation: 0.0005, registered: 0.001, certified: 0.002 } };
+
 export const SEED_LOT = { germMean: 0.92, germSd: 0.05, offSelf: 0.00015, offOut: 0.0003 };
 /* One lot's laboratory reading, against the standard for the class it is being certified as. */
 export function seedTest(crop, cls, rnd = Math.random) {

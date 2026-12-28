@@ -1094,3 +1094,44 @@ lodging, timing, grade and the nursery reading, which are things one trial can s
 The ageing test is also the first thing the player can buy that changes nothing in the field. The same seed goes
 in either way; what it buys is knowing which lot was weak. That is worth saying plainly, because every other
 purchase in the game buys a different trial, and this one buys a better reading of the same one.
+
+### Round 44, ninth pass: when the seed goes in the ground
+
+Every pass of this round so far has asked what to do about a thin stand. This one asks the question that comes
+before them: when to drill. In the upper Midwest a programme either goes in at the first date the field is fit,
+which means cold soil, or waits for the soil to warm. The pre-plant panel now has a third tick box for that
+wait, and it is the first thing the player can buy with no money in it at all. What it costs is the calendar.
+
+The numbers are mostly published. North Dakota State University gives spring wheat 1.5% of yield for each day
+past the optimum planting date; Minnesota Extension gives soybean about 1% a day, with a table that runs from no
+loss on May 1 to 30% on June 14; the University of Wisconsin gives sugar beet 1.5 tons an acre a week after May
+10, which against this game's own 32.5 tons is 0.66% a day. Potato and carrot take 1% as guesses in the middle of
+those. The wait is 14 days, half the window Minnesota's small grains table allows between the optimum date and
+the last recommended one. Warm soil takes 40% off the seedling blights' pressure and 30% off the plot-to-plot
+stand variation, both guesses in a published direction: cold wet soil is where damping-off does its work, and
+soybean emergence takes 15 to 20 days at 50 to 60 F against days at 75.
+
+The last number is reckoned back rather than guessed. Minnesota says to switch to a variety half a maturity unit
+shorter once planting runs to about June 10, 40 days past the optimum, and round 42 took 8 to 11 days as one
+maturity unit, so that advice says a line about 5 days later than the check has lost its whole advantage by
+then. A day of later maturity is worth 2.1 points of check in this game's soybean and 3.1 in its wheat, and
+wiping out 5 days of it over 40 days of delay needs the extra loss per day of maturity to be 0.053 in soybean
+and 0.052 in wheat. The two crops agree, so 0.05.
+
+One piece of the sixth pass had to move for this to mean anything. That pass pinned the total plot error to the
+published trial variances by handing back to the unexplainable part whatever the stand took out. Under that pin
+a cleaner stand cannot make a cleaner trial, which is wrong: the published variances were measured in trials
+drilled when trials are drilled. So the mean square taken out of the plot error is now the one the usual date
+would have given. At the usual date nothing changes and no earlier figure moved, which the whole suite confirms.
+
+And then the measurement said the round's premise was wrong. Waiting does cut the error, 6 to 13% in tonnes. The
+trial mean falls about as much or more, so the least significant difference as a percent of the mean, which is
+the figure a breeder actually reads, comes out between 0.33 of a point better and 1.57 worse over 200 pairs of
+trials in every crop and stage. Which end a crop lands on follows its published per-day loss: a wash in sugar
+beet, potato and soybean, a clear loss in wheat and in carrot, whose lines spread widest in maturity.
+
+So the precision is a wash and the reranking is not. Waiting costs the latest-maturing line of a soybean trial
+15.0% against 9.3% for the earliest, and in wheat 22.4% against 13.8%; a line moves 2.8 points of check in
+soybean and 5.2 in wheat, and the leading line changes in 7 to 22% of trials. A trial ranked on a shorter season
+than the grower will have can name the wrong variety. The panel says so in those words, and the tick box stays
+in the game because seeing why the wrong answer looks right is the lesson.

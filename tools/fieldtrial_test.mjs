@@ -3,7 +3,7 @@
 // ranking changes between environments, how often a new race appears), so they can be compared with real variety
 // trials. Exits with an error if a number lands outside its expected range.
 // Usage: node tools/fieldtrial_test.mjs [trials per crop and stage, default 300]
-import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST, TW, twGrade, twDiscount, STAND } from '../src/fieldtrial.js';
+import { runFieldTrial, STAGES, STAGE_ORDER, FIELD, AGRO, t05, stagePredict, seedTest, SEED_STD, PRICE, QPAY, worth, trialCost, ladderCost, COST, PLOT, trialShapes, LOCATIONS, selectGain, chooseWays, pooled, MOIST, TW, twGrade, twDiscount, STAND, PLANT } from '../src/fieldtrial.js';
 import { QUALITY } from '../src/screening.js';
 import { yieldScore, BASE_SEEDS } from '../src/breed.js';
 
@@ -239,6 +239,50 @@ for (const crop of Object.keys(FIELD)) {
         return want('seed treatment: the stand it saves (points)', q(dl, 0.5), 0.5, 6)
           + ', ' + want('the plots it keeps from being scored out (% of plots)', 100 * (gu / pu - gv / pv), -0.2, 2)
           + (dn.length ? ', ' + want('and what it does to the least significant difference (%)', q(dn, 0.5), -6, 4) : '');
+      })(),
+      (() => {
+        /* The planting date, on its own random stream so the pair of trials sees the same fields. The round's
+           claim is a negative one, so it is the one the ranges hold: waiting for the soil to warm does cut the
+           error in tonnes, and the trial mean falls about as much or more, so the least significant difference
+           as a percent of the mean comes out no better. Measured over 200 pairs in every crop and stage it runs
+           from 0.33 of a point better to 1.57 worse, and which end a crop lands on follows its published
+           per-day loss: a wash in sugar beet at 0.7% a day, potato at 1.0 and soybean at 1.0, and a clear loss
+           in wheat at 1.5 and in carrot, whose lines spread widest in maturity. So the range below allows both
+           signs. What waiting really does is rerank, because a late sowing takes more off a late-maturing line
+           than an early one. */
+        if (!trialShapes(st)) return 'planting date: no shape at this stage';
+        const sh = trialShapes(st, entries.length + 2)[0];
+        const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
+        const dAbs = [], dPct = [], dMean = [], rat = [], gap = []; let moved = 0, pairs = 0;
+        for (let i = 0; i < 40; i++) {
+          const u = runFieldTrial(crop, st, entries, mk(41000 + i), null, 0, { ...sh });
+          const v = runFieldTrial(crop, st, entries, mk(41000 + i), null, 0, { ...sh, warm: true });
+          if (!u || !v) continue;
+          if (u.lsd && v.lsd && u.grand && v.grand) {
+            dAbs.push(100 * (v.lsd / u.lsd - 1));
+            dPct.push(100 * v.lsd / v.grand - 100 * u.lsd / u.grand);
+          }
+          if (u.grand && v.grand) dMean.push(100 * (v.grand / u.grand - 1));
+          if (u.seed && v.seed && u.seed.lost > 0) rat.push(v.seed.lost / u.seed.lost);
+          if (v.date && v.date.hasMat && v.date.spread != null) gap.push(v.date.spread);
+          const lu = u.entries.filter(e => !e.role), lv = v.entries.filter(e => !e.role);
+          if (lu.length > 1 && lv.length > 1) {
+            pairs++;
+            const topU = lu.reduce((x, y) => (x.mean > y.mean ? x : y)).id;
+            const topV = lv.reduce((x, y) => (x.mean > y.mean ? x : y)).id;
+            if (topU !== topV) moved++;
+          }
+        }
+        if (!dMean.length) return 'planting date: no pairs';
+        /* The trial mean against the arithmetic it should follow: the crop's published per-day loss over the
+           days waited, allowing for the lines maturing later than the check, which pay more. */
+        const want0 = 100 * PLANT.days * (PLANT.loss[crop] || 0);
+        return want('planting date: what waiting takes off the trial mean (%)', -q(dMean, 0.5), 0.6 * want0, 1.6 * want0)
+          + ', ' + (dAbs.length ? want('off the error in tonnes (%)', -q(dAbs, 0.5), 2, 20) : 'the error cannot be read here')
+          + (dPct.length ? ', ' + want('and what it does to that error as a percent of the mean (points)', q(dPct, 0.5), -1, 3) : '')
+          + '; ' + (rat.length ? want('the blight pressure it leaves (share)', q(rat, 0.5), 0.3, 0.9) : 'no blight pressure to read')
+          + (gap.length ? '; ' + want('what the latest-maturing line pays over the earliest (points)', q(gap, 0.5), 0.5, 20) : '')
+          + (pairs ? '; ' + want('how often the leading line changes (%)', 100 * moved / pairs, 0, 60) : '');
       })(),
       (() => {
         /* Test weight. Three things are held: where the trial sits, which should land on the published trial mean
