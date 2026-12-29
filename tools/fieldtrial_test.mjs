@@ -241,6 +241,49 @@ for (const crop of Object.keys(FIELD)) {
           + (dn.length ? ', ' + want('and what it does to the least significant difference (%)', q(dn, 0.5), -6, 4) : '');
       })(),
       (() => {
+        /* Whether the covariance adjustment picks better lines, which is the question the whole round comes to.
+           A truth is built first from the whole cohort over many trials, then short trials are run and the top
+           three are taken twice, once on the entry means as they stand and once on the means the adjustment
+           moves. Both sets are scored against the truth. The published answer, from 33 environments of the
+           Common Bean Assay of Rio Grande do Sul, is that an adjustment must account for the genotype's own
+           effect on stand, which is the within-entry version and moves no means at all; this block holds that
+           the moved means buy nothing, so the ranges allow a tiny gain either way and no more. Its own random
+           stream keeps the rest of the suite's stream still. */
+        if (st !== 'ayt') return '';
+        const sh0 = trialShapes('elite', entries.length + 2);
+        if (!sh0) return 'picking on the adjusted means: no shape';
+        const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
+        const tr = {};
+        for (let i = 0; i < 25; i++) {
+          const r = runFieldTrial(crop, 'elite', entries, mk(67100 + i), null, 0, { ...sh0[0], count: true });
+          if (r) for (const e of r.entries) if (!e.role) (tr[e.id] = tr[e.id] || []).push(e.pct);
+        }
+        const TR = Object.fromEntries(Object.entries(tr).map(([k, v]) => [k, mean(v)]));
+        const shS = trialShapes(st, entries.length + 2)[0];
+        let rawW = 0, adjW = 0, n = 0, moved = 0, set = false;
+        for (let i = 0; i < 60; i++) {
+          const r = runFieldTrial(crop, st, entries, mk(68100 + i), null, 0, { ...shS, count: true });
+          if (!r || !r.acov || !r.acov.moves) continue;
+          const ls = r.entries.filter(e => !e.role && TR[e.id] != null);
+          if (ls.length < 2) continue;
+          const take = ls.length > 4 ? 3 : Math.max(1, ls.length - 1);   // leave at least one line unpicked
+          if (take >= 3) set = true;
+          const byRaw = [...ls].sort((a2, b2) => b2.pct - a2.pct).slice(0, take);
+          const byAdj = [...ls].sort((a2, b2) => (b2.pct + (r.acov.moves[b2.id] || 0)) - (a2.pct + (r.acov.moves[a2.id] || 0))).slice(0, take);
+          rawW += mean(byRaw.map(e => TR[e.id])); adjW += mean(byAdj.map(e => TR[e.id])); n++;
+          if (byRaw.map(e => e.id).sort().join() !== byAdj.map(e => e.id).sort().join()) moved++;
+        }
+        if (!n) return 'picking on the adjusted means: no trials';
+        /* The worth is held to a range only where the pick is a set of three. In this suite's smallest
+           cohorts the pick is a single line, so one swap in sixty trials moves the figure by most of a point
+           and a range would be holding noise; it is printed instead, and the round's own figure comes from a
+           cohort of eight, where it reads 0.01 to 0.05 of a point. */
+        return want('picking on the adjusted means: how often the top choice changes (%)', 100 * moved / n, 0, 40)
+          + ', ' + (set
+            ? want('and what those lines are really worth, against the means as they stand (points)', (adjW - rawW) / n, -0.6, 0.6)
+            : `and the lines picked are worth ${((adjW - rawW) / n).toFixed(2)} points more, on a one-line pick, so no range is held`);
+      })(),
+      (() => {
         /* How much of the plot the count sees. Two things are held. The counting error is arithmetic, not a
            draw, so it is checked against the binomial figure the sample implies rather than measured. And the
            claim this pass rests on is that the count's own sampling is not what limits the covariance

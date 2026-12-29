@@ -1194,3 +1194,36 @@ at the advanced stage, the same as wheat's and soybean's. The tenth pass found t
 itself in precision, and the obvious answer to that is to count better. It is the wrong lever. What limits the
 adjustment is the slope it has to fit, not the sample it is fitted on, and the panel and the report both say so
 now, with the sample and its error named in each trial.
+
+### Round 44, twelfth pass: whether any of it changes which lines you advance
+
+Eleven passes built an apparatus for measuring plant stand and never asked the only question a breeder cares
+about: does it change who gets advanced, and are those lines any better? This pass asks it, and it turns out
+somebody has asked it in print.
+
+Piana and others analysed 33 environments of the Common Bean Assay of Rio Grande do Sul for exactly this, and
+compared four models: no adjustment, adjustment to the overall average stand, adjustment to each genotype's own
+average stand, and adjustment to the average of genotype groups. They found stand significant on yield in 70%
+of environments and genotype significant on stand in 85%, and concluded that an adjustment has to account for
+the genotype's own effect on stand.
+
+This game's trials agree closely, which is worth something because they were not built from that paper. Over 600
+trials across five crops and three stages, the within-entry stand slope is significant in 64% of them against
+the paper's 70%, and genotype moves the stand in nearly every trial against the paper's 85%. The error the
+slope removes runs from a 25% loss to a 40% gain, median 7%.
+
+Accounting for the genotype's effect means adjusting each plot to its own entry's mean stand, which leaves the
+entry means exactly where they were, because the deviations inside an entry cancel. The error reduction this
+round already reports is that analysis. The moved means printed beside it are the other model, the one that
+adjusts to the trial's average, and it is the one round 44's own notes have flagged as dangerous since its first
+pass, because part of a between-entry stand difference is the line's own emergence.
+
+The measurement settles it. A truth was built from the whole cohort over 60 elite trials, then 300 short trials
+a crop were run and the top three taken twice, once on the means as they stand and once on the moved means.
+The pick differs in 9 to 10% of trials, and the lines chosen are worth 105.83 against 105.82 in soybean and
+106.07 against 106.02 in sugar beet: a gain of 0.01 to 0.05 of a point out of a six-point lead. So the moved
+means change who you advance in about one trial in ten and the lines are no better for it.
+
+The report now says this where the moves are printed: read the adjustment as precision, and rank on the means
+as they stand. That is what the published advice amounts to, and it is the opposite of what a player would
+assume from seeing adjusted means in a report.

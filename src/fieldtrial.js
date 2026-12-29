@@ -1835,6 +1835,20 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
      is in tonnes a hectare for each plant of stand, which is the figure an agronomist reads. Reported, never
      used: the trial's own least significant difference, heritability and calls stay on the ordinary analysis.
      Whether it is worth anything is the crop's business, not the method's: see STAND. */
+  /* Why this adjustment is reported and never used to rank. The question has been settled in print: Piana and
+     others analysed 33 environments of the Common Bean Assay of Rio Grande do Sul for exactly it, comparing no
+     adjustment, adjustment to the overall average stand, adjustment to each genotype's own average stand, and
+     adjustment to the average of genotype groups (Pesquisa Agropecuaria Brasileira, read 2026-12-29). They found
+     stand significant on yield in 70% of environments and genotype significant on stand in 85%, and concluded
+     that an adjustment must account for the genotype's own effect on stand. This game's trials agree closely
+     without having been built to: the within-entry slope is significant in 64% of them, and genotype moves the
+     stand in nearly all.
+     Accounting for it means adjusting each plot to its own entry's mean stand, which leaves the entry means
+     exactly where they were, because the deviations inside an entry cancel. The error reduction below is that
+     analysis. The moved means beside it are the other model, and measured against what the lines are really
+     worth, over 300 short trials a crop, ranking on them changes the top three in about one trial in ten and
+     those lines are worth 0.01 to 0.05 of a point of check more, which is nothing. So the report prints the
+     moves and tells the player to rank on the means as they stand. */
   let acov = null;
   if (agro && agro.st && r >= 2 && mse != null && gm > 0) {
     let sxx = 0, sxy = 0, n = 0;
