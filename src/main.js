@@ -647,51 +647,78 @@ setInterval(()=>{if(soundOn&&ac&&S.state==='play'&&Math.random()<.5){const n=ac.
  for(let k=0;k<2+Math.random()*3;k++){const t=n+k*.13;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.4,t+.07);g.gain.setValueAtTime(.025,t);g.gain.exponentialRampToValueAtTime(.001,t+.1)}
  o.start(n);o.stop(n+.8)}},2500);
 
-/* ---------- wizards ---------- */
-function makeWizard(robe,trim,orbC){
- // model faces +z; its right hand is on -x. Arms are pivots at the shoulders so they can swing.
+/* ---------- the scientist ----------
+   An original low-poly field scientist: an open white lab coat over a blue shirt and dark trousers, blue nitrile
+   gloves, safety glasses, short hair with a ponytail, and a small hand sprayer in the right hand.
+   The returned object keeps the old part names, because the rest of the game moves them: `staff` is the sprayer,
+   `orb` its nozzle light (where sprays and the digging beam start), `cape` the back panel of the coat (it trails
+   when you run), `hat` the hair and `tip` the ponytail (it swings). `rm` is the coat's material. */
+function makeScientist(coat,shirt,orbC){
+ // model faces +z; its right hand is on -x. Arms and legs are pivots so they can swing.
  const g=new THREE.Group(),body=new THREE.Group();g.add(body);
- const rm=flat(robe),tm=flat(trim),skin=flat(0xe9b896),dark=flat(0x2a1f1a),beardM=flat(0xf2efe6);
+ const rm=new THREE.MeshLambertMaterial({color:coat,flatShading:true,side:THREE.DoubleSide}),sm=flat(shirt),skin=flat(0xe9b896),dark=flat(0x2a1f1a),
+  pants=flat(0x34404f),shoe=flat(0x3b2a20),glove=flat(0x6f86d8),hairM=flat(0x4a3020),frame=flat(0x30343a);
  const mk=(geo,m,x,y,z,par=body,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;par.add(o);return o};
- // robe: a lathe profile that flares at the hem
- mk(new THREE.LatheGeometry([[0,0],[.66,0],[.6,.12],[.46,.6],[.34,1.05],[.28,1.36],[0,1.42]].map(([x,y])=>new THREE.Vector2(x,y)),10),rm,0,0,0);
- mk(new THREE.TorusGeometry(.35,.06,6,14),tm,0,.98,0,body,Math.PI/2);
- mk(new THREE.SphereGeometry(.34,10,8),rm,0,1.36,0).scale.set(1.15,.7,.9); // shoulders
- // cape on the back, hinged at the shoulders
- const cape=new THREE.Group();cape.position.set(0,1.42,-.18);body.add(cape);
- const cg=new THREE.CylinderGeometry(.34,.62,1.3,10,1,true,Math.PI*.6,Math.PI*.8);cg.translate(0,-.65,0);
- const capeM=new THREE.MeshPhongMaterial({color:new THREE.Color(robe).multiplyScalar(.6),flatShading:true,shininess:0,side:THREE.DoubleSide});
- mk(cg,capeM,0,0,0,cape);
- // head, face, beard
+ const OPEN=.38;   // half the gap at the front of the coat, in radians
+ // legs: trousers and shoes, pivoting at the hip
+ const leg=x=>{const l=new THREE.Group();l.position.set(x,.86,0);body.add(l);
+  mk(new THREE.CylinderGeometry(.1,.09,.8,7),pants,0,-.4,0,l);mk(new THREE.BoxGeometry(.17,.11,.3),shoe,0,-.82,.05,l);return l};
+ const legR=leg(-.13),legL=leg(.13);
+ // shirt and the upper coat, open at the front
+ mk(new THREE.CylinderGeometry(.27,.24,.62,10),sm,0,1.13,0);
+ mk(new THREE.CylinderGeometry(.31,.34,.58,14,1,true,OPEN,Math.PI*2-OPEN*2),rm,0,1.14,0);
+ mk(new THREE.SphereGeometry(.33,10,8),rm,0,1.38,0).scale.set(1.15,.55,.85); // shoulders
+ // lapels along the opening
+ for(const s of [1,-1])mk(new THREE.BoxGeometry(.07,.42,.025),rm,s*.1,1.22,.3,body,-.12,0,s*-.2);
+ // chest pocket with two pens, and an ID badge
+ mk(new THREE.BoxGeometry(.11,.12,.02),rm,.16,1.17,.28,body,0,.5,0);
+ mk(new THREE.CylinderGeometry(.012,.012,.12,5),flat(0xc8463a),.14,1.25,.28);mk(new THREE.CylinderGeometry(.012,.012,.1,5),flat(0x3a5ac8),.18,1.24,.27);
+ mk(new THREE.BoxGeometry(.09,.06,.015),flat(0x3f8f5a),-.16,1.2,.285,body,0,-.5,0);
+ // the lower coat: two front panels fixed to the body, the back panel hinged at the waist so it trails
+ const skirt=(a0,len)=>new THREE.CylinderGeometry(.34,.42,.5,10,1,true,a0,len).translate(0,-.25,0);
+ const SIDE=Math.PI*.62;
+ mk(skirt(OPEN,SIDE-OPEN),rm,0,.86,0);mk(skirt(Math.PI*2-SIDE,SIDE-OPEN),rm,0,.86,0);
+ const cape=new THREE.Group();cape.position.set(0,.86,0);body.add(cape);
+ const capeM=rm;mk(skirt(SIDE,Math.PI*2-SIDE*2),rm,0,0,0,cape);
+ // neck and head: face, safety glasses, short hair with a ponytail
+ mk(new THREE.CylinderGeometry(.08,.09,.12,7),skin,0,1.48,0);
  const head=new THREE.Group();head.position.set(0,1.66,0);body.add(head);
  mk(new THREE.SphereGeometry(.25,12,10),skin,0,0,0,head);
- mk(new THREE.ConeGeometry(.05,.16,5),skin,0,-.02,.25,head,Math.PI/2);
- mk(new THREE.SphereGeometry(.035,6,5),dark,.09,.05,.21,head);mk(new THREE.SphereGeometry(.035,6,5),dark,-.09,.05,.21,head);
- mk(new THREE.ConeGeometry(.21,.6,7),beardM,0,-.33,.13,head,Math.PI-.25);
- // hat with a bent tip, on its own pivot so it can wobble
- const hat=new THREE.Group();hat.position.set(0,.16,0);head.add(hat);
- mk(new THREE.CylinderGeometry(.52,.55,.05,16),rm,0,0,0,hat);
- mk(new THREE.ConeGeometry(.3,.62,10),rm,0,.33,-.03,hat,-.12);
- const tip=new THREE.Group();tip.position.set(0,.62,-.1);hat.add(tip);
- mk(new THREE.ConeGeometry(.13,.42,8),rm,0,.16,0,tip,-.7);
- mk(new THREE.TorusGeometry(.3,.035,5,16),tm,0,.06,0,hat,Math.PI/2);
- // arms: pivot at the shoulder, sleeve hanging down, hand at the end
- const arm=x=>{const a=new THREE.Group();a.position.set(x,1.4,.05);body.add(a);
-  mk(new THREE.CylinderGeometry(.08,.13,.62,7),rm,0,-.31,0,a);mk(new THREE.SphereGeometry(.07,6,5),skin,0,-.64,0,a);return a};
- const armR=arm(-.36),armL=arm(.36);armL.rotation.z=.12;armR.rotation.z=-.12;
- // staff held in the right hand
- const staff=new THREE.Group();staff.position.set(0,-.64,.02);armR.add(staff);
- mk(new THREE.CylinderGeometry(.035,.045,2.1,6),flat(0x8a5a2b),0,.35,0,staff);
- mk(new THREE.TorusGeometry(.1,.03,5,10),flat(0x6b4423),0,1.38,0,staff);
- const orb=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),glow(orbC));orb.position.y=1.5;staff.add(orb);
- const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:orbC,blending:THREE.AdditiveBlending,depthWrite:false}));halo.scale.set(.9,.9,1);orb.add(halo);
- const ward=new THREE.Mesh(new THREE.SphereGeometry(1.55,24,14,0,Math.PI),new THREE.MeshBasicMaterial({color:0x8fe3ff,transparent:true,opacity:.32,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+ mk(new THREE.ConeGeometry(.04,.12,5),skin,0,-.02,.25,head,Math.PI/2);
+ mk(new THREE.SphereGeometry(.03,6,5),dark,.09,.05,.22,head);mk(new THREE.SphereGeometry(.03,6,5),dark,-.09,.05,.22,head);
+ for(const s of [1,-1])mk(new THREE.SphereGeometry(.05,6,5),skin,s*.25,0,0,head);
+ const lens=new THREE.MeshLambertMaterial({color:0xcfe8ff,transparent:true,opacity:.35});
+ for(const s of [1,-1]){mk(new THREE.TorusGeometry(.058,.012,5,12),frame,s*.09,.05,.245,head);mk(new THREE.CircleGeometry(.055,12),lens,s*.09,.05,.246,head);
+  mk(new THREE.BoxGeometry(.012,.012,.24),frame,s*.2,.05,.13,head)}
+ mk(new THREE.BoxGeometry(.06,.012,.012),frame,0,.06,.25,head);
+ const hat=new THREE.Group();head.add(hat);
+ mk(new THREE.SphereGeometry(.27,12,8,0,Math.PI*2,0,Math.PI*.52),hairM,0,.02,-.03,hat,-.42);
+ const tip=new THREE.Group();tip.position.set(0,.06,-.25);hat.add(tip);
+ mk(new THREE.TorusGeometry(.04,.015,5,8),flat(0x2f6f9a),0,0,0,tip,Math.PI/2);
+ mk(new THREE.ConeGeometry(.07,.3,7),hairM,0,-.13,-.04,tip,Math.PI+.25);
+ // arms: coat sleeve from the shoulder, a gloved hand at the end
+ const arm=x=>{const a=new THREE.Group();a.position.set(x,1.4,.03);body.add(a);
+  mk(new THREE.CylinderGeometry(.075,.1,.58,7),rm,0,-.29,0,a);mk(new THREE.SphereGeometry(.065,6,5),glove,0,-.63,0,a);return a};
+ const armR=arm(-.37),armL=arm(.37);armL.rotation.z=.1;armR.rotation.z=-.1;
+ // the hand sprayer in the right hand: a small tank, a metal lance, and a nozzle with a light at its tip
+ const staff=new THREE.Group();staff.position.set(0,-.63,.02);armR.add(staff);
+ mk(new THREE.CylinderGeometry(.07,.07,.24,10),new THREE.MeshLambertMaterial({color:0x9ad7a8,transparent:true,opacity:.85}),0,.02,0,staff);
+ mk(new THREE.CylinderGeometry(.075,.075,.04,10),flat(0x2a2f36),0,.15,0,staff);
+ mk(new THREE.BoxGeometry(.04,.1,.05),flat(0x2a2f36),0,.21,0,staff);
+ mk(new THREE.CylinderGeometry(.014,.014,.7,6),flat(0xb8bcc4),0,.6,0,staff);
+ mk(new THREE.ConeGeometry(.03,.07,6),flat(0x2a2f36),0,.97,0,staff,Math.PI);
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),glow(orbC));orb.position.y=1.01;staff.add(orb);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:orbC,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.35}));halo.scale.set(.16,.16,1);orb.add(halo);
+ // the clear shield (right mouse with the sprayer in hand) and the ring shown when you are held in place
+ const ward=new THREE.Mesh(new THREE.SphereGeometry(1.55,24,14,0,Math.PI),new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.28,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
  ward.position.y=1.1;ward.visible=false;g.add(ward);
  const root=new THREE.Mesh(new THREE.RingGeometry(.7,.9,24),glow(0x9ad8ff,.7));root.rotation.x=-Math.PI/2;root.position.y=.05;root.visible=false;g.add(root);
- scene.add(g);return {g,body,staff,orb,ward,root,rm,capeM,cape,head,hat,tip,armR,armL};
+ scene.add(g);return {g,body,staff,orb,ward,root,rm,capeM,cape,head,hat,tip,armR,armL,legR,legL};
 }
+// the colour of the sprayer's light and of its spray
+const SPRAY_C=0xcff0ff;
 function fighter(isP){
- const w=isP?makeWizard(0x4a3a7a,0xd9b46a,0xff6a3a):makeWizard(0x8a2a3a,0x2a2a2a,0xff4fb0);
+ const w=isP?makeScientist(0xeef0ec,0x7fa6c9,SPRAY_C):makeScientist(0xe6e2d8,0xc98a7a,0xff4fb0);
  return {...w,isP,pos:new V3(),vel:new V3(),wish:new V3(),yaw:0,hp:200,mana:100,onGround:true,jumps:0,dashT:0,rooted:0,warding:false,leaping:false,leapT:0,cd:{bolt:0,spear:0,chains:0,dash:0,cleave:0,star:0},flash:0,step:0,castT:0,hitT:0,deadT:-1,hitR:.7,cH:1.1,maxHp:200,bodyR:.45};
 }
 const player=fighter(true),rival=fighter(false);
@@ -700,12 +727,12 @@ const player=fighter(true),rival=fighter(false);
    assets/girl.glb  the heroine (game copy of pu_inklingtripo1_t181, textures shrunk, geometry compressed)
    assets/wand.glb  her wand (game copy of Tripo "ink_standard #78")
    assets/anims.*   preset motions retargeted onto her skeleton by tools/retarget_anims.py
-   If any of it can't load (for example the page was opened straight from disk), the drawn wizards stay. */
+   If any of it can't load (for example the page was opened straight from disk), the drawn scientist stays. */
 const HERO={ready:false,clips:null,sub:{},fps:20,scale:1.35,wandScale:.62};
 const LOWER=/^(pelvis|thigh|calf|foot|ball)/;
 function heroNote(t){const f=$('#foot');if(f){f.dataset.en=t;f.textContent=tr(t)}}
 function loadHero(){
- if(location.protocol==='file:')return heroNote('Opened straight from disk, so the character model can\'t load: serve the folder (see README) to see her. Using the drawn wizards.');
+ if(location.protocol==='file:')return heroNote('Opened straight from disk, so the character model can\'t load: serve the folder (see README) to see her. Using the drawn scientist.');
  const L=new GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);
  let got=0;const total=6.2e6;const prog=e=>{if(e&&e.loaded){got=Math.max(got,e.loaded);heroNote('Loading the heroine… '+Math.min(99,Math.round(got/total*100))+'%')}};
  const glb=(u,pr)=>new Promise((ok,no)=>L.load(u,ok,pr,no));
@@ -721,7 +748,7 @@ function loadHero(){
   dressHero(player,model,w.scene);
   dressHero(rival,SkeletonUtils.clone(model),w.scene.clone(true));
   HERO.ready=true;dressRival();rimAll(player.g,.6);rimAll(rival.g,.6);heroNote('Click the world to take the mouse; Esc gives it back. Keyboard and mouse, or a gamepad.');
- }).catch(e=>{console.warn('character model not loaded:',e);heroNote('The character model didn\'t load, so you play as the drawn wizard.')});
+ }).catch(e=>{console.warn('character model not loaded:',e);heroNote('The character model didn\'t load, so you play as the drawn scientist.')});
 }
 function buildClips(meta,bin){const out={};
  for(const [name,c] of Object.entries(meta.clips)){const F=c.frames,times=new Float32Array(F);for(let i=0;i<F;i++)times[i]=i*c.duration/(F-1);
@@ -885,11 +912,11 @@ function damage(T,n,src,kind){
 const ELEM={fire:{c:0xff6a3a,c2:0xffa060,name:'Fire staff'},frost:{c:0x8fdcff,c2:0xc8f0ff,name:'Frost staff'},
  storm:{c:0xd9b8ff,c2:0xfff3a0,name:'Storm staff'},verdant:{c:0x8aff6a,c2:0xc8ffa0,name:'Verdant staff'},earth:{c:0xd8a860,c2:0xffe0a0,name:'Earth staff'}};
 let STAFF='fire';
-function setStaff(e,quiet){STAFF=e;if(!quiet)codexStaff(e);const c=ELEM[e].c;player.orb.material.color.setHex(c);if(player.orb.children[0])player.orb.children[0].material.color.setHex(c);staffHud();
+function setStaff(e,quiet){STAFF=e;if(!quiet)codexStaff(e);const c=SPRAY_C;player.orb.material.color.setHex(c);if(player.orb.children[0])player.orb.children[0].material.color.setHex(c);staffHud();
  if(!quiet){sfx('wardup',player.pos,.6);burst(center(player),c,24,4,.6);floatNum(center(player).add(new V3(0,1.6,0)),tr(ELEM[e].name),'word')}}
 
-function staffHud(){const el=$('#staff');if(!el)return;el.style.setProperty('--c','#'+ELEM[STAFF].c.toString(16).padStart(6,'0'));
- el.innerHTML=`<i></i>${tr(ELEM[STAFF].name)}`}
+function staffHud(){const el=$('#staff');if(!el)return;el.style.setProperty('--c','#'+SPRAY_C.toString(16).padStart(6,'0'));
+ el.innerHTML=`<i></i>${tr('Hand sprayer')}`}
 
 // what a spell of each staff does when it lands: frost slows, storm leaps to the next creature, verdant heals you
 function elemHit(e,t,n){if(!e||e==='fire')return;const isK=!!t.d,p=isK?center(t):center(t);
@@ -906,7 +933,7 @@ function facingBlock(T,p){if(!T.warding)return false;const to=p.clone().sub(T.po
 function fireBolt(F,target){
  if(F.cd.bolt>0||F.warding||F.mana<7)return;F.mana-=7;F.cd.bolt=.18;F.castT=.25;gesture(F,'bolt');count(F,'bolt');
  const o=orbPos(F),dir=target.clone().sub(o).normalize();
- const el=F.isP?STAFF:'fire',m=new THREE.Mesh(GEO.bolt,glowOf(F.isP?ELEM[el].c:F.orb.material.color.getHex()));m.position.copy(o);scene.add(m);
+ const el=F.isP?STAFF:'fire',m=new THREE.Mesh(GEO.bolt,glowOf(F.isP?SPRAY_C:F.orb.material.color.getHex()));m.position.copy(o);if(F.isP)m.scale.setScalar(.55);scene.add(m);
  projectiles.push({elem:el,m,pos:o,vel:dir.multiplyScalar(el==='storm'?46:el==='earth'?30:38),owner:F,dmg:F.isP?(el==='fire'?9:el==='earth'?10:8):9,r:.25,life:2.2,kind:'bolt',color:m.material.color.getHex(),trail:makeTrail(m.material.color.getHex(),.11,12)});sfx('bolt',o,.8);
 }
 
@@ -925,7 +952,7 @@ function updCamera(dt){
  if(S.state==='menu'||S.state==='end'){const a=S.t*.05;camera.position.set(Math.sin(a)*26,6+Math.sin(S.t*.1),Math.cos(a)*26);camera.lookAt(0,1.5,0);return}
  const d=camDir(),dist=S.view?10:6.4,right=new V3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
  const head=player.pos.clone().add(new V3(0,2.3,0));
- // over the right shoulder, so your wizard sits left of the crosshair instead of on it
+ // over the right shoulder, so your scientist sits left of the crosshair instead of on it
  let cp=head.clone().addScaledVector(d,-dist).addScaledVector(right,S.view?0:1.55);if(!BW.on)cp.y=Math.max(hitY(cp.x,cp.z)+.6,cp.y);
  // walk from her head toward the camera; stop just short of the first thing in the way
  const off=cp.clone().sub(head),L=off.length();off.divideScalar(L);let free=L;
@@ -978,13 +1005,14 @@ function physics(F,dt){
   let ar=Math.sin(F.step)*.25;if(F.warding)ar=-.5;if(F.castT>0)ar=-1.5*Math.sin(F.castT/.25*Math.PI);
   F.armR.rotation.x=ease(F.armR.rotation.x,ar,F.castT>0?30:10);
   F.armL.rotation.x=ease(F.armL.rotation.x,F.warding?-1.45:-Math.sin(F.step)*.25,10);
+  // legs: stride with the walk, together in the air
+  if(F.legL){const st=F.onGround?Math.sin(F.step)*Math.min(.7,sp*.1):.35;F.legL.rotation.x=ease(F.legL.rotation.x,-st,14);F.legR.rotation.x=ease(F.legR.rotation.x,F.onGround?st:.2,14)}
  }
- // cape and hat trail behind the motion
+ // the back of the coat and the ponytail trail behind the motion
  F.cape.rotation.x=ease(F.cape.rotation.x,-Math.min(.9,sp*.09)-(F.onGround?0:.4)-Math.sin(S.t*3+F.step)*.05,6);
  F.tip.rotation.x=ease(F.tip.rotation.x,-.2-Math.min(.6,sp*.06)+Math.sin(S.t*4)*.06,8);
  F.ward.visible=F.warding;F.ward.material.opacity=.25+Math.sin(S.t*20)*.06;
  F.root.visible=F.rooted>0;
- if(F.g.visible&&Math.random()<dt*14)burst(orbPos(F),F.orb.material.color.getHex(),1,.4,.5,.6);
 }
 
 /* ---------- player ---------- */
@@ -1181,7 +1209,7 @@ function paintIcon(kind){
  const hi=g.createLinearGradient(0,8,0,48);hi.addColorStop(0,'rgba(255,255,255,.28)');hi.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=hi;g.beginPath();g.ellipse(48,30,30,18,0,0,TAU);g.fill();
  return c.toDataURL();
 }
-const CTL=[['W A S D','Move'],['Space','Jump, and again in the air'],['Left button','Dig (Earthshaping); with the staff in hand, a vermilion bolt'],['Right button','Place a block or use what you hold; with the staff in hand, a ward that blocks from the front'],
+const CTL=[['W A S D','Move'],['Space','Jump, and again in the air'],['Left button','Dig; with the sprayer in hand, spray'],['Right button','Place a block or use what you hold; with the sprayer in hand, a clear shield that blocks from the front'],
  ['1 to 9, mouse wheel','Choose a slot of your pack'],['E','Your pack, crafting and recipes'],['Shift','Get off a mount'],
  ['Arrow keys','Turn and look, if the mouse isn’t taken'],['J','Bestiary and achievements'],['V','Change the view'],['G','Light or full graphics'],['P or Esc','Pause'],['N','Sound on or off'],['H','Show or hide the key help'],['`','Show the frame rate']];
 
@@ -1357,7 +1385,7 @@ const ZH={'Siege':'守城','build a base and hold its heart against endless wave
  // menus
  'Duel <small>best of three</small>':'對決 <small>三戰兩勝</small>','Boss fight <small>Old Thornback, the stone warden</small>':'首領戰 <small>石之守望者・老棘背</small>',
  'Journey <small>an open world: waystones, duels, four regions</small>':'旅程 <small>開放世界：路標石、決鬥、四大地區</small>',
- 'Journey <small>your worlds: the open world, Hardcore and sandbox</small>':'旅程 <small>你的世界：開放世界、Hardcore 與沙盒</small>','Your worlds <small>continue a world or make a new one: Survival, Creative or Hardcore</small>':'你的世界 <small>繼續一個世界，或建立新世界：生存、創造或 Hardcore</small>','Quick visit <small>a Creative world to try things out; nothing is saved</small>':'快速試玩 <small>創造模式的世界，隨意試，不會存檔</small>','Block World':'方塊世界','Block world <small>dig and build with Earthshaping magic; craft foci at a rune table; Survival, Creative or Hardcore; saved per world</small>':'方塊世界 <small>用掘土術挖掘、用塑石術建造；在符文工作台做焦點；生存、創造或 Hardcore；每個世界分開存檔</small>',
+ 'Journey <small>your worlds: the open world, Hardcore and sandbox</small>':'旅程 <small>你的世界：開放世界、Hardcore 與沙盒</small>','Your worlds <small>continue a world or make a new one: Survival, Creative or Hardcore</small>':'你的世界 <small>繼續一個世界，或建立新世界：生存、創造或 Hardcore</small>','Quick visit <small>a Creative world to try things out; nothing is saved</small>':'快速試玩 <small>創造模式的世界，隨意試，不會存檔</small>','Block World':'方塊世界','Block world <small>dig and build; craft foci at a crafting table; Survival, Creative or Hardcore; saved per world</small>':'方塊世界 <small>挖掘和建造；在工作台做焦點；生存、創造或 Hardcore；每個世界分開存檔</small>',
  'Siege <small>build a base and hold its heart against endless waves; nothing is saved</small>':'守城 <small>建造基地，守住核心抵擋無盡的敵潮（不會存檔）</small>','Play':'開始遊戲','Character':'角色','Settings':'設定',
  'My character <small>use your own .vrm, .glb or .pmx model</small>':'我的角色 <small>使用你自己的 .vrm、.glb 或 .pmx 模型</small>',
  'Wild Hunt <small>six waves of meadow creatures</small>':'狂獵 <small>六波草原生物</small>','Practise <small>a rival who won\'t strike back</small>':'練習 <small>不會還手的對手</small>',
@@ -1370,7 +1398,7 @@ const ZH={'Siege':'守城','build a base and hold its heart against endless wave
  'Click the world to take the mouse; Esc gives it back. Keyboard and mouse, or a gamepad.':'點一下畫面來鎖定滑鼠，按 Esc 釋放。可用鍵盤滑鼠或遊戲手把操作。',
  'This page can\'t take the mouse: move it to turn, hold it near an edge to keep turning':'這個頁面無法鎖定滑鼠：移動滑鼠來轉向，停在畫面邊緣可持續轉向',
  'Opened straight from disk, so the character model can\'t load: serve the folder (see README)':'直接從磁碟開啟，角色模型無法載入：請用伺服器開啟資料夾（見 README）',
- 'The character model didn\'t load, so you play as the drawn wizard.':'角色模型沒有載入，改用手繪的巫師。',
+ 'The character model didn\'t load, so you play as the drawn scientist.':'角色模型沒有載入，改用手繪的科學家。',
  'damage dealt':'造成傷害','damage taken':'承受傷害','of your spells landed':'法術命中率','match length':'對戰時間','creatures felled':'擊倒生物',
  // names
  'Bramble':'布藍波','Mistress Hollin':'霍琳女士','The Grey Archmage':'灰袍大法師','Straw-hat Wilf':'草帽威爾夫','Old Thornback':'老棘背','The Wild Hunt':'狂獵',
@@ -1388,7 +1416,7 @@ const ZH={'Siege':'守城','build a base and hold its heart against endless wave
  'You left the circle':'你離開了決鬥圈','the duel is off':'決鬥取消','the stone warden wakes':'石之守望者甦醒','Practise':'練習','Wilf will not strike back':'威爾夫不會還手',
  'accepts your challenge':'接受你的挑戰','Round won':'回合勝利','Round lost':'回合落敗','the hunt is broken':'狂獵被擊潰了','the hunt runs you down':'狂獵將你擊倒',
  'the warden crumbles':'守望者崩塌了','the stone stands':'岩石屹立不倒','the meadow is yours':'草原屬於你了','the rival bows, smugly':'對手得意地鞠躬','Duel!':'決鬥！',
- 'Gamepad connected':'已連接遊戲手把','Hat':'帽子','Cloak':'斗篷','Ring':'戒指','Bag':'背包','F · trade with the merchant':'F · 與商人交易','Frost staff':'冰霜法杖','Storm staff':'雷暴法杖','Verdant staff':'翠綠法杖','Dune Tyrant':'沙丘暴君','Frost Drake':'霜龍','Elder Oak':'古樹王',"The Tyrant's Pit":'暴君之坑',"The Drake's Roost":'霜龍之巢','The Elder Grove':'古樹林','The lair is quiet':'巢穴已歸於平靜','The lair falls quiet':'巢穴歸於平靜','you left':'你離開了','calls its brood':'召喚牠的子嗣','wakes the swarm':'喚醒了蜂群','pulled from the sky':'被拉下天空','chains pull it from the sky':'用鎖鏈把牠拉下來','watch the ground; it spits stones':'注意地面，牠會吐石塊','mind the roots; it wakes the swarm':'小心樹根，牠會喚醒蜂群','Sandworm':'沙蟲','Scorpion':'毒蠍','Snow wolf':'雪狼','Frost wraith':'霜魂','Treant':'樹人','Pine wasp':'松林黃蜂','Ghost':'幽靈','Thunderbird':'雷鳥','Earth staff':'大地法杖','Your shade':'前世之影','Hardcore Journey <small>one life: fall and your character starts over; the world stays, and your shade keeps your things</small>':'Hardcore 旅程 <small>只有一條命：倒下後角色重來，世界保留，前世之影守著你的東西</small>','Craft, cook and train':'製作、料理與訓練','Craft, cook, train and cultivate':'製作、料理、訓練與修仙','Heart demon':'心魔','Insight':'感悟','Sandbox':'沙盒模式','K opens the tools':'按 K 開啟工具','Sandbox tools':'沙盒工具','Bestiary and achievements':'圖鑑與成就','Sandbox <small>the open world with every tool, for testing; nothing is saved</small>':'沙盒模式 <small>開放世界加上所有工具，用來測試；不會存檔</small>','Fire staff':'火焰法杖','Dust devil':'沙旋魔','Rime sprite':'霜精','it was never a tree':'那根本不是樹','Dodged!':'閃避！','Parry!':'完美格擋！','Night falls':'夜幕降臨','Dawn':'黎明','Ember shards':'餘燼碎片','Healing draught':'治療藥水','Spell tome':'法術書','health and mana restored':'生命與魔力全滿','learn one more upgrade':'多學會一項強化','The chest is guarded':'寶箱有守衛','F · open the chest':'F · 打開寶箱','The Warden sleeps · the Journey is complete':'守望者已沉睡 · 旅程完成','Old Thornback falls':'老棘背倒下了','the Journey is complete':'旅程完成','Full screen':'全螢幕','Tap a mode to begin. On a touch screen: left thumb moves, right side looks.':'點選模式開始。觸控操作：左手拇指移動，右側滑動轉視角。','Settings <small>graphics, look speed</small>':'設定 <small>畫質、視角速度</small>','Options <small>jumps, flight</small>':'對戰選項 <small>跳躍、飛行</small>','Jumps: double':'跳躍：二段','Jumps: unlimited':'跳躍：無限','Leap: hover 1.6 s':'躍起：懸空 1.6 秒','Leap: free flight':'躍起：自由飛行','Defend the waystone':'守住路標石','Old Thornback awakens':'老棘背甦醒了','The wild hunt begins':'狂獵開始','Thornback rages':'棘背暴怒了',
+ 'Gamepad connected':'已連接遊戲手把','Hat':'帽子','Cloak':'斗篷','Ring':'戒指','Bag':'背包','F · trade with the merchant':'F · 與商人交易','Hand sprayer':'手持噴霧器','Frost staff':'冰霜法杖','Storm staff':'雷暴法杖','Verdant staff':'翠綠法杖','Dune Tyrant':'沙丘暴君','Frost Drake':'霜龍','Elder Oak':'古樹王',"The Tyrant's Pit":'暴君之坑',"The Drake's Roost":'霜龍之巢','The Elder Grove':'古樹林','The lair is quiet':'巢穴已歸於平靜','The lair falls quiet':'巢穴歸於平靜','you left':'你離開了','calls its brood':'召喚牠的子嗣','wakes the swarm':'喚醒了蜂群','pulled from the sky':'被拉下天空','chains pull it from the sky':'用鎖鏈把牠拉下來','watch the ground; it spits stones':'注意地面，牠會吐石塊','mind the roots; it wakes the swarm':'小心樹根，牠會喚醒蜂群','Sandworm':'沙蟲','Scorpion':'毒蠍','Snow wolf':'雪狼','Frost wraith':'霜魂','Treant':'樹人','Pine wasp':'松林黃蜂','Ghost':'幽靈','Thunderbird':'雷鳥','Earth staff':'大地法杖','Your shade':'前世之影','Hardcore Journey <small>one life: fall and your character starts over; the world stays, and your shade keeps your things</small>':'Hardcore 旅程 <small>只有一條命：倒下後角色重來，世界保留，前世之影守著你的東西</small>','Craft, cook and train':'製作、料理與訓練','Craft, cook, train and cultivate':'製作、料理、訓練與修仙','Heart demon':'心魔','Insight':'感悟','Sandbox':'沙盒模式','K opens the tools':'按 K 開啟工具','Sandbox tools':'沙盒工具','Bestiary and achievements':'圖鑑與成就','Sandbox <small>the open world with every tool, for testing; nothing is saved</small>':'沙盒模式 <small>開放世界加上所有工具，用來測試；不會存檔</small>','Fire staff':'火焰法杖','Dust devil':'沙旋魔','Rime sprite':'霜精','it was never a tree':'那根本不是樹','Dodged!':'閃避！','Parry!':'完美格擋！','Night falls':'夜幕降臨','Dawn':'黎明','Ember shards':'餘燼碎片','Healing draught':'治療藥水','Spell tome':'法術書','health and mana restored':'生命與魔力全滿','learn one more upgrade':'多學會一項強化','The chest is guarded':'寶箱有守衛','F · open the chest':'F · 打開寶箱','The Warden sleeps · the Journey is complete':'守望者已沉睡 · 旅程完成','Old Thornback falls':'老棘背倒下了','the Journey is complete':'旅程完成','Full screen':'全螢幕','Tap a mode to begin. On a touch screen: left thumb moves, right side looks.':'點選模式開始。觸控操作：左手拇指移動，右側滑動轉視角。','Settings <small>graphics, look speed</small>':'設定 <small>畫質、視角速度</small>','Options <small>jumps, flight</small>':'對戰選項 <small>跳躍、飛行</small>','Jumps: double':'跳躍：二段','Jumps: unlimited':'跳躍：無限','Leap: hover 1.6 s':'躍起：懸空 1.6 秒','Leap: free flight':'躍起：自由飛行','Defend the waystone':'守住路標石','Old Thornback awakens':'老棘背甦醒了','The wild hunt begins':'狂獵開始','Thornback rages':'棘背暴怒了',
  'Final round':'最終回合','Round one':'第一回合','Round two':'第二回合','Round three':'第三回合','you brought down Old Thornback':'你擊倒了老棘背','Old Thornback still stands':'老棘背依然屹立',
  // prompts and drawing
  'F · travel on to the next lit waystone':'F · 前往下一座已點亮的路標石','F · break the seal and face Old Thornback':'F · 打破封印，迎戰老棘背',
@@ -1412,21 +1440,21 @@ const ZHR=[
 function tr(s){if(LANG!=='zh'||s==null||s==='')return s;s=String(s);const e=ZH[s];if(e!=null)return e;for(const [re,f] of ZHR){const m=s.match(re);if(m)return f(m)}return s}
 // the help line along the bottom, for the device in use
 const HINT={en:{key:'WASD move · Space jump · Left dig · Right place or use · 1–9 or wheel choose a slot · E pack and crafting · J bestiary · V view · G graphics · P pause · H hide',
-  pad:'Left stick move · Right stick look · RT bolt · LT ward (staff in hand) · A jump · D-pad down view · Start pause · Back hide'},
+  pad:'Left stick move · Right stick look · RT spray · LT shield (sprayer in hand) · A jump · D-pad down view · Start pause · Back hide'},
  zh:{key:'WASD 移動 · 空白鍵 跳（可二段） · 左鍵 挖掘 · 右鍵 放置或使用 · 1–9 或滾輪 選欄位 · E 背包與製作 · J 圖鑑 · V 視角 · G 畫質 · P 暫停 · H 隱藏說明',
-  pad:'左搖桿 移動 · 右搖桿 視角 · RT 火球 · LT 護盾（手持法杖） · A 跳 · 十字鍵下 視角 · Start 暫停 · Back 隱藏'}};
+  pad:'左搖桿 移動 · 右搖桿 視角 · RT 噴灑 · LT 透明防護罩（手持噴霧器） · A 跳 · 十字鍵下 視角 · Start 暫停 · Back 隱藏'}};
 
 // the key help is folded away by default: one short line says how to open it (H)
 function setHint(){const h=$('#hint');if(h&&TCH.active){h.textContent='';return}if(!h)return;const pad=typeof PAD!=='undefined'&&PAD.active;h.classList.remove('hide');h.classList.toggle('short',!S.hint);
  h.textContent=S.hint?HINT[LANG][pad?'pad':'key']:(LANG==='zh'?(pad?'按住 Back 看按鍵說明':'H · 顯示按鍵說明'):(pad?'hold Back for the controls':'H · show the keys'))}
 // the controls page, keyboard and gamepad
-const CTL_ZH=[['W A S D','移動'],['空白鍵','跳躍，空中可再跳一次'],['左鍵','掘土術；手持法杖時發射朱紅火球'],['右鍵','放置方塊或使用手上的東西；手持法杖時舉起護盾，擋下正面的攻擊'],
+const CTL_ZH=[['W A S D','移動'],['空白鍵','跳躍，空中可再跳一次'],['左鍵','挖掘；手持噴霧器時噴灑'],['右鍵','放置方塊或使用手上的東西；手持噴霧器時舉起透明防護罩，擋下正面的攻擊'],
  ['1 到 9、滑鼠滾輪','選擇背包欄位'],['E','背包、製作與配方'],['Shift','下坐騎'],
  ['方向鍵','滑鼠未鎖定時轉向與上下看'],['J','圖鑑與成就'],['V','切換視角'],['G','切換畫質'],['P 或 Esc','暫停'],['N','音效開關'],['H','顯示或隱藏按鍵說明'],['`','顯示畫面更新率']];
 
-const CTL_PAD={en:[['Left stick','Move'],['Right stick','Look (a little slower over a target)'],['RT','With the staff in hand: bolt'],['LT','With the staff in hand: ward'],
+const CTL_PAD={en:[['Left stick','Move'],['Right stick','Look (a little slower over a target)'],['RT','With the sprayer in hand: spray'],['LT','With the sprayer in hand: clear shield'],
   ['A','Jump, twice in the air'],['D-pad down','Change the view'],['Back','Show or hide the help line'],['Start','Pause; in menus, D-pad and A to choose, B to go back']],
- zh:[['左搖桿','移動'],['右搖桿','視角（瞄到目標時稍微放慢）'],['RT','手持法杖時：火球'],['LT','手持法杖時：護盾'],
+ zh:[['左搖桿','移動'],['右搖桿','視角（瞄到目標時稍微放慢）'],['RT','手持噴霧器時：噴灑'],['LT','手持噴霧器時：透明防護罩'],
   ['A','跳躍，空中可再跳一次'],['十字鍵下','切換視角'],['Back','顯示或隱藏說明'],['Start','暫停；選單中用十字鍵和 A 選擇、B 返回']]};
 
 function buildCtl(){const kb=LANG==='zh'?CTL_ZH:CTL,pd=CTL_PAD[LANG],rows=L=>L.map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
@@ -1637,7 +1665,7 @@ const KBUILD={
   const st=new THREE.Mesh(KG.cone,kmat(0x2a1a0a));st.scale.setScalar(.5);st.rotation.x=-Math.PI/2;st.position.z=-.28;b.add(st);
   const L=new THREE.Group(),R=new THREE.Group();const wl=new THREE.Mesh(KG.wing,wingMat),wr=new THREE.Mesh(KG.wing,wingMat);wl.scale.set(-.3,.3,.3);wr.scale.setScalar(.3);L.add(wl);R.add(wr);L.position.set(-.05,.1,0);R.position.set(.05,.1,0);b.add(L,R);b.userData.L=L;b.userData.R=R;
   kEyes(b,.04,.2,.06,.04,0xff3a1a,false);b.position.y=1.6},
- shade(b){const m=makeWizard(0x2a1a48,0x6a4aa0,0xb07aff);scene.remove(m.g);m.g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;if(o.material.emissive)o.material.emissive.setHex(0x2a1050)}});
+ shade(b){const m=makeScientist(0x2a1a48,0x6a4aa0,0xb07aff);scene.remove(m.g);m.g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;if(o.material.emissive)o.material.emissive.setHex(0x2a1050)}});
   m.g.position.y=-1.5;b.add(m.g);b.position.y=1.5;b.userData.wiz=m},
  stormbird(b){const bd=new THREE.Mesh(KG.sph,kmat(0x2a3a6a));bd.scale.set(.42,.38,.9);b.add(bd);const hd=new THREE.Mesh(KG.sph,kmat(0x2a3a6a));hd.scale.setScalar(.3);hd.position.set(0,.18,.8);b.add(hd);
   const bk=new THREE.Mesh(KG.cone,kmat(0xffd84a,true));bk.scale.setScalar(.9);bk.rotation.x=Math.PI/2;bk.position.set(0,.15,1.15);b.add(bk);kEyes(hd,.05,.14,.2,.05,0xfff07a,false);
@@ -2279,7 +2307,7 @@ function survivalTick(dt){if(S.mode!=='world')return;const P=player;W.clock=(W.c
  if(!S.sandbox&&!(BW.on&&INV.mode==='creative'))W.food=Math.max(0,(W.food??80)-dt*.1);   // hunger: not in Creative
  const fed=W.food>70,hungry=W.food<25,starving=W.food<=0;
  let regen=(fed?1:0)+buffOn('regen');if(starving)regen=-.5;if(regen&&P.hp>0&&!S.over)P.hp=Math.max(Math.min(P.hp,1),Math.min(P.maxHp,P.hp+regen*dt));
- if(hungry&&!W.warnedH){W.warnedH=true;banner(zhT('Hungry','肚子餓了'),zhT('eat something: hold food in your hand and right-click (on a touch screen, tap Set): mana refills slowly','吃點東西：手上拿著食物按右鍵（觸控螢幕按「塑石」）：魔力回復變慢'),2600)}if(!hungry)W.warnedH=false;
+ if(hungry&&!W.warnedH){W.warnedH=true;banner(zhT('Hungry','肚子餓了'),zhT('eat something: hold food in your hand and right-click (on a touch screen, tap Set): energy refills slowly','吃點東西：手上拿著食物按右鍵（觸控螢幕按「放置」）：體力回復變慢'),2600)}if(!hungry)W.warnedH=false;
  survivalHud()}
 
 function survivalHud(){const el=$('#foodP');if(!el)return;const on=S.mode==='world';el.classList.toggle('hide',!on);if(!on)return;const zh=LANG==='zh',f=Math.round(W.food??80);
@@ -2859,7 +2887,7 @@ function openChar(){showMenu('mChar');drawChar()}
    and region, trees of the region on top. The world is cut into 16 x 16 chunks loaded around you.
    Everything is done by magic: Earthshaping (hold left) unbinds the block you aim at with a beam from your staff and
    draws it into your pack; Stoneshaping (right) sets a block from your pack where you aim. How hard a block you can
-   unbind depends on the focus you carry (37u-blockcraft.js: backpack, foci, recipes, rune table, alchemy furnace).
+   unbind depends on the focus you carry (37u-blockcraft.js: backpack, foci, recipes, crafting table, alchemy furnace).
    Only the blocks you change are saved, per world, with your pack and where you stand. */
 const VX={CS:16,Y0:-48,H:144,chunks:new Map(),meshes:new Map(),queue:[],R:6};
 const BK={AIR:0,GRASS:1,DIRT:2,STONE:3,COBBLE:4,SAND:5,SANDSTONE:6,SNOW:7,ICE:8,LOG:9,PLANKS:10,LEAVES:11,GLASS:12,BRICK:13,STONEBRICK:14,MOSSY:15,OBSIDIAN:16,BEDROCK:17,WATER:18,
@@ -2870,7 +2898,7 @@ const BDEF={1:['Grass','草地',0,1,2,.5],2:['Dirt','泥土',2,2,2,.45],3:['Ston
  13:['Brick','磚',16,16,16,1.6],14:['Stone brick','石磚',17,17,17,1.6],15:['Mossy stone','苔石',18,18,18,1.6],16:['Obsidian','黑曜石',19,19,19,6],17:['Bedrock','基岩',20,20,20,1e9],
  18:['Water','水',21,21,21,1e9],19:['Iron ore','鐵礦',22,22,22,2],20:['Gold ore','金礦',23,23,23,2.4],21:['Frost crystal ore','霜晶礦',24,24,24,2],22:['Ember ore','餘燼礦',25,25,25,2],
  23:['Spirit stone ore','靈石礦',26,26,26,2.4],24:['Pine needles','松針',27,27,27,.2],25:['Cactus','仙人掌',29,28,29,.5],
- 26:['Rune table','符文工作台',30,31,13,1.2],27:['Alchemy furnace','煉金爐',33,32,33,1.8],28:['Spirit lamp','靈光燈',34,34,34,.4],
+ 26:['Crafting table','工作台',30,31,13,1.2],27:['Alchemy furnace','煉金爐',33,32,33,1.8],28:['Spirit lamp','靈光燈',34,34,34,.4],
  29:['Spirit cage','生怪籠',35,35,35,3],30:['Old chest','古箱',37,36,37,.8],
  31:['Rune dust','靈石粉線',38,38,38,.1],32:['Lever','拉桿',39,39,39,.3],33:['Button','按鈕',40,40,40,.3],34:['Pressure plate','壓力板',41,41,41,.4],35:['Sensor stone','感應石',42,42,42,1],
  36:['Relay rune','中繼符',43,43,43,.3],37:['Inverter rune','反相符',44,44,44,.3],38:['Rune lamp','符文燈',45,45,45,.5],39:['Rune door','符文門',46,46,46,.8],40:['Piston stone','推石',47,47,47,1.2],41:['Dispenser','發射器',48,48,48,1.4],
@@ -2900,7 +2928,7 @@ const ATL=(()=>{const T=16,cv=document.createElement('canvas');cv.width=8*T;cv.h
  tile(21,(x,y,r)=>sh('#3a6ab8',(r-.5)*.15));const ore=(c)=>(x,y,r)=>{const s=((x*7+y*13)%11<2)&&r<.8;return s?sh(c,(r-.5)*.2):sh('#8a8a8a',(r-.5)*.3)};
  tile(22,ore('#d8a88a'));tile(23,ore('#ffd84a'));tile(24,ore('#8fe0ff'));tile(25,ore('#ff6a2a'));tile(26,ore('#c08aff'));tile(27,(x,y,r)=>r<.12?null:sh('#2a5a3a',(r-.5)*.4));
  tile(28,(x,y,r)=>sh(x%4===1?'#2a6a2a':'#3a8a3a',(r-.5)*.2));tile(29,(x,y,r)=>sh(Math.hypot(x-7.5,y-7.5)<5?'#4a9a4a':'#2a6a2a',(r-.5)*.15));
- // the rune table (top: a glowing circle on planks; side: planks with carved runes), the alchemy furnace, the spirit lamp
+ // the crafting table (top: a glowing circle on planks; side: planks with carved runes), the alchemy furnace, the spirit lamp
  tile(30,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);if(Math.abs(d-5.2)<.7||(Math.abs(d-2.4)<.5))return sh('#7ae8ff',(r-.5)*.2);return sh(y%4===3?'#7a5a30':'#b08a52',(r-.5)*.15)});
  tile(31,(x,y,r)=>{if(y<3)return sh('#8a6a40',(r-.5)*.2);if((y===8&&x>2&&x<13)||(x===5&&y>5&&y<11)||(x===10&&y>5&&y<11))return sh('#7ae8ff',(r-.5)*.2);return sh(y%4===3?'#6a4a28':'#9a7442',(r-.5)*.15)});
  tile(32,(x,y,r)=>{const m=x>3&&x<12&&y>6&&y<13;if(m)return sh(y>10?'#ffb03a':'#ff6a1a',(r-.5)*.4);return sh((y%5===4||x%8===7)?'#4a4a50':'#6e6e76',(r-.5)*.2)});
@@ -3068,7 +3096,7 @@ function bwEnter(world){if(!TEXPACK.inited){TEXPACK.inited=true;bwPackInit()}BW.
  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)meshChunk(chunkAt(Math.floor(sp.x/16)+i,Math.floor(sp.z/16)+j,true));
  player.pos.set(sp.x,sp.y!=null&&!isSolid(Math.floor(sp.x),Math.floor(sp.y+.5),Math.floor(sp.z))?sp.y:vxTop(sp.x,sp.z)+.05,sp.z);if(sv&&sv.yaw!=null)player.yaw=sv.yaw;
  player.vel.set(0,0,0);player.hp=player.maxHp;S.camSnap=true;BWS.dead=false;BWS.saveT=0;bwHud(true);bwSlot(0);
- const zh=LANG==='zh';banner(zh?'方塊世界 · '+MODE_NAME[mode][1]:'Block world · '+MODE_NAME[mode][0],zh?'按住左鍵：掘土術 · 右鍵：塑石術 · E：背包與製作':'hold left: Earthshaping · right: Stoneshaping · E: pack and crafting',3000)}
+ const zh=LANG==='zh';banner(zh?'方塊世界 · '+MODE_NAME[mode][1]:'Block world · '+MODE_NAME[mode][0],zh?'按住左鍵：挖掘 · 右鍵：放置 · E：背包與製作':'hold left: dig · right: place · E: pack and crafting',3000)}
 function bwExit(){bwSignClear();bwSave();bwHerdClear();bpStop();BW.on=false;circClear();for(const o of BWS.hidden)o.visible=true;BWS.hidden=[];UGF=null;for(const ms of VX.meshes.values())for(const m of ms)if(m){scene.remove(m);m.geometry.dispose()}
  VX.meshes.clear();VX.chunks.clear();BWE.clear();BW_HL.visible=false;bwFxHide();bwAnim(false);bwHud(false);if(S.panel==='bwInv'&&S.state==='panel')closePanel();BWS.world=null;propsFollow(player.pos.x,player.pos.z,true)}
 // from the main menu with no world chosen: a creative visit that is not saved
@@ -3111,14 +3139,14 @@ function bwTick(dt){if(!BW.on)return;if(S.mode!=='world'||S.state==='menu'){bwEx
   BWS.dig=Math.min(need,BWS.dig+dt);const prog=BWS.dig/need;bar.style.width=prog*100+'%';bar.parentNode.classList.remove('hide');
   if(weak&&BWS.warned!==key){BWS.warned=key;floatNum(new V3(a.x+.5,a.y+1.3,a.z+.5),zh?'需要'+BITEM[FOCUS_OF[need0]][1]+'才收得到':'needs a '+BITEM[FOCUS_OF[need0]][0]+' to keep it','word')}
   bwAnim(true);bwFxDig(a,prog,f.col,performance.now()/1000);if(Math.random()<dt*14)burst(new V3(a.x+.5,a.y+.5,a.z+.5).addScaledVector(new V3(...(a.face||[0,1,0])),.55),f.col,2,1.5,.4,1);
-  if(prog>=1){if(player.mana<cost){if(BWS.warned!==key+'m'){BWS.warned=key+'m';floatNum(new V3(a.x+.5,a.y+1.3,a.z+.5),zh?'法力不足':'not enough mana','word')}}
+  if(prog>=1){if(player.mana<cost){if(BWS.warned!==key+'m'){BWS.warned=key+'m';floatNum(new V3(a.x+.5,a.y+1.3,a.z+.5),zh?'體力不足':'not enough energy','word')}}
    else{player.mana-=cost;vset(a.x,a.y,a.z,BK.AIR);const c=new V3(a.x+.5,a.y+.5,a.z+.5);
     if(!cr&&!weak)bwDigDrops(a.b,f);
     if(!cr)W.food=Math.max(0,(W.food??80)-.3);
     if(!cr&&f.item&&bwWear(f.item)){f.item.d--;if(f.item.d<=0){invRemoveStack(f.item);banner(zh?BITEM[f.item.id][1]+'碎了':'Your '+BITEM[f.item.id][0]+' shatters','',1600);sfx('fizz',P,.8)}}
     burst(c,f.col,14,3.5,.55,1);debris(c,4,2.5);sfx('pop',c,.6);bwHud(true);BWS.dig=0;BWS.digAt=null}}}
  else{BWS.dig=0;BWS.digAt=null;if(!BWS.placing)bar.parentNode.classList.add('hide');bwFxHide();bwAnim(false)}
- // Stoneshaping: one block per press (held: one every 0.25 s); a rune table or furnace opens your pack instead
+ // Stoneshaping: one block per press (held: one every 0.25 s); a crafting table or furnace opens your pack instead
  BWS.placeT-=dt;if(!BWS.placing){BWU.eatT=0;BWU.id=null}
  if(BWS.placing&&act&&BWS.placeT<=0&&!(it&&BREED_FOOD_ANY(it))&&bwTalk()){BWS.placing=false;BWS.placeT=.4}
  else if(BWS.placing&&act&&bwUseItem(it,BWS.aim,dt)){}
@@ -3144,10 +3172,10 @@ function bwTick(dt){if(!BW.on)return;if(S.mode!=='world'||S.state==='menu'){bwEx
    Digging is Earthshaping, cast through a focus: bare-handed you unbind soft blocks only; a wood-heart focus reaches
    stone, stone-heart the common ores, iron-heart gold and spirit stone, spirit-stone obsidian. Each block costs a little
    mana and one point of the focus's durability. Recipes are a list, not a grid: pick one and press Make. Some need a
-   rune table or an alchemy furnace within 4 m. E opens the pack: drag stacks (or tap one, then tap where it goes). */
+   crafting table or an alchemy furnace within 4 m. E opens the pack: drag stacks (or tap one, then tap where it goes). */
 const MODE_NAME={survival:['Survival','生存'],creative:['Creative','創造'],hardcore:['Hardcore','Hardcore']};
 // items that are not blocks: [english, 中文, icon, stack size]
-const BITEM={staff:['Staff','法杖','staff',1],stick:['Stick','木棍','stick',64],
+const BITEM={staff:['Hand sprayer','手持噴霧器','staff',1],stick:['Stick','木棍','stick',64],
  raw_iron:['Raw iron','鐵礦石','nug:#d8a88a',64],raw_gold:['Raw gold','金礦石','nug:#ffd84a',64],iron:['Iron ingot','鐵錠','ingot:#dcdce6',64],gold:['Gold ingot','金錠','ingot:#ffd84a',64],
  frost:['Frost crystal','霜晶','gem:#8fe0ff',64],ember:['Ember shard','餘燼晶','gem:#ff6a2a',64],spirit:['Spirit stone','靈石','gem:#c08aff',64],
  soul:['Soul shard','魂晶','gem:#7af0e0',64],
@@ -3177,7 +3205,7 @@ const RECIPES=[
  ['rune',BK.WIND,2,[[BK.COBBLE,1],[BK.DUST,2],['silk',1]]],['rune',BK.BURST,1,[['firedust',4],[BK.SAND,4]]],['rune',BK.STICKY,1,[[BK.PISTON,1],['moss',1]]],
  ['furnace','iron',1,[['raw_iron',1]],6],['furnace','gold',1,[['raw_gold',1]],6],['furnace',BK.GLASS,1,[[BK.SAND,1]],4],['furnace',BK.STONE,1,[[BK.COBBLE,1]],4],
  ['furnace',BK.BRICK,2,[[BK.DIRT,2],[BK.SAND,1]],6],['furnace',BK.OBSIDIAN,1,[['ember',1],['frost',1]],12]];
-const STATION={hand:['By hand','手作'],table:['Rune table','符文工作台'],rune:['Rune circuits (at a rune table)','符文線路（在符文工作台）'],furnace:['Alchemy furnace','煉金爐']};
+const STATION={hand:['By hand','手作'],table:['Crafting table','工作台'],rune:['Rune circuits (at a crafting table)','符文線路（在工作台）'],furnace:['Alchemy furnace','煉金爐']};
 
 // -- the pack: 36 stacks; the first 9 are the hotbar
 const INV={s:Array(36).fill(null),mode:'survival',cheat:false,cur:null,tab:'craft',sel:null};
@@ -3206,7 +3234,7 @@ function make(r,times){const zh=LANG==='zh',cr=INV.mode==='creative';let made=0;
  if(!stationOk(r[0])){bwNote(zh?'要站在'+STATION[r[0]][1]+'旁邊（4 公尺內）':'stand within 4 m of a '+STATION[r[0]][0]);return}
  if(r[1]==='repair'){const f=INV.s.filter(s=>s&&FOCUS[s.id]&&s.d<FOCUS[s.id].dur).sort((a,b)=>a.d/FOCUS[a.id].dur-b.d/FOCUS[b.id].dur)[0];
   if(!f){bwNote(zh?'沒有磨損的焦點':'No worn focus to mend');return}if(!cr)invRemove('soul',2);f.d=Math.min(FOCUS[f.id].dur,f.d+Math.ceil(FOCUS[f.id].dur*.5));sfx('wardup',player.pos,.6);bwNote((zh?'修好了：':'Mended: ')+bwName(f.id)+' '+f.d+'/'+FOCUS[f.id].dur);drawBwInv();bwHud(true);return}
- for(let k=0;k<times;k++){if(!cr&&!canMake(r))break;const mp=cr?0:(r[4]||0);if(player.mana<mp){bwNote(zh?'法力不足，等一下再煉':'not enough mana: wait a moment');break}
+ for(let k=0;k<times;k++){if(!cr&&!canMake(r))break;const mp=cr?0:(r[4]||0);if(player.mana<mp){bwNote(zh?'體力不足，等一下再做':'not enough energy: wait a moment');break}
   if(!cr){player.mana-=mp;for(const [id,n] of r[3])invRemove(id,n)}if(invAdd(r[1],r[2])>0)break;made++}
  if(made){sfx(r[0]==='furnace'?'boom':'clink',player.pos,.5);bwNote((zh?'做好了：':'Made: ')+bwName(r[1])+' ×'+r[2]*made)}drawBwInv();bwHud(true)}
 
@@ -3215,7 +3243,11 @@ const ICONS=new Map();
 function itemIcon(id){let c=ICONS.get(id);if(c)return c;c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  if(id==='repair')return itemIcon('soul');if(typeof id==='number'){const t=BDEF[id][3];g.drawImage(ATL.hi.cv,(t%8)*72+4,(t>>3)*72+4,64,64,0,0,32,32)}
  else{const [kind,col]=(BITEM[id]?BITEM[id][2]:'?').split(':');g.lineCap='round';
-  if(kind==='staff'){g.strokeStyle='#8a5a2a';g.lineWidth=4;g.beginPath();g.moveTo(7,28);g.lineTo(23,9);g.stroke();g.fillStyle='#9fe8ff';g.beginPath();g.arc(24,8,5,0,7);g.fill()}
+  if(kind==='staff'){   // the hand sprayer: a green tank, a dark cap, a metal lance and a nozzle
+   g.strokeStyle='#b8bcc4';g.lineWidth=2;g.beginPath();g.moveTo(13,19);g.lineTo(26,6);g.stroke();
+   g.fillStyle='#2a2f36';g.beginPath();g.arc(26.5,5.5,2.2,0,7);g.fill();g.fillStyle='#cff0ff';g.fillRect(27,3,2,2);
+   g.save();g.translate(10,23);g.rotate(Math.PI/4);g.fillStyle='#7cc893';g.fillRect(-5,-7,10,14);g.fillStyle='#bfe8c8';g.fillRect(-3,-5,2,10);
+   g.fillStyle='#2a2f36';g.fillRect(-5.5,-9,11,3);g.restore()}
   else if(kind==='stick'){g.strokeStyle='#8a6438';g.lineWidth=4;g.beginPath();g.moveTo(8,26);g.lineTo(24,6);g.stroke()}
   else if(kind==='nug'){g.fillStyle='#7a7a7a';g.beginPath();g.arc(16,17,10,0,7);g.fill();g.fillStyle=col;for(const [x,y] of [[12,14],[19,19],[17,11],[11,21]])g.fillRect(x,y,4,4)}
   else if(kind==='ingot'){g.fillStyle=col;g.beginPath();g.moveTo(5,22);g.lineTo(11,12);g.lineTo(27,12);g.lineTo(27,22);g.closePath();g.fill();g.fillStyle='rgba(255,255,255,.5)';g.fillRect(11,13,14,2)}
@@ -3245,8 +3277,8 @@ function itemIcon(id){let c=ICONS.get(id);if(c)return c;c=document.createElement
   else{g.fillStyle='#fff';g.font='20px serif';g.fillText('?',10,22)}}
  ICONS.set(id,c);return c}
 function itemDesc(st){const et=(st.ench||st.fuse)?' · '+enchText(st):'';return itemDesc0(st)+et}
-function itemDesc0(st){const zh=LANG==='zh',id=st.id;if(id==='staff')return zh?'拿著時左鍵施法；換成別的東西時，左鍵是掘土術、右鍵是塑石術。':'Held: left casts spells. Holding anything else: left is Earthshaping, right is Stoneshaping.';
- if(FOCUS[id]){const f=FOCUS[id],can=Object.keys(BTIER).filter(b=>BTIER[b]===f.tier).map(b=>bwName(+b)).slice(0,4).join('、');return (zh?`掘土術的焦點：速度 ×${f.speed}，耐久 ${st.d}/${f.dur}。能收下 ${can} 和更軟的方塊。`:`A focus for Earthshaping: speed ×${f.speed}, durability ${st.d}/${f.dur}. Unbinds ${can} and anything softer.`)}
+function itemDesc0(st){const zh=LANG==='zh',id=st.id;if(id==='staff')return zh?'手持噴霧器：左鍵噴灑，右鍵舉起透明防護罩。換成別的東西時，左鍵挖掘、右鍵放置。':'Hand sprayer. Held: left sprays, right raises a clear shield. Holding anything else: left digs, right places.';
+ if(FOCUS[id]){const f=FOCUS[id],can=Object.keys(BTIER).filter(b=>BTIER[b]===f.tier).map(b=>bwName(+b)).slice(0,4).join('、');return (zh?`挖掘的焦點：速度 ×${f.speed}，耐久 ${st.d}/${f.dur}。能收下 ${can} 和更軟的方塊。`:`A focus for digging: speed ×${f.speed}, durability ${st.d}/${f.dur}. Unbinds ${can} and anything softer.`)}
  if(typeof id==='number'){const t=BTIER[id]||0;return (zh?`方塊 · 硬度 ${BDEF[id][5]}`:`Block · hardness ${BDEF[id][5]}`)+(t?(zh?` · 要收下它需要${BITEM[FOCUS_OF[t]][1]}`:` · needs a ${BITEM[FOCUS_OF[t]][0]} to keep`):(zh?' · 空手就能收下':' · bare hands can take it'))}
  if(FOODV[id])return (zh?`食物：飽足 +${FOODV[id][0]}%`:`Food: satiety +${FOODV[id][0]}%`)+(FOODV[id][1]?(zh?'，生吃可能中毒':', may poison you raw'):'')+(zh?'。拿著按住右鍵吃。':'. Hold right-click to eat.');
  {const p=potParse(id);if(p)return potKnown(id)?((zh?'藥水：':'Potion: ')+PEFF[p.e][zh?1:0]+(p.s2?' II':'')+(potSecs(p)?(zh?`，${potSecs(p)} 秒`:`, ${potSecs(p)} s`):'')+(p.sp?(zh?'。右鍵投擲。':'. Right-click to throw.'):(zh?'。按住右鍵喝。':'. Hold right-click to drink.'))):(zh?'還不知道是什麼藥水，喝喝看':'You do not know this potion yet: try it')}
@@ -3258,9 +3290,9 @@ function itemDesc0(st){const zh=LANG==='zh',id=st.id;if(id==='staff')return zh?'
 // -- what to do next, shown under the hotbar until you have a spirit-stone focus
 function bwGuide(){if(INV.mode==='creative')return '';const zh=LANG==='zh',has=id=>invCount(id)>0,any=ids=>ids.some(has);
  if((W.food??80)<25)return zh?'肚子餓了：拿著食物按住右鍵吃（挖草地會找到麥種，可以種田）':'Hungry: hold right-click with food to eat (digging grass finds seeds to farm)';
- if(!any([BK.LOG,BK.PLANKS,BK.TABLE,'f1','f2','f3','f4'])&&!nearStation(BK.TABLE))return zh?'下一步：對著樹按住左鍵，用掘土術收集原木':'Next: hold left on a tree to gather logs by Earthshaping';
- if(!has(BK.TABLE)&&!nearStation(BK.TABLE)&&!any(['f1','f2','f3','f4']))return zh?'下一步：按 E，把原木做成木板，再做符文工作台':'Next: press E, turn logs into planks, then make a rune table';
- if(!any(['f1','f2','f3','f4']))return nearStation(BK.TABLE)?(zh?'下一步：按 E 做木棍和木心焦點，就能收下石頭':'Next: press E, make sticks and a wood-heart focus so you can take stone'):(zh?'下一步：選工作台，右鍵把它放在地上':'Next: select the rune table and right-click to set it down');
+ if(!any([BK.LOG,BK.PLANKS,BK.TABLE,'f1','f2','f3','f4'])&&!nearStation(BK.TABLE))return zh?'下一步：對著樹按住左鍵，挖下原木':'Next: hold left on a tree to gather logs';
+ if(!has(BK.TABLE)&&!nearStation(BK.TABLE)&&!any(['f1','f2','f3','f4']))return zh?'下一步：按 E，把原木做成木板，再做工作台':'Next: press E, turn logs into planks, then make a crafting table';
+ if(!any(['f1','f2','f3','f4']))return nearStation(BK.TABLE)?(zh?'下一步：按 E 做木棍和木心焦點，就能收下石頭':'Next: press E, make sticks and a wood-heart focus so you can take stone'):(zh?'下一步：選工作台，右鍵把它放在地上':'Next: select the crafting table and right-click to set it down');
  if(!any(['f2','f3','f4']))return zh?'下一步：收集 3 塊圓石，做石心焦點，就能收下鐵礦':'Next: gather 3 cobblestone for a stone-heart focus, which takes iron ore';
  if(!has(BK.FURNACE)&&!nearStation(BK.FURNACE)&&!any(['f3','f4']))return zh?'下一步：用 8 塊圓石做煉金爐，把鐵礦石煉成鐵錠':'Next: 8 cobblestone make an alchemy furnace, to smelt raw iron into ingots';
  if(!any(['f3','f4']))return zh?'下一步：3 個鐵錠做鐵心焦點（地底深處有金礦和靈石）':'Next: 3 iron ingots make an iron-heart focus (gold and spirit stone lie deep)';
@@ -3275,7 +3307,7 @@ function bwHud(on){let h=$('#bwHot');if(!h){h=document.createElement('div');h.id
  for(let i=0;i<9;i++){const it=INV.s[i],s=document.createElement('div');s.className='bwSlot'+(i===BWS.slot?' on':'');const n=document.createElement('span');n.className='bwN';n.textContent=i+1;s.appendChild(n);
   if(it){s.appendChild(slotFace(it))}s.title=it?bwName(it.id):'';s.onclick=()=>bwSlot(i);h.appendChild(s)}
  const it=invHeld(),lab=document.createElement('div');lab.id='bwLab';const zh=LANG==='zh';
- lab.textContent=it?bwName(it.id)+(it.id==='staff'?(zh?'（施法）':' (spells)'):FOCUS[it.id]?(zh?'（掘土術焦點）':' (Earthshaping focus)'):''):(zh?'空手（掘土術）':'Empty hand (Earthshaping)');h.appendChild(lab);
+ lab.textContent=it?bwName(it.id)+(it.id==='staff'?(zh?'（噴灑）':' (spray)'):FOCUS[it.id]?(zh?'（挖掘焦點）':' (digging focus)'):''):(zh?'空手（挖掘）':'Empty hand (digging)');h.appendChild(lab);
  $('#bwGuide').textContent=bwGuide()}
 function slotFace(it){const f=document.createDocumentFragment();if(it.ench||it.fuse){const e=document.createElement('em');e.className='bwGlint';e.textContent='✦';f.appendChild(e)}const ic=itemIcon(it.id),c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(ic,0,0);f.appendChild(c);
  if(it.n>1){const q=document.createElement('b');q.className='bwQ';q.textContent=INV.mode==='creative'&&typeof it.id==='number'?'∞':it.n;f.appendChild(q)}
@@ -3329,7 +3361,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
   opt('potions',T('Potion effects','藥效'),[['show','Shown from the start','一開始就顯示'],['hide','Hidden until you try them (like Skyrim)','用過才知道（像上古卷軸 5）']]);
   opt('fuse',T('Fused charges','附靈'),[['uses','Wear out after some uses','有使用次數'],['forever','Last for good','永久']]);
   opt('jumps',T('Jumping','跳躍'),[['double','Double jump','二段跳'],['single','One jump (like Minecraft)','一段跳（像 Minecraft）'],['unlimited','Unlimited jumps','無限跳']]);
-  opt('furnace',T('Furnace','熔爐'),[['fuel','Burns fuel and smelts in its own slots, 10 s an item (like Minecraft)','燒燃料，在自己的格子裡慢慢燒，每樣 10 秒（像 Minecraft）'],['mana','Burns your mana and is done at once (the old way)','消耗法力，立刻完成（舊方式）']]);
+  opt('furnace',T('Furnace','熔爐'),[['fuel','Burns fuel and smelts in its own slots, 10 s an item (like Minecraft)','燒燃料，在自己的格子裡慢慢燒，每樣 10 秒（像 Minecraft）'],['mana','Uses your energy and is done at once (the old way)','消耗體力，立刻完成（舊方式）']]);
   opt('enchant',T('Enchanting','附魔'),[['xp','Costs levels and lapis lazuli (like Minecraft)','消耗等級和青金石（像 Minecraft）'],['soul','Costs soul shards (the old way)','消耗魂晶（舊方式）']]);
   opt('grief',T('Explosions','爆炸'),[['on','Break blocks (like Minecraft)','會炸壞方塊（像 Minecraft）'],['off','Leave the land whole','不破壞方塊']]);
   opt('style',T('Block look','方塊畫風'),[['classic','Classic: crisp 16-pixel tiles (like Minecraft)','經典：清晰的 16 像素方塊（像 Minecraft）'],['storybook','Storybook: painted, bevelled blocks','繪本：手繪感、帶倒角的方塊']]);
@@ -3339,7 +3371,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
    const b2=mk('button','bwiBtn',T('Load a pack…','載入材質包…'));b2.onclick=()=>fi.click();
    const b3=mk('button','bwiBtn',T('Back to the built-in','改回內建'));b3.onclick=bwPackReset;box.append(b1,' ',b2,' ',b3,fi);row.append(box);right.append(row)}
   right.append(mk('p','bwiTip',T('A texture pack is one image, 8 tiles across and 16 down, any tile size. Export the current one, repaint it in any paint program, and load it back; both block looks use it.','材質包是一張圖：8 格寬、16 格高，每格大小不限。先匯出目前的，用任何繪圖軟體重畫，再載入；兩種方塊畫風都會套用。')))}
- else if(INV.tab==='bp'){right.append(mk('p','bwiTip',T('Pick a plan: a see-through ghost follows your aim (R turns it), left-click sets it down, and Stoneshaping builds it from your pack. Right-click stops it.','選一張藍圖：半透明的投影會跟著你瞄準的位置（R 旋轉），左鍵放下後，塑石術會用背包裡的方塊自動蓋出來。右鍵停止。')));
+ else if(INV.tab==='bp'){right.append(mk('p','bwiTip',T('Pick a plan: a see-through ghost follows your aim (R turns it), left-click sets it down, and it is built block by block from your pack. Right-click stops it.','選一張藍圖：半透明的投影會跟著你瞄準的位置（R 旋轉），左鍵放下後，會用背包裡的方塊一塊塊自動蓋出來。右鍵停止。')));
   if(BWB.mode){const st=mk('button','bwiBtn',T('Stop the blueprint','停止目前的藍圖'));st.onclick=()=>{bpStop();drawBwInv()};right.append(st)}
   for(const [key,B] of Object.entries(BLUEPRINTS)){const row=mk('div','bwiRec');const out=mk('span','bwiOut');out.append(mk('b',null,B.n[zh?1:0]));const ins=mk('span','bwiIns');ins.append(mk('small',null,B.d[zh?1:0]));
    for(const [id,n] of Object.entries(bpNeeds(key))){const bid=+id,have=invCount(bid),c=mk('span','bwiIn'+(cr||have>=n?'':' miss'));const ic=document.createElement('canvas');ic.width=ic.height=32;ic.getContext('2d').drawImage(itemIcon(bid),0,0);c.append(ic,mk('small',null,(cr?'':have+'/')+n));c.title=bwName(bid);ins.append(c)}
@@ -3349,7 +3381,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
   for(const r of RECIPES.filter(r=>r[0]===w)){const can=cr||canMake(r),row=mk('div','bwiRec'+(can&&ok?'':' no'));
    const out=mk('span','bwiOut');out.append(itemIcon(r[1]).cloneNode());out.firstChild.getContext('2d').drawImage(itemIcon(r[1]),0,0);out.append(mk('b',null,bwName(r[1])+(r[2]>1?' ×'+r[2]:'')));
    const ins=mk('span','bwiIns');for(const [id,n] of r[3]){const have=invCount(id),c=mk('span','bwiIn'+(cr||have>=n?'':' miss'));const ic=document.createElement('canvas');ic.width=ic.height=32;ic.getContext('2d').drawImage(itemIcon(id),0,0);c.append(ic,mk('small',null,(cr?'':have+'/')+n));c.title=bwName(id);ins.append(c)}
-   if(r[4])ins.append(mk('small','bwiMp',r[4]+T(' mana',' 法力')));
+   if(r[4])ins.append(mk('small','bwiMp',r[4]+T(' energy',' 體力')));
    const b1=mk('button','bwiBtn',T('Make','製作'));b1.disabled=!(can&&ok);b1.onclick=()=>make(r,1);
    const b2=mk('button','bwiBtn',T('All','全部'));b2.disabled=!(can&&ok);b2.onclick=()=>make(r,64);
    row.append(out,ins,b1,b2);row.title=itemDesc({id:r[1],n:1,d:FOCUS[r[1]]?FOCUS[r[1]].dur:0});sec.append(row)}
@@ -3358,7 +3390,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  const gd=bwGuide();if(gd)el.append(mk('p','bwiGuide',gd))}
 // moving stacks: drag with mouse, pen or finger; or tap, then tap the target
 function bwMove(from,to){if(from===to)return;const zh=LANG==='zh';const a=INV.s[from];if(!a)return;
- if(to==='bin'){if(a.id==='staff'){bwNote(zh?'法杖不能丟':'You cannot throw away your staff');return}INV.s[from]=null;return}
+ if(to==='bin'){if(a.id==='staff'){bwNote(zh?'噴霧器不能丟':'You cannot throw away your sprayer');return}INV.s[from]=null;return}
  const b=INV.s[to];if(b&&b.id===a.id&&stackMax(a.id)>1){const k=Math.min(a.n,stackMax(a.id)-b.n);b.n+=k;a.n-=k;if(a.n<=0)INV.s[from]=null}else{INV.s[to]=a;INV.s[from]=b}}
 let bwDrag=null;
 BWI.addEventListener('pointerdown',e=>{if(e.button===2)return;const s=e.target.closest('.bwiSlot');if(!s||s.dataset.i==null||s.dataset.i==='bin')return;const i=skey(s.dataset.i);
@@ -3383,8 +3415,8 @@ function bwTouch(on){let t=$('#bwTouch');if(!on||!(TCH.active||matchMedia('(poin
  if(!t){t=document.createElement('div');t.id='bwTouch';const zh=LANG==='zh';
   const b=(txt,dn,up)=>{const e=document.createElement('button');e.textContent=txt;e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();dn()});e.addEventListener('pointerup',ev=>{ev.stopPropagation();up&&up()});e.addEventListener('pointercancel',()=>up&&up());t.appendChild(e)};
   b(zh?'背包':'Pack',()=>{if(S.state==='play')openPanel('bwInv')});
-  b(zh?'塑石':'Set',()=>{BWS.placing=true;BWS.placeT=0},()=>{BWS.placing=false});
-  b(zh?'掘土':'Dig',()=>{if(invHeld()&&invHeld().id==='staff')bwSlot(1);BWS.digging=true},()=>{BWS.digging=false});
+  b(zh?'放置':'Set',()=>{BWS.placing=true;BWS.placeT=0},()=>{BWS.placing=false});
+  b(zh?'挖掘':'Dig',()=>{if(invHeld()&&invHeld().id==='staff')bwSlot(1);BWS.digging=true},()=>{BWS.digging=false});
   document.body.appendChild(t)}
  t.classList.remove('hide')}
 /* ---------- the block world comes alive (stage M3) ----------
@@ -3395,7 +3427,7 @@ function bwTouch(on){let t=$('#bwTouch');if(!on||!(TCH.active||matchMedia('(poin
    any hour. They walk on the blocks, step up one block, are stopped by walls and steer round them. Ghouls burn only in
    sunlight: under a roof or underground they live on. Peaceful animals still roam the surface by day.
    Structures: dungeons (a mossy room deep in the rock with a spirit cage and old chests) and hamlet houses (planks,
-   log corners, glass windows, a lamp, a rune table, a chest) on flat meadow and pinewood ground.
+   log corners, glass windows, a lamp, a crafting table, a chest) on flat meadow and pinewood ground.
    A spirit cage keeps calling its monster while you are within 16 m and its room is dark; light a lamp beside it and it
    sleeps. So a dark room, a drop and a killing floor make a soul-shard farm. Monsters you defeat may leave soul shards
    (they repair foci and make lamps). */
@@ -3592,7 +3624,7 @@ const BLUEPRINTS={
   for(let z=-4;z<=4;z++)for(let x=-4;x<=4;x++){const r=Math.hypot(x,z);if(Math.abs(r-4)<.55)L.push([x,0,z,BK.STONEBRICK]);else if(Math.abs(r-2)<.5)L.push([x,0,z,BK.MOSSY])}
   for(const [x,z] of [[4,0],[-4,0],[0,4],[0,-4]])L.push([x,1,z,BK.LAMP]);L.push([0,0,0,BK.LAMP]);return L}},
  wall:{n:['Wall','城牆'],d:['9 long, two thick, four high, with battlements','長 9、厚 2、高 4，有城垛'],make(){const L=[];for(let x=-4;x<=4;x++){for(let y=0;y<4;y++)for(let z=0;z<2;z++)L.push([x,y,z,BK.COBBLE]);if(x%2===0)L.push([x,4,0,BK.STONEBRICK])}return L}},
- cottage:{n:['Cottage','小屋'],d:['7 × 7: plank walls, log corners, windows, door, roof, lamp and rune table','7 × 7：木板牆、原木柱、窗、門、屋頂、燈和工作台'],make(){const L=[];
+ cottage:{n:['Cottage','小屋'],d:['7 × 7: plank walls, log corners, windows, door, roof, lamp and crafting table','7 × 7：木板牆、原木柱、窗、門、屋頂、燈和工作台'],make(){const L=[];
   for(let z=-3;z<=3;z++)for(let x=-3;x<=3;x++){L.push([x,-1,z,BK.PLANKS]);const ex=Math.abs(x)===3,ez=Math.abs(z)===3;
    for(let y=0;y<4;y++){if(!(ex||ez)){L.push([x,y,z,0]);continue}let b=ex&&ez?BK.LOG:BK.PLANKS;if(y===1&&!(ex&&ez)&&(ex?Math.abs(z)===1:Math.abs(x)===1))b=BK.GLASS;if(z===-3&&x===0&&y<2)b=0;L.push([x,y,z,b])}
    L.push([x,4,z,BK.PLANKS]);if(Math.abs(x)<3&&Math.abs(z)<3)L.push([x,5,z,BK.PLANKS]);if(Math.abs(x)<2&&Math.abs(z)<2)L.push([x,6,z,BK.LOG])}
@@ -3736,7 +3768,7 @@ Object.assign(BITEM,{wheat_seed:['Wheat seeds','麥種','seed:#c8b060',64],herb_
 const FOODV={bread:[30],potato:[8],baked_potato:[25],meat:[12,.3],cooked_meat:[40],wheat:[4],herb:[3]};
 // potions: effect -> [english, 中文, colour, ingredient, kind, base strength]; kind: inst (instant), dur (lasting)
 const PEFF={heal:['Healing','治癒','#ff5a6a','antler','inst',50],harm:['Harming','傷害','#6a2a3a',null,'inst',30],regen:['Regeneration','再生','#ff9ad8','seedpod','dur',3],
- mana:['Mana','靈泉','#5ab8ff','icehorn','dur',60],swift:['Swiftness','迅捷','#9ae8ff','tfeather','dur',30],slow:['Slowness','緩慢','#5a6a8a',null,'dur',40],
+ mana:['Energy','體力','#5ab8ff','icehorn','dur',60],swift:['Swiftness','迅捷','#9ae8ff','tfeather','dur',30],slow:['Slowness','緩慢','#5a6a8a',null,'dur',40],
  strength:['Strength','力量','#e85a2a','fang','dur',30],weak:['Weakness','虛弱','#6a6a6a',null,'dur',30],resist:['Resistance','抗性','#c8a8ff','scale','dur',30],
  night:['Night vision','夜視','#3a5ae8','eyegem','dur',1],fall:['Slow falling','慢落','#f0f0ff','fur','dur',1],poison:['Poison','中毒','#5aa82a','venom','dur',2]};
 const PCORRUPT={heal:'harm',poison:'harm',swift:'slow',strength:'weak'};
@@ -3762,7 +3794,7 @@ function drawBrewTab(right,mk,T,zh,cr){const near=cr||nearStation(BK.BREW);
   '像 Minecraft 的釀造台：水瓶＋藥草＝藥基；藥基＋魔物素材＝藥水；再加靈石粉（延長）、磷光（加強）、屍苔（反轉）或火粉（投擲）。拿著玻璃瓶對水按右鍵裝水。')));
  right.append(mk('p','bwiTip',(near?T('Brewing cauldron nearby','煉藥鍋在旁邊'):T('Stand within 4 m of a brewing cauldron','要站在煉藥鍋旁邊（4 公尺內）'))+(cr?'':' · '+T('fuel: ','燃料：')+BWB2.fuel+T(' brews (+20 per ember shard)',' 次（每顆餘燼晶 +20）'))));
  const have=[...new Set(INV.s.filter(s=>s&&(s.id==='water'||s.id==='awkward'||potParse(s.id))).map(s=>s.id))];
- if(!have.length)right.append(mk('p','bwiTip',T('You hold no water bottles or potions yet. Make glass bottles at a rune table (3 glass → 3 bottles), then right-click water.','你還沒有水瓶或藥水。先在符文工作台用 3 塊玻璃做 3 個玻璃瓶，再拿著它對水按右鍵。')));
+ if(!have.length)right.append(mk('p','bwiTip',T('You hold no water bottles or potions yet. Make glass bottles at a crafting table (3 glass → 3 bottles), then right-click water.','你還沒有水瓶或藥水。先在工作台用 3 塊玻璃做 3 個玻璃瓶，再拿著它對水按右鍵。')));
  const icon=id=>{const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(itemIcon(id),0,0);return c};
  for(const inp of have)for(const [ing,res] of brewSteps(inp)){const can=cr||(invCount(ing)>0&&invCount(inp)>0),row=mk('div','bwiRec'+(can&&near?'':' no'));
   const a=mk('span','bwiOut');a.append(icon(inp),mk('b',null,bwName(inp)));const b=mk('span','bwiIns');const ic=mk('span','bwiIn'+(cr||invCount(ing)?'':' miss'));ic.append(icon(ing),mk('small',null,'+ '+bwName(ing)+(cr?'':' ('+invCount(ing)+')')));
@@ -3823,7 +3855,7 @@ function bwEffTick(dt){const P=player,T=W.clock||0;BW_NV.value+=((bwEffOn('night
 function bwEffHud(){let el=$('#bwEff');if(!el){el=document.createElement('div');el.id='bwEff';document.body.appendChild(el)}el.classList.toggle('hide',!BW.on);if(!BW.on)return;
  const T=W.clock||0,zh=LANG==='zh',parts=[];
  for(const [k,e] of BWEF)if(e.until>T)parts.push(PEFF[k][zh?1:0]+' '+Math.ceil(e.until-T)+'s');
- {const gp=INV.mode==='creative'?0:bwGuardPct();if(gp>0)parts.push((zh?'法袍護身 ':'Robes guard ')+Math.round(gp*100)+'%')}
+ {const gp=INV.mode==='creative'?0:bwGuardPct();if(gp>0)parts.push((zh?'外套護身 ':'Coats guard ')+Math.round(gp*100)+'%')}
  for(const b of W.buffs||[])if(b.pot&&b.until>T){const e={regen:'regen',mana:'mana',speed:'swift',pow:'strength',skin:'resist'}[b.k];parts.push(PEFF[e][zh?1:0]+' '+Math.ceil(b.until-T)+'s')}
  const f=Math.round(W.food??80);const food=INV.mode==='creative'?'':(zh?'飽足 ':'Satiety ')+f+'%'+(f<25?(zh?'（餓了）':' (hungry)'):'');
  const t=[food,...parts].filter(Boolean).join(' · ');if(el.textContent!==t){el.textContent=t;el.className=f<25&&INV.mode!=='creative'?'low':''}}
@@ -4256,7 +4288,7 @@ const skey=v=>/^\d+$/.test(v)?+v:v;
 function slotOk(to,a){if(to==='out'||to==='fo')return false;if(to==='ff'&&!FUEL[a.id]){bwNote(LANG==='zh'?'這不能當燃料':'That will not burn');return false}if(typeof to!=='number'&&a.id==='staff')return false;return true}
 function bwSlotEl(k){const it=sget(k),s=document.createElement('div');s.className='bwiSlot'+(INV.sel===k?' sel':'');s.dataset.i=k;if(it)s.append(slotFace(it));return s}
 bwMove=function(from,to){if(from===to)return;const zh=LANG==='zh';const a=sget(from);if(!a)return;
- if(to==='bin'){if(a.id==='staff'){bwNote(zh?'法杖不能丟':'You cannot throw away your staff');return}sset(from,null);return}
+ if(to==='bin'){if(a.id==='staff'){bwNote(zh?'噴霧器不能丟':'You cannot throw away your sprayer');return}sset(from,null);return}
  if(!slotOk(to,a))return;const b=sget(to);if(b&&b.id===a.id&&stackMax(a.id)>1){const k=Math.min(a.n,stackMax(a.id)-b.n);b.n+=k;a.n-=k;if(a.n<=0)sset(from,null)}
  else{if(b&&!slotOk(from,b))return;sset(to,a);sset(from,b)}};
 function bwMoveOne(from,to){const a=sget(from);if(!a||to==='bin'||!slotOk(to,a))return;const b=sget(to);if(b&&(b.id!==a.id||b.n>=stackMax(a.id)))return;
@@ -4405,8 +4437,8 @@ function bwStream(pcx,pcz,R,t0){if(STREAM.R!==R){STREAM.R=R;STREAM.order=[];for(
   let miss=null;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])if(!VX.chunks.get(ckey(cx+dx,cz+dz))){miss=[cx+dx,cz+dz];break}
   if(miss){chunkAt(miss[0],miss[1],true);did++;continue}
   meshChunk(c);did++}}
-/* ---------- robes (stage M6d) ----------
-   A wizard's answer to armour. Three pieces (hood, robe, boots) in three weaves, made at a rune table:
+/* ---------- coats (stage M6d; the ids still say hood and robe so old saves load) ----------
+   Armour as clothing. Three pieces (cap, coat, boots; ids hood, robe, boot) in three weaves, made at a crafting table:
    - Silk (spider silk): hood 5, robe 8, boots 4 silk.                       Guards 1 / 3 / 1.
    - Iron-woven (silk with iron thread): the silk piece plus 3 / 5 / 2 iron.  Guards 2 / 5 / 2.
    - Spirit-woven (iron-woven plus spirit stones and gold).                   Guards 3 / 7 / 3.
@@ -4419,7 +4451,7 @@ const ROBE={hood1:{s:'hood',t:1,g:1,dur:120},robe1:{s:'robe',t:1,g:3,dur:160},bo
  hood2:{s:'hood',t:2,g:2,dur:260},robe2:{s:'robe',t:2,g:5,dur:340},boot2:{s:'boot',t:2,g:2,dur:240},
  hood3:{s:'hood',t:3,g:3,dur:520},robe3:{s:'robe',t:3,g:7,dur:680},boot3:{s:'boot',t:3,g:3,dur:480}};
 const RCOL=['','#d8d0e0','#8a8a9a','#7ae8ff'];
-for(const [id,r] of Object.entries(ROBE)){const w=['','Silk','Iron-woven','Spirit-woven'][r.t],wz=['','絲織','鐵織','靈織'][r.t],p={hood:['hood','兜帽'],robe:['robe','法袍'],boot:['boots','長靴']}[r.s];
+for(const [id,r] of Object.entries(ROBE)){const w=['','Silk','Iron-woven','Spirit-woven'][r.t],wz=['','絲織','鐵織','靈織'][r.t],p={hood:['cap','帽子'],robe:['coat','外套'],boot:['boots','長靴']}[r.s];
  BITEM[id]=[`${w} ${p[0]}`,wz+p[1],r.s+':'+RCOL[r.t],1]}
 RECIPES.push(['table','hood1',1,[['silk',5]]],['table','robe1',1,[['silk',8]]],['table','boot1',1,[['silk',4]]],
  ['table','hood2',1,[['hood1',1],['iron',3]]],['table','robe2',1,[['robe1',1],['iron',5]]],['table','boot2',1,[['boot1',1],['iron',2]]],
@@ -4466,7 +4498,7 @@ BDEF[BK.CHEST][0]='Chest';BDEF[BK.CHEST][1]='箱子';BDROP[BK.CHEST]=BK.CHEST;
 Object.assign(BITEM,{diamond:['Diamond','鑽石','gem:#6af0e8',64],fd:['Diamond-heart focus','鑽石焦點','focus:#7af4ee',1]});
 FOCUS.fd={tier:4,speed:8,dur:1561,col:0x8af8f0};
 Object.assign(ROBE,{hood4:{s:'hood',t:4,g:3,dur:720},robe4:{s:'robe',t:4,g:8,dur:960},boot4:{s:'boot',t:4,g:3,dur:640}});RCOL[4]='#6af0e8';
-for(const id of ['hood4','robe4','boot4']){const r=ROBE[id],p={hood:['hood','兜帽'],robe:['robe','法袍'],boot:['boots','長靴']}[r.s];BITEM[id]=['Diamond-woven '+p[0],'鑽織'+p[1],r.s+':'+RCOL[4],1]}
+for(const id of ['hood4','robe4','boot4']){const r=ROBE[id],p={hood:['cap','帽子'],robe:['coat','外套'],boot:['boots','長靴']}[r.s];BITEM[id]=['Diamond-woven '+p[0],'鑽織'+p[1],r.s+':'+RCOL[4],1]}
 RECIPES.push(['table',BK.CHEST,1,[[BK.PLANKS,8]]],['table','fd',1,[['diamond',3],['stick',2]]],
  ['table','hood4',1,[['hood3',1],['diamond',5]]],['table','robe4',1,[['robe3',1],['diamond',8]]],['table','boot4',1,[['boot3',1],['diamond',4]]]);
 SHAPEDEF.push([BK.CHEST,['PPP','P P','PPP'],{P:BK.PLANKS}],['fd',['XXX',' S ',' S '],{X:'diamond',S:'stick'}]);SHAPE=null;
@@ -4789,7 +4821,7 @@ function bwPackLoad(file){const r=new FileReader();r.onload=()=>{const im=new Im
   try{localStorage.setItem('hw-texpack',cv.toDataURL('image/png'))}catch(e){bwNote(LANG==='zh'?'材質包太大，只在這次使用（沒有存起來）':'The pack is too big to keep; it is used for this visit only')}
   bwAtlasApply();bwNote(LANG==='zh'?`已載入材質包（每格 ${T} 像素）`:`Texture pack loaded (${T}-pixel tiles)`)};im.src=r.result};r.readAsDataURL(file)}
 function bwPackReset(){TEXPACK.img=null;try{localStorage.removeItem('hw-texpack')}catch(e){}bwAtlasApply()}
-function bwPackExport(){const {src}=bwPackSource(),a=document.createElement('a');a.download='hedge-wizards-texture-pack.png';a.href=src.toDataURL('image/png');a.click()}
+function bwPackExport(){const {src}=bwPackSource(),a=document.createElement('a');a.download='phytopia-texture-pack.png';a.href=src.toDataURL('image/png');a.click()}
 function bwPackInit(){try{const d=localStorage.getItem('hw-texpack');if(d){const im=new Image();im.onload=()=>{const T=im.width/8;TEXPACK.img=packFull(im,T);TEXPACK.T=T;bwAtlasApply()};im.src=d}}catch(e){}bwAtlasApply()}
 // the jump rule (Preferences): double by default, one jump like Minecraft, or as many as you like
 {const _j=jump;jump=function(F){if(BW.on&&F&&F.isP){if(BWP.jumps==='single'&&!F.onGround)return;if(BWP.jumps==='unlimited'){const o=OPT.jumps;OPT.jumps=true;_j(F);OPT.jumps=o;return}}return _j(F)}}
@@ -5089,7 +5121,7 @@ function petUse(c,it){const zh=LANG==='zh',cr=INV.mode==='creative',id=it&&it.id
 {const _ld=bwM11Load;bwM11Load=function(sv){_ld(sv);for(const c of KEEP.list){if(c.leashLine)scene.remove(c.leashLine);if(!c.dead)killKin(c,true)}KEEP.list=[];RIDE.h=null;KEEP.pend=sv&&Array.isArray(sv.kept)?sv.kept.slice(0,80):[]}}
 {const _t=bwM11Tick;bwM11Tick=function(dt){_t(dt);rideTick(dt);leashTick(dt);KEEP.t=(KEEP.t||0)-dt;if(KEEP.t<=0){KEEP.t=1;keepTick()}}}
 /* ---------- the census stone and herds that belong to the land (stage M5g) ----------
-   - Census stone (rune table: a sensor stone and two soul shards): counts the monsters within 8 m and powers its
+   - Census stone (crafting table: a sensor stone and two soul shards): counts the monsters within 8 m and powers its
      circuit while there are at least as many as it is set to. Right-click it to set the number (1–10, starts at 3).
      Made for monster farms: let them gather, then fire burst runes or pistons when enough have come.
    - Herds (from the day-1 research notes, as in Minecraft): animals are no longer conjured round you as you walk; about
@@ -5672,7 +5704,7 @@ async function mapImport(file){const zh=LANG==='zh',note=$('#slotNote');try{cons
   else{const w={level:L.level,regions:{over:{},nether:{}}};for(const [k,r] of regs){const [dim,rk]=k.split('|');w.regions[dim][rk]=r}localStorage.setItem('hw-bw:'+s.id,JSON.stringify(rgJoin(w)))}
   if(fz.has('journey.json'))try{localStorage.setItem(slotKey(s),fz.get('journey.json'))}catch(e){}
   WSLOT.list.push(s);slotsSave();drawSlots();const n2=$('#slotNote');if(n2)n2.textContent=(zh?'已匯入地圖：':'Map imported: ')+s.name}
- catch(e){if(note)note.textContent=zh?'這不是 Hedge Wizards 的地圖檔。':'That is not a Hedge Wizards map file.'}}
+ catch(e){if(note)note.textContent=zh?'這不是 Phytopia 的地圖檔。':'That is not a Phytopia map file.'}}
 // the world list gains Export map on each world and Import map at the bottom (in the block world's list)
 {const _ds=drawSlots;drawSlots=function(){_ds();if(!WSLOT.blocks)return;const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=SLOT_UI;
  const rows=[...el.querySelectorAll('.slotRow')],list=[...WSLOT.list].sort((a,b)=>(b.played||0)-(a.played||0));
@@ -5708,7 +5740,7 @@ Object.assign(BITEM,{nether_wart:['Nether wart','地獄疙瘩','pod:#a8242a',64]
  nether_brick:['Nether brick','地獄磚頭','ingot:#5a2a2a',64],fn:['Netherite-heart focus','獄髓焦點','focus:#5a4a4a',1],sw5:['Netherite sword','獄髓劍','fang:#4a4040',1]});
 FOCUS.fn={tier:5,speed:9,dur:2031,col:0x6a5a5a};SWORD.sw5={dmg:20,dur:2031};GEARD.sw5=2031;
 Object.assign(ROBE,{hood5:{s:'hood',t:5,g:3,dur:900},robe5:{s:'robe',t:5,g:8,dur:1200},boot5:{s:'boot',t:5,g:3,dur:800}});RCOL[5]='#4a4040';
-for(const id of ['hood5','robe5','boot5']){const r=ROBE[id],p={hood:['hood','兜帽'],robe:['robe','法袍'],boot:['boots','長靴']}[r.s];BITEM[id]=['Netherite-woven '+p[0],'獄髓織'+p[1],r.s+':'+RCOL[5],1]}
+for(const id of ['hood5','robe5','boot5']){const r=ROBE[id],p={hood:['cap','帽子'],robe:['coat','外套'],boot:['boots','長靴']}[r.s];BITEM[id]=['Netherite-woven '+p[0],'獄髓織'+p[1],r.s+':'+RCOL[5],1]}
 Object.assign(WOODEQ,{181:BK.PLANKS,182:BK.PLANKS,184:BK.COBBLE});
 RECIPES.push(['hand',BK.CPLANKS,4,[[BK.CSTEM,1]]],['hand',BK.WPLANKS,4,[[BK.WSTEM,1]]],['hand','gold',1,[['gold_nugget',9]]],['hand','gold_nugget',9,[['gold',1]]],
  ['furnace','netherite_scrap',1,[[BK.DEBRIS,1]]],['furnace','nether_brick',1,[[BK.NETHERRACK,1]]],['hand',BK.NBRICKS,1,[['nether_brick',4]]],['table','netherite',1,[['netherite_scrap',4],['gold',4]]],
@@ -6115,7 +6147,7 @@ function drawClinicTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk(
  const sick=[...HH.inf.values()].filter(v=>v.ph===1).length;
  p(T('Healthy plants harvested: ','收成的健康植株：')+HH.st.healthy+T(' · sick or dead plants cut: ',' · 割掉的病株或枯株：')+HH.st.sick+T(' · fungicide sprays: ',' · 噴藥次數：')+HH.st.sprays+T(' · sick plants near you now: ',' · 你附近現在的病株：')+sick+(HH.dirty>0?T(' · your hands carry bacteria',' · 你手上有細菌'):''));
  const g=seasonGrade(HH.st);p(zh?g.zh:g.en,'bwiGuide');
- p(near?T('A lab bench is nearby.','實驗桌在旁邊。'):T('Stand within 4 m of a lab bench to run tests. Make one at a rune table: 4 planks and a glass bottle.','要站在實驗桌旁邊（4 公尺內）才能做實驗。可以在符文工作台用 4 塊木板和 1 個玻璃瓶做一張。'));
+ p(near?T('A lab bench is nearby.','實驗桌在旁邊。'):T('Stand within 4 m of a lab bench to run tests. Make one at a crafting table: 4 planks and a glass bottle.','要站在實驗桌旁邊（4 公尺內）才能做實驗。可以在工作台用 4 塊木板和 1 個玻璃瓶做一張。'));
  // diagnose samples
  h(T('Diagnose a sample','診斷樣本'));
  const ds=DISEASE_ORDER.filter(d=>cr||invCount(hhSample(d))>0);
