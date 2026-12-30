@@ -1,0 +1,16 @@
+<!-- Phytopia: the settings to add to the app's Info tab in Xcode (Target > Info).
+     Most are set by ticking boxes in the target's General tab; these are the ones that matter. -->
+<dict>
+  <!-- Landscape only, on iPad both ways round -->
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+  <!-- Full screen: no status bar over the game -->
+  <key>UIStatusBarHidden</key><true/>
+  <key>UIViewControllerBasedStatusBarAppearance</key><false/>
+  <!-- The game is one window and is not meant to share the screen -->
+  <key>UIRequiresFullScreen</key><true/>
+  <!-- It never uses the network, so there is nothing to allow -->
+</dict>

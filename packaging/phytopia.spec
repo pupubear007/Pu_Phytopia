@@ -12,6 +12,10 @@ GAME = "phytopia/game"   # inside the app the server finds the game here (app/ph
 
 # The game itself: the page, its scripts and assets, and three.js (tools/fetch_three.sh) so it runs offline.
 datas = [(str(ROOT / "index.html"), GAME)]
+if (ROOT / "manifest.webmanifest").is_file():
+    datas += [(str(ROOT / "manifest.webmanifest"), GAME)]
+if (ROOT / "assets" / "icons").is_dir():
+    datas += [(str(f), f"{GAME}/assets/icons") for f in sorted((ROOT / "assets" / "icons").iterdir()) if f.is_file()]
 datas += [(str(f), f"{GAME}/src") for f in sorted((ROOT / "src").glob("*.js"))]
 datas += [(str(f), f"{GAME}/assets") for f in sorted((ROOT / "assets").iterdir()) if f.is_file()]
 THREE = ROOT / "vendor" / "three"
