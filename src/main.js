@@ -27,6 +27,7 @@ import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHEC
 import {CAREERS} from './careers.js';
 import {NCLB_RACES,nclbLesion,nclbLoss,glsRisk,seedLot,MI1,miEggShare,miSay,fusResult,GRAFT as HEAL,graftTake,tr4Entry,tr4Destroy} from './crops.js';
 import {ROLES,ROBOTS,SCOUT_SERVICE,scoutCost,JOBS,canDo,weekCost,weederBreakEven,WEEDER_NOTE,labourAgainstBudget} from './crew.js';
+import {VEG01,waterFilm,chamberDisease,LIGHTS,canSeeSymptoms,diagnoseTime,hypobaricResult,germinate,washOut,lightGap,PLACES} from './space.js';
 import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS,selectGain as ftSelectGain,chooseWays as ftWays,pooled as ftPooled,TW as FT_TW,twGrade as ftTwGrade,twDiscount as ftTwDisc,STAND as FT_STAND,SEED_TREAT as FT_TREAT,NEIGH as FT_NEIGH,PLANT as FT_PLANT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
@@ -6701,6 +6702,8 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
  if(!G.up){p(T('No greenhouse yet. The builder in the hamlet sells the frame and the glazing, and then each piece of equipment separately.','還沒有溫室。村裡的建材商賣骨架和覆蓋材，設備則是一件一件分開賣。'));
   hhRow(box,mk,T('Put up the frame','搭起骨架'),T('needs the frame and glazing, and you have to be at the bench','需要骨架與覆蓋材，而且要在實驗桌旁'),
    [[T('Build','搭建'),near&&invCount('ghframe')>0,()=>hhGhBuild()]]);
+  // the two closed facilities stand on their own, so they show whether or not the greenhouse is up
+  hhOrbitSection(box,mk,T,near);hhMarsSection(box,mk,T,near);
   hhExplain(box,mk,T('What a greenhouse is for','溫室是做什麼的'),[
    T('It is not warmth. It is control: you decide the temperature, the humidity, the light and when the water goes on, which means you can raise a crop out of season, protect something valuable, and keep a clean plant clean. And because you set the weather, whatever you set favours something.','重點不是保暖，是控制：溫度、濕度、光照和給水時間都由你決定，所以你可以在非產季栽培、保護珍貴的材料、讓乾淨的植株維持乾淨。而既然天氣是你設的，你設出來的條件就一定會偏袒某些東西。'),
    T('What it favours, if you let it, is Botrytis, the grey mould that grows on dead and damaged tissue in still, saturated air, and thrips and whitefly, which breed faster indoors than anything outside can eat them.','如果你放著不管，它偏袒的就是灰黴病——在靜止、飽和的空氣裡長在死組織和受傷組織上的灰色黴——以及薊馬和粉蝨，牠們在室內繁殖的速度比外面任何天敵能吃掉的還快。')]);
@@ -6759,6 +6762,8 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
    T('Rutgers Cooperative Extension gives a starting threshold of 15 adults a card a week for one card to a thousand square feet, and says plainly that the figure is arbitrary: under 10 on a sensitive crop, 18 to 30 on a moderately sensitive one, 40 or more on a poinsettia once its leaves have matured, 2 while predatory mites are being released, and 1 where a tospovirus is about, because there every thrips is carrying a virus from plant to plant.','羅格斯大學推廣部給的起始閾值是每千平方英尺一張板、每週 15 隻成蟲，而且明講這個數字是任意訂的：敏感作物低於 10 隻，中度敏感的 18 到 30 隻，聖誕紅葉片成熟後 40 隻以上，釋放捕食蟎期間 2 隻，而有番茄斑萎病毒類存在時是 1 隻，因為那時每一隻薊馬都在把病毒從一株帶到另一株。'),
    T('A screen on the vents stops what is trying to get in and does nothing about what is already inside, and a mesh fine enough for thrips cuts the airflow badly, so the vents have to be made bigger to match.','通風口的防蟲網擋的是想進來的，對已經在裡面的沒有作用；而細到能擋薊馬的網目會嚴重阻礙氣流，所以通風口必須相應加大。')]);});
  hhTomatoSection(box,mk,T,near);
+ hhOrbitSection(box,mk,T,near);
+ hhMarsSection(box,mk,T,near);
 }
 function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic'),F=hhFld();right.append(box);
  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
@@ -6887,9 +6892,10 @@ function hhCrFresh(){return {
  ban:{n:0,source:'suckers',wash:false,bath:false,brush:false,tools:false,gate:false,hit:0,lost:0,season:0}}}
 /* A save from before these crops has no cr at all, and one from a half-built version may be missing a part of it,
    so each part is filled from the fresh defaults and whatever the save holds wins. */
-const hhCr=()=>{const f=hhCrFresh();if(!HH.cr)HH.cr=f;
- else for(const k of Object.keys(f))HH.cr[k]={...f[k],...(HH.cr[k]&&typeof HH.cr[k]==='object'?HH.cr[k]:{})};
- return HH.cr};
+const hhFill=(into,from)=>{for(const k of Object.keys(from)){
+ if(into[k]===undefined||into[k]===null||typeof into[k]!==typeof from[k])into[k]=from[k];
+ else if(from[k]&&typeof from[k]==='object'&&!Array.isArray(from[k]))hhFill(into[k],from[k])}return into};
+const hhCr=()=>{const f=hhCrFresh();if(!HH.cr||typeof HH.cr!=='object')HH.cr=f;else hhFill(HH.cr,f);return HH.cr};
 
 /* -- maize. The hybrids are the game's own, each built to show one thing: a single Ht gene, a pair of them, a
    hybrid with no gene but good partial resistance, and one with neither. */
@@ -7054,8 +7060,7 @@ function hhBananaSection(outer,mk,T,near){const C=hhCr();
    of it is wrong. The wages are real, so the bill is a real bill, and it goes in the same ledger as everything
    else on the farm. */
 function hhCrewFresh(){return {hand:0,leadhand:0,tech:0,scientist:0,hours:40,robots:{},job:'diagnose',who:'hand',scout:false,weeks:0,paid:0}}
-const hhCrew=()=>{const C=hhCr();if(!C.crew||typeof C.crew!=='object')C.crew=hhCrewFresh();
- else C.crew={...hhCrewFresh(),...C.crew,robots:C.crew.robots&&typeof C.crew.robots==='object'?C.crew.robots:{}};
+const hhCrew=()=>{const C=hhCr();if(!C.crew||typeof C.crew!=='object')C.crew=hhCrewFresh();else hhFill(C.crew,hhCrewFresh());
  return C.crew};
 const hhCrewOf=W=>({hand:W.hand,leadhand:W.leadhand,tech:W.tech,scientist:W.scientist});
 function hhHire(role,by){const W=hhCrew();if(!ROLES[role])return;
@@ -7121,6 +7126,91 @@ function hhCrewSection(outer,mk,T,near){const W=hhCrew(),F=hhFld();
    T('Those numbers say what an hour costs. They do not say what you are buying, and that is the thing worth learning here. The same hour from four people is four different things: a count, a count with a pair of eyes attached, a correct test, and a question worth asking. A field walked by someone who cannot name what they are seeing is still worth walking, because they will tell you the corner looked wrong and you will go and look. A test run by someone who did not choose it is still a correct test of the wrong thing.','這些數字說的是一小時要多少錢。它們沒有說你買到什麼，而那才是這裡值得學的事。同樣一小時，四種人給你的是四種東西：一個數字；一個數字加上一雙眼睛；一次正確的檢測；以及一個值得問的問題。一個叫不出自己看到什麼的人去走田，還是值得走，因為他會告訴你那個角落看起來怪怪的，而你會自己去看。一次由沒有選題的人做的檢測，仍然是一次對錯誤問題的正確檢測。'),
    T('A robot is the far end of that: it counts every row every week and never tires, and it walks straight past the one thing nobody thought to program. The published trials of automated weeders in lettuce measured what could be measured, that the machines took out about twice the weeds of standard cultivation in the band along the seedline and cut the hand weeding that followed by about four hours an acre, and said plainly that whether this pays for the machine is still an open question. So the breakeven above is your own arithmetic on your own acres and wage, not a published result.','機器人是這條線的另一端：每一行、每一週都數，而且不會累；同時它會直接走過沒有人想到要寫進去的那一件事。萵苣田裡自動除草機的公開試驗量了量得出來的部分——機器在播種行帶狀區裡除掉的雜草大約是一般中耕機的兩倍，後續人工除草每英畝少掉約四小時——並且明說這樣划不划得來仍是未定的問題。所以上面那個損益平衡是用你自己的英畝數和工資算的，不是已發表的結論。'),
    T('And the shape of the arithmetic is one you have already met: a hire is paid by the hour and a machine is capital, so the crossover depends on the acres and the hours, exactly as it did when you decided whether to buy the combine or hire the job done. The budget\'s labour line is the yardstick to hold your crew against, and being above it is a decision rather than a mistake: the average farm in that budget has no laboratory in it.','而這個算式的形狀你已經見過：雇人按小時付，機器是資本，所以交叉點取決於英畝數和時數，和你當初決定要買聯合收穫機還是請人代耕時完全一樣。預算表上的人工那一行是衡量你人力的尺，而高於它是一個選擇，不是錯誤：那份預算裡的平均農場，沒有一間實驗室。')]);})}
+
+/* ───────────────────────── two places where the ordinary answers are gone ─────────────────────────
+   The orbital plant chamber and the Mars analogue greenhouse, which is how this research is actually done on
+   the ground before anything flies. The rules and their sources are in space.js. Both sit in the greenhouse
+   tab, because everything in that tab is growing under cover, and neither adds a tab of its own. */
+function hhSpFresh(){return {orb:{up:false,fan:true,rh:85,days:0,light:'grow',lab:false,stressed:false,sick:false,found:null},
+ mars:{up:false,kPa:101,o2:21,days:7,perchlorate:1,washes:0,amended:false,crop:'bean',sown:null,lamps:0.5}}}
+const hhSp=()=>{const C=hhCr(),f=hhSpFresh();if(!C.sp||typeof C.sp!=='object')C.sp=f;else hhFill(C.sp,f);return C.sp};
+const SP_BUILD={orb:{en:'Orbital plant chamber',zh:'軌道植物艙',price:2400},mars:{en:'Mars analogue greenhouse',zh:'火星模擬溫室',price:3100}};
+function hhSpBuild(which){const S=hhSp(),B=SP_BUILD[which];if(S[which].up)return;
+ if(B.price>(BWS.money|0)){bwNote(hhT('Not enough to build that.','錢不夠蓋。'));return}
+ hhLedger({en:'Built the '+B.en,zh:'蓋了'+B.zh},B.price);S[which].up=true;bwSave();drawBwInv()}
+function hhOrbRun(){const O=hhSp().orb;if(!O.up)return;
+ O.days+=7;const film=waterFilm({fan:O.fan,rh:O.rh,days:O.days});
+ const d=chamberDisease(film,{stressed:O.stressed});
+ if(!O.sick&&Math.random()<d.risk)O.sick=true;
+ bwSave();drawBwInv();
+ hhCard(hhT('A week in the chamber','艙裡的一週'),hhL({
+  en:`Day ${O.days}. ${d.en}${O.sick?' Something is growing on the plants.':''}`,
+  zh:`第 ${O.days} 天。${d.zh}${O.sick?' 植株上已經長了東西。':''}`}),true)}
+function hhOrbLook(){const O=hhSp().orb,see=canSeeSymptoms(O.light);
+ hhCard(hhT('Looking at the plants','看看植株'),hhL(see)+' '+(see.see?(O.sick?hhT('There is mycelium along the stems and the leaves are water-soaked.','莖上有菌絲，葉片呈水浸狀。'):hhT('Nothing on them.','上面什麼都沒有。')):hhT('Switch the light to look properly.','要看清楚就得換燈。')),true)}
+function hhOrbTest(){const O=hhSp().orb;if(!O.sick){bwNote(hhT('Nothing to test yet.','還沒有東西可以檢驗。'));return}
+ const t=diagnoseTime({onboard:O.lab});O.found=O.lab?'onboard':'home';bwSave();drawBwInv();
+ hhCard(hhT('Sending it to be identified','送去鑑定'),hhL(t)+' '+hhL({
+  en:`On the station the answer was ${VEG01.pathogen}, from microscopy, a metabolic microarray and ITS sequencing, with the spores germinating through the stomata. A second and more aggressive ${VEG01.gasketStrain} came out of the foam in a gasket and was never found on the plants.`,
+  zh:`在太空站上，答案是 ${VEG01.pathogen}，靠顯微鏡、代謝微陣列和 ITS 定序得出，而且看得到孢子從氣孔侵入。另一株更兇的 ${VEG01.gasketStrain} 是從墊片的泡棉裡分離出來的，從來沒有在植株上找到。`}),true)}
+function hhMarsSow(){const M=hhSp().mars;if(!M.up)return;
+ const left=washOut(M.perchlorate,M.washes).leftPct;
+ const g=germinate(M.crop,{simulant:true,perchloratePct:left>=0.05?left:0,amended:M.amended});
+ const h=hypobaricResult(M.kPa,M.o2,M.days);
+ M.sown={up:g.up,left};bwSave();drawBwInv();
+ hhCard(hhT('Sown in the regolith bed','播在模擬土床上'),hhL(g)+' '+hhL(h),true)}
+function hhMarsWash(){const M=hhSp().mars;if(!M.up)return;M.washes++;bwSave();drawBwInv();
+ hhCard(hhT('Washed the bed through','沖洗栽培床'),hhL(washOut(M.perchlorate,M.washes)),true)}
+
+function hhOrbitSection(outer,mk,T,near){const S=hhSp(),O=S.orb;
+ const film=waterFilm({fan:O.fan,rh:O.rh,days:O.days});
+ hhSection(outer,mk,'orb',T('Orbital plant chamber','軌道植物艙'),
+  O.up?(T('day ','第 ')+O.days+T(' · water film ',' 天 · 水膜 ')+Math.round(film*100)+'%'+(O.sick?T(' · something is growing',' · 有東西長出來'):'')):T('not built','還沒蓋'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  if(!O.up){p(hhL(PLACES.orbit.note));
+   hhRow(box,mk,T('Build the chamber','蓋起植物艙'),'$'+SP_BUILD.orb.price,[[T('Build','蓋'),near,()=>hhSpBuild('orb')]]);return}
+  p(T('In orbit nothing makes the air move by itself: warm air does not rise, so the only thing taking the humidity off a leaf is the fan. Turn it off and the leaf sits in the water it breathed out.','在軌道上沒有東西會讓空氣自己流動：熱空氣不會上升，所以唯一能把葉面濕氣帶走的就是風扇。把風扇關掉，葉片就泡在自己蒸散出來的水裡。'),'bwiGuide');
+  hhSelRow(box,mk,T('Fan','風扇'),[[1,T('running','運轉中')],[0,T('off','關閉')]],O.fan?1:0,v=>{O.fan=v==='1'});
+  hhSelRow(box,mk,T('Chamber humidity','艙內濕度'),[[55,'55%'],[70,'70%'],[85,'85%'],[95,'95%']],O.rh,v=>{O.rh=+v});
+  hhSelRow(box,mk,T('Plants already stressed','植株已受逆境'),[[0,T('no','否')],[1,T('yes','是')]],O.stressed?1:0,v=>{O.stressed=v==='1'});
+  hhSelRow(box,mk,T('Light you are looking under','你用什麼燈在看'),[['grow',hhL(LIGHTS.grow)],['white',hhL(LIGHTS.white)]],O.light,v=>{O.light=v});
+  hhRow(box,mk,T('Run a week','過一週'),T('water film now ','目前水膜 ')+Math.round(film*100)+'%',[[T('Run it','過一週'),near,()=>hhOrbRun()]]);
+  hhRow(box,mk,T('Look at the plants','看看植株'),hhL(canSeeSymptoms(O.light)),[[T('Look','看'),near,()=>hhOrbLook()]]);
+  hhRow(box,mk,T('Laboratory on board','艙上實驗室'),O.lab?T('fitted','已裝設'):T('samples would have to go home','樣本得送回地球'),
+   [[O.lab?T('fitted','已裝設'):T('Fit it · $','裝設 · $')+900,near&&!O.lab,()=>{const S2=hhSp();if(900>(BWS.money|0)){bwNote(hhT('Not enough.','錢不夠。'));return}hhLedger({en:'Laboratory on board',zh:'艙上實驗室'},900);S2.orb.lab=true;bwSave();drawBwInv()}]]);
+  hhRow(box,mk,T('Identify what is on them','鑑定那是什麼'),O.sick?hhL(diagnoseTime({onboard:O.lab})):T('nothing to identify yet','還沒有東西可以鑑定'),
+   [[T('Send it','送驗'),near&&O.sick,()=>hhOrbTest()]]);
+  hhExplain(box,mk,T('What happened to the zinnias','百日菊那次發生了什麼'),[
+   T('In November 2015 a crop of zinnias was planted in the Veggie chamber on the International Space Station. Three days later the power to the chamber was interrupted and the fan stopped. In one part of the chamber it stayed off for about 33 days and in another about 6. On 22 December, about 36 days in, mould was visible, and the plants were water-soaked: with no fan and no gravity-driven convection, the water the leaves breathed out had nowhere to go.','2015 年 11 月，國際太空站的 Veggie 栽培艙種下一批百日菊。三天後艙內電源中斷，風扇停了；在艙內某一區停了約 33 天，另一區約 6 天。12 月 22 日，大約第 36 天，看得到黴了，植株呈水浸狀：沒有風扇，又沒有重力造成的對流，葉片蒸散出來的水無處可去。'),
+   T('The fungus was Fusarium oxysporum, identified by microscopy, a metabolic microarray and ITS sequencing, with conidia seen germinating through the stomata. Koch\'s postulates were completed on the ground, but the disease only reproduced the flight symptoms when plants were bagged to recreate the standing water and the still air. Unstressed plants did not get sick. That is what an opportunist is: a fungus that is in every soil and needs the conditions to be wrong before it is a pathogen at all.','那株真菌是 Fusarium oxysporum，用顯微鏡、代謝微陣列和 ITS 定序鑑定出來，並且看得到分生孢子從氣孔侵入。柯霍氏法則是在地面上完成的，但只有把植株套袋、重現積水和靜止空氣，才做得出當時的病徵；沒有受逆境的植株不會發病。這就是機會性病原的意思：一種每一把土裡都有的真菌，要等到條件出錯，才成為病原。'),
+   T('Two things about running the chamber matter as much as the biology. The red and blue growing lights hid the symptoms, so the crop looked fine until someone put white light on it. And the diagnosis took about nine months, because the samples had to come home on a vehicle and be worked up on the ground. The people who wrote it up asked for diagnostics on board for exactly that reason, which is the laboratory you can fit above.','有兩件關於「怎麼操作這個艙」的事，和生物學一樣重要。紅藍栽培燈把病徵藏了起來，所以在有人打白光照它之前，作物看起來都很好。而診斷花了大約九個月，因為樣本要搭載具回地球、在地面上才做得出來。寫這份報告的人正是為此要求把診斷能力放上艙，也就是你在上面可以裝的那間實驗室。'),
+   T('A second Fusarium came out of the foam in a gasket, a more aggressive one in laboratory tests, and it was never recovered from the plants. In a sealed box, the hardware is part of the inoculum.','另一株 Fusarium 是從墊片的泡棉裡分離出來的，在實驗室測試裡更兇，但從來沒有在植株上找到。在一個密閉的箱子裡，硬體本身也是接種源的一部分。')]);})}
+
+function hhMarsSection(outer,mk,T,near){const S=hhSp(),M=S.mars;
+ const left=washOut(M.perchlorate,M.washes).leftPct,gap=lightGap(1);
+ hhSection(outer,mk,'mars',T('Mars analogue greenhouse','火星模擬溫室'),
+  M.up?(M.kPa+T(' kPa · perchlorate ',' kPa · 過氯酸鹽 ')+left+'%'):T('not built','還沒蓋'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  if(!M.up){p(hhL(PLACES.mars.note));
+   hhRow(box,mk,T('Build the analogue','蓋起模擬溫室'),'$'+SP_BUILD.mars.price,[[T('Build','蓋'),near,()=>hhSpBuild('mars')]]);return}
+  p(T('Mars runs at 6.36 millibars of carbon dioxide, a mean of −59 °C, 43% of Earth\'s sunlight and a day 39 minutes too long. So everything happens inside a pressure vessel, under lamps, on a sol.','火星的大氣是 6.36 毫巴的二氧化碳，平均 −59 °C，日照是地球的 43%，一天還多出 39 分鐘。所以一切都發生在壓力艙裡、燈光下，照火星日運作。'),'bwiGuide');
+  hhSelRow(box,mk,T('Cabin pressure','艙內壓力'),[[101,'101 kPa'],[70,'70 kPa'],[50,'50 kPa'],[25,'25 kPa'],[10,'10 kPa']],M.kPa,v=>{M.kPa=+v});
+  hhSelRow(box,mk,T('Oxygen partial pressure','氧分壓'),[[21,'21 kPa'],[10,'10 kPa'],[6,'6 kPa'],[2,'2 kPa']],M.o2,v=>{M.o2=+v});
+  hhSelRow(box,mk,T('Days at that setting','維持天數'),[[3,'3'],[7,'7'],[14,'14'],[30,'30']],M.days,v=>{M.days=+v});
+  p(hhL(hypobaricResult(M.kPa,M.o2,M.days)),'bwiGuide');
+  hhSelRow(box,mk,T('Perchlorate in the regolith','模擬土裡的過氯酸鹽'),[[0,'0%'],[0.5,'0.5%'],[1,'1%'],[2,'2%']],M.perchlorate,v=>{M.perchlorate=+v;M.washes=0});
+  hhRow(box,mk,T('Wash the bed through','沖洗栽培床'),M.washes+T(' washes · ',' 次沖洗 · ')+left+T('% left','% 殘留'),[[T('Wash it','沖洗'),near,()=>hhMarsWash()]]);
+  hhSelRow(box,mk,T('Organic amendment mixed in','混入有機質'),[[0,T('none','沒有')],[1,T('mixed in','已混入')]],M.amended?1:0,v=>{M.amended=v==='1'});
+  hhSelRow(box,mk,T('What to sow','要播什麼'),[['bean',T('Bean','菜豆')],['amaranth',T('Amaranth','莧菜')]],M.crop,v=>{M.crop=v});
+  hhRow(box,mk,T('Sow the bed','播種'),M.sown?(M.sown.up?T('it came up','發起來了'):T('nothing came up','沒有發芽')):T('not sown yet','還沒播'),
+   [[T('Sow','播種'),near,()=>hhMarsSow()]]);
+  p(hhL(gap),'bwiGuide');
+  hhExplain(box,mk,T('Why the soil is the hard part','為什麼土才是難的那一關'),[
+   T('Mars regolith is not soil. It carries perchlorate, reported as high as 2% by weight and varying with place and depth, and it has essentially no organic matter: a loss on ignition of 1.88% against 42% for potting compost. In the published growth trial, beans germinated in the simulant only where there was no perchlorate at all, and amaranth did not germinate in it at any level, while both came up in potting soil at every level.','火星的風化層不是土壤。它含有過氯酸鹽，報告中最高達重量的 2%，隨地點和深度變化；而且幾乎沒有有機質：燒失量 1.88%，相對於栽培介質的 42%。在已發表的生長試驗裡，菜豆只有在完全沒有過氯酸鹽的模擬土中才發芽，莧菜在任何濃度下都不發芽，而在栽培介質裡兩者在每一個濃度都發得起來。'),
+   T('The obvious answer is to wash it out, and the obvious answer does not work. Perchlorate dissolves readily, but flowing water through the simulant did not clear it and ion chromatography kept finding it. Left uncovered and unmixed it volatilized within about 12 hours, which does much less once it is mixed through a bed. What the authors suggest instead, untested, is phytoremediation, organic amendment and perchlorate-reducing bacteria.','直覺的答案是把它沖掉，而直覺的答案沒有用。過氯酸鹽很容易溶，但讓水流過模擬土並沒有把它清掉，離子層析一直測得到。沒有覆蓋、沒有混拌的話，它大約 12 小時內會揮發掉，但一旦混進整個栽培床，這招的作用就小得多。作者提出但還沒試驗的替代做法是：植生復育、添加有機質，以及還原過氯酸鹽的細菌。'),
+   T('Pressure is the other half. A greenhouse on Mars is a pressure vessel, and every kilopascal it holds is steel and leaks, so the research asks how low it can go. Lettuce has been grown at 25 kPa, a quarter of sea level, with the oxygen dropped to 6 kPa for the last three days: total pressure by itself did not change net photosynthesis, three days of low oxygen cost no biomass and raised the antioxidants, anthocyanins, phenolics and carotenoids, while ten days of it lowered photosynthesis, respiration and biomass.','壓力是另一半。火星上的溫室是壓力容器，每多撐一個 kPa 就是更多鋼材和更多漏氣，所以研究要問的是：可以降到多低。萵苣曾在 25 kPa、也就是海平面的四分之一下種植，最後三天把氧分壓降到 6 kPa：總壓本身沒有改變淨光合作用；低氧三天不損失生物量，還讓抗氧化活性、花青素、酚類和類胡蘿蔔素上升；但低氧十天就讓光合作用、呼吸作用和生物量都下降。'),
+   T('And the light is simply short. Mars gets 586 watts a square metre against Earth\'s 1,361, about 43%, and the sol gives back 39 minutes. Over a sol the sun delivers about 44% of an Earth day\'s light, so the lamps find the other 56%, and that is the power bill the whole habitat is designed around.','而光就是不夠。火星得到的是每平方公尺 586 瓦，地球是 1,361，大約 43%；火星日多出的 39 分鐘補回一點點。整個火星日下來，太陽給出的大約是地球一天日照的 44%，其餘 56% 要靠燈，而那就是整個棲地在設計時圍繞的那筆電費。'),
+   T('Put all of it together and the habitat is the lesson this game has been building to. A sealed place has no outside inoculum, which sounds safe and is the opposite: everything that is in there came in with you, on a seed or in the foam of a gasket. There is nowhere to rotate to and no field to abandon. The crop is one clone of one cultivar, the most uniform host a pathogen has ever been offered. And nobody can send a sample to a clinic. Clean planting material, airflow, and the ability to make the diagnosis where the plants are: that is the whole programme, and you have built all three already.','把這些放在一起，這個棲地就是這整個遊戲一路鋪到這裡的那一課。密閉的地方沒有外來接種源，聽起來很安全，實際上剛好相反：裡面的每一樣東西都是跟著你進來的，在種子上，或在墊片的泡棉裡。沒有地方可以輪作，也沒有田可以放棄。作物是同一品種的同一個無性系，是病原遇過最整齊的寄主。而且沒有人能把樣本送去診斷室。乾淨的種苗、空氣流動，以及在植物所在的地方就能做出診斷的能力：這就是全部的計畫，而這三樣你都已經蓋好了。')]);})}
 /* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
    The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
 function mIcon(name,size=30,col='#ffd98a'){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');

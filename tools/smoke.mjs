@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources,hhCr,hhMzWalk,hhTomPlant,hhTomLift,hhTomGraft,hhBanSeason,hhBanPlant,hhCrew,hhHire,hhRobotBuy,hhCrewWeek,hhScoutHire};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js','crops.js','crew.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources,hhCr,hhMzWalk,hhTomPlant,hhTomLift,hhTomGraft,hhBanSeason,hhBanPlant,hhCrew,hhHire,hhRobotBuy,hhCrewWeek,hhScoutHire,hhSp,hhSpBuild,hhOrbRun,hhOrbLook,hhOrbTest,hhMarsSow,hhMarsWash};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js','crops.js','crew.js','space.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -291,5 +291,26 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
  const b40=CW.weederBreakEven({wage:CW.WAGE.aewr.level1,acres:40,passes:3}),b4000=CW.weederBreakEven({wage:CW.WAGE.aewr.level1,acres:4000,passes:3});
  console.log('the weeding robot: breakeven',b40.breakEvenAcres,'acres · pays on 40?',b40.pays,'· on 4000?',b4000.pays);
  T.INV.tab='farm';T.drawBwInv();}
+// -- the orbital chamber and the Mars analogue
+{const SP=await import(path.join(work,'space.js'));T.BWS.money=50000;
+ T.hhSpBuild('orb');const O=T.hhSp().orb;O.fan=false;O.rh=85;O.stressed=true;
+ for(let i=0;i<6;i++)T.hhOrbRun();
+ console.log('fan off for',T.hhSp().orb.days,'days: water film',SP.waterFilm({fan:false,rh:85,days:T.hhSp().orb.days}),'· something growing?',T.hhSp().orb.sick);
+ const O2=T.hhSp().orb;O2.days=0;O2.fan=true;O2.sick=false;
+ for(let i=0;i<6;i++)T.hhOrbRun();
+ console.log('fan running for',T.hhSp().orb.days,'days: water film',SP.waterFilm({fan:true,rh:85,days:T.hhSp().orb.days}),'· something growing?',T.hhSp().orb.sick);
+ console.log('under the growing light you see',SP.canSeeSymptoms('grow').see?'the symptoms':'nothing','· under white light',SP.canSeeSymptoms('white').see?'the symptoms':'nothing');
+ console.log('diagnosis: sample home',Math.round(SP.diagnoseTime({}).hours/24),'days · laboratory on board',SP.diagnoseTime({onboard:true}).hours,'hours');
+ T.hhSpBuild('mars');const M=T.hhSp().mars;
+ M.perchlorate=1;M.washes=0;M.crop='bean';T.hhMarsSow();
+ console.log('bean in 1% perchlorate:',T.hhSp().mars.sown.up?'came up':'nothing came up');
+ for(let i=0;i<5;i++)T.hhMarsWash();
+ console.log('after five washes:',SP.washOut(1,5).leftPct+'% left · cleared?',SP.washOut(1,5).cleared);
+ M.perchlorate=0;M.washes=0;T.hhMarsSow();
+ console.log('bean in clean simulant:',T.hhSp().mars.sown.up?'came up':'nothing came up');
+ M.crop='amaranth';T.hhMarsSow();
+ console.log('amaranth in clean simulant:',T.hhSp().mars.sown.up?'came up':'nothing came up');
+ console.log('lamps must find',Math.round(SP.lightGap(1).needShare*100)+'% of an Earth day');
+ T.INV.tab='gh';T.drawBwInv();}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');
