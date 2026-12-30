@@ -181,6 +181,379 @@ export const RANDOM = { GL: 0.04, GLY: 0.03, BLOCK: 0.03, RATE: 0.05, PLANTS: 12
        trials are commonly in the range the rectangle gives. The residual coefficient of variation comes out at
        6 to 11% against 7 to 12% with the blocks ignored, and both sit inside the 5 to 15% a real trial
        reports. */
+/* The plant stand: how many plants actually came up in a plot, and what a thin one costs.
+   A trial sows every plot the same, and still they come up differently: the seedbed is wetter in one corner, the
+   drill slips, a bird works a row. Stand is the classic covariate, the nuisance a plot carries that has nothing
+   to do with the entry sown in it, and an analysis of covariance is the textbook answer to it. Whether it is
+   worth doing turns on the crop, which is the point of the round: a cereal or a soybean sends out tillers or
+   branches and fills the gap, so a thin plot yields almost as much, while a beet or a carrot is the plant itself
+   and a missing plant is a missing root.
+   target: the stand a grower aims for, in that crop's own unit. All five are published figures.
+       wheat 30 plants a square foot: University of Minnesota Extension gives a desired harvest stand of 30 to 32
+           for spring wheat, 1.3 to 1.4 million an acre.
+       soy 190,000 plants an acre: the Science for Success multi-state extension sheet on soybean plant population
+           density says "In the Midwest maximum yields have required final harvest populations of 190,000
+           plants/acre".
+       potato 21,780 plants an acre: UF/IFAS HS1446 (Andrade and others, 2022), the table's 8-inch seed piece
+           spacing in 36-inch rows.
+       beet 200 beets per 100 feet of row: the middle of the 175 to 225 that Michigan State University Extension
+           gives from the Research Education Advisory Council.
+       carrot 16 plants a foot of twin row: the middle of the 14 to 18 that University of Georgia Bulletin 1175
+           calls ideal.
+   comp: the share of a stand shortfall the crop makes up by growing bigger plants, so a plot at a tenth below
+       target yields 1 - 0.1 * (1 - comp) of what it would have. Four of the five are read off published trials
+       that cut the population and weighed what came back, which is the only honest way to set them.
+       soy 0.9: the same Science for Success sheet says "> 95% of the maximum yield was achieved with final
+           populations as low as 105,000 plants/acre", which is 45% below the 190,000 that maximum yield needed.
+           Under 5% of the yield for 45% of the stand is a compensation of about 0.9.
+       beet 0.85: the Sugarbeet Research and Education Board's 2020 plant population study (chapter 9, Ada and
+           Prosper, North Dakota) sowed 75 to 275 plants per 100 feet and found root yield highest near 200.
+           At 75, which is 57% below that, the tonnage cultivar gave 29.3 against 32.0 t/ac at Ada and 28.5
+           against 31.1 at Prosper, 6 to 11% down. Losing about 8% of the yield for 57% of the stand is 0.85.
+           A beet grows to fill the room it is given, which is the opposite of what the game first assumed: this
+           figure replaced a guess of 0.5 once the trial was read. Michigan State's note on sugarbeet quality
+           warns about the same thin stand for a different reason, the "big beet-little beet syndrome" and up to
+           2.5 percentage points of sucrose, which is a quality cost the game does not model.
+       potato 0.6: UF/IFAS HS1446's own yields. From the 8-inch seed piece spacing this game takes as its target
+           to 12-inch, the stand falls a third, and total yield fell from 289 to 240, 335 to 309 and 353 to 292
+           cwt/acre in 2018, 2019 and 2020, about 14% on average. That is a compensation of 0.58.
+       wheat 0.9: the softest of the four. Nebraska Extension's seeding rate guide says winter wheat "is capable
+           of compensating among yield components" and that similar yields come "across a fairly wide range of
+           seeding rates", and gives optimum ranges that span 800,000 to 1,350,000 seeds an acre in central
+           Nebraska. Yield holding across a range that wide reads as a compensation near 0.9, which is the same
+           as soybean's; it is the game's reading of a published range rather than a measured figure.
+       carrot 0.6: the one guess left. Seminis's agronomic sheet on carrot populations gives the direction, "at
+           lower plant densities, roots grow larger while thinner roots are produced at higher densities", but no
+           yield against population, and a carrot that grows too large leaves its market class, so the game puts
+           carrot below the crops that can simply grow bigger.
+       Range of use: stands within about a quarter of target, which is where the game's plots sit. Far below that
+       a real crop falls off a cliff and this straight line would flatter it. The published trials behind these
+       figures all sowed an even stand at a lower rate; a plot that is patchy, with skips, loses a little more
+       than an evenly thinner one, which the game does not separate.
+   cv 0.05: how much the established stand varies from plot to plot, as a share of the target. A guess, for a
+       trial that is drilled with care. Range of use: every crop and stage. Check: the field trial test holds the
+       trial's stands inside 0.7 to 1.3 of target.
+   emerge 0.02: how much a line's own emergence moves its stand, as a half-width either side of the target, drawn
+       from the line's genotype so that the same line establishes the same way in every trial. A guess, in a
+       direction every seed catalogue claims: varieties differ in seedling vigour, and a trial sows them all at
+       the same rate. It is the reason the covariate is dangerous rather than merely useless, because a line that
+       comes up thinner yields less for a reason that belongs to the line, and an adjustment for stand takes part
+       of that real difference away with the noise. Range of use: the game's lines. Check: the field trial test
+       holds what the adjustment does to a line's percent of check, which must be small but not nothing.
+   The counting error used to sit here as a guessed 0.02 for every crop. It is now derived from how much of a
+   plot a count actually samples, which gives 2.0% to 3.0% in four crops and 6.0% in potato. See COUNT.
+   The stand takes its share of the plot-to-plot error rather than adding to it: the error of a plot is what it
+   always was, and part of it is now explained by something the trial measured. So no earlier figure moves. */
+export const STAND = {
+  cv: 0.05, emerge: 0.02,
+  target: { wheat: 30, soy: 190000, potato: 21780, beet: 200, carrot: 16 },
+  unit: {
+    wheat: { en: 'plants a square foot', zh: '株/平方英尺', one: { en: 'plant a square foot', zh: '每平方英尺多一株' } },
+    soy: { en: 'plants an acre', zh: '株/英畝', one: { en: 'plant an acre', zh: '每英畝多一株' } },
+    potato: { en: 'plants an acre', zh: '株/英畝', one: { en: 'plant an acre', zh: '每英畝多一株' } },
+    beet: { en: 'beets per 100 feet of row', zh: '株/100 英尺行長', one: { en: 'beet per 100 feet of row', zh: '每 100 英尺行長多一株' } },
+    carrot: { en: 'plants a foot of row', zh: '株/英尺行長', one: { en: 'plant a foot of row', zh: '每英尺行長多一株' } },
+  },
+  comp: { wheat: 0.9, soy: 0.9, potato: 0.6, beet: 0.85, carrot: 0.6 },
+};
+
+/* Seedling disease: the soil-borne damping-off and seedling blights that thin a stand before the crop is up.
+   This is a different thing from the disease the trial is scoring. The trial's pathogen takes leaves or roots
+   from plants that established; these take the seedlings themselves, and in trials they are the usual reason a
+   stand is uneven. Two things make them worth modelling here rather than treating a thin stand as bad luck.
+   They come in patches, so plots in one field differ, which is what a covariate can correct. And a breeder
+   cannot select around them: Minnesota Extension's page on soybean seed and seedling diseases says genetic
+   resistance "is only clearly available for managing Phytophthora infections", so for the rest a thin stand is
+   a nuisance to measure, not a trait to breed (extension.umn.edu, read 2026-12-26).
+   base 0.05: the share of the target stand the seedling blights take in a field of middling wetness after a
+       break crop. A guess, because no source gives a figure a model can use; North Dakota State University's
+       Rhizoctonia bulletin (PP1495) says only that entire fields can be lost where inoculum is high, which
+       fixes the top end and not the ordinary one. Range of use 0 to 0.2. Check: the field trial test holds the
+       trial's average stand loss and the worst field's.
+   wet 1: how much a wet season multiplies it, as 1 + wet x (the year's wetness - 0.5), so the wettest year is
+       three times the driest. Damping-off needs cold wet soil, which Minnesota Extension gives as the reason
+       for delaying planting until the soil is above 55 F. The direction is published, the size a guess.
+   soil: the location's own wetness trait multiplies it as 0.5 + that trait, so heavy wet ground carries three
+       times what light dry ground does. No number of its own; it reuses the trait FIELD already carries.
+   mult: how much the pressure rises when the crop follows itself, the counterpart of ROT.mult for the foliar
+       diseases, and the lesson is again that the break crop helps for some pathogens and not others. 1.4 for
+       sugar beet, because NDSU PP1495 names wheat and barley as non-hosts that lower the inoculum while
+       soybean, dry bean and maize host Rhizoctonia AG 2-2 and raise it. 1 for soybean, because Iowa State's
+       2014 seedling disease summary says crop rotation "may not be an effective management option", since
+       maize and soybean host the same Pythium and Fusarium species. The other three, 1.2, are guesses between
+       those two published ends.
+   patch 0.25: the share of a field's plots that sit in a patch. The plots in a patch take the whole of the
+       field's loss, so each loses base-and-the-rest divided by this share and the others lose none, which
+       leaves the field's average where it was and puts all of the variation between plots. A guess; what is
+       published is that these diseases are patchy, not how patchy. Range of use 0.05 to 1, where 1 is a field
+       that thins evenly and gives a covariate nothing to work with.
+   cap 0.5: the most stand one plot can lose. A guess, and a plot past it would be scored out at the
+       inspection in any case. */
+/* COST.vigour 15: dollars an entry to put its lot through an accelerated ageing test. A guess in proportion to
+   the rest of the bill, since commercial seed testing is charged per sample and a trial has one sample an
+   entry; at 15 a six-line trial pays about what three plots cost. Range of use 0 to 100. */
+export const SEEDLING = {
+  base: 0.05, wet: 1, patch: 0.25, cap: 0.5,
+  mult: { beet: 1.4, soy: 1, wheat: 1.2, potato: 1.2, carrot: 1.2 },
+};
+
+/* Treating the seed, the one thing a programme can do about the blights before the drill goes in. A grower and a
+   breeder buy different things with it, and that difference is the point of offering it here.
+   A grower buys yield, and mostly does not get it: of 11 site-years in Nebraska's on-farm trials only one
+   showed a yield advantage from a full chemical seed treatment, at $13.72 to $29.00 an acre
+   (cropwatch.unl.edu, read 2026-12-27). A breeder buys a comparison. The blights' patches are error, and error
+   is what a trial is built to beat down, so the question here is not what the treatment adds to the yield but
+   what it takes off the least significant difference.
+   cut 0.7: the share of the blights' pressure the treatment takes away. A guess, because what is published is a
+       net difference and not a share. The anchor is North Carolina State's work over 18 production environments
+       in 2020 and 2021, where treated plots stood at 110,757 plants an acre against 101,570 untreated, about 9%
+       more stand, with the difference significant in 7 of those 18 (read 2026-12-27). That 9% sits at the top of
+       this game's range, where its hardest-pressed fields are, and not at its average: the blights take 3 to 5%
+       of the stand in an average field here, so the treatment buys 2 to 3% of stand on average and up to about
+       7% in the worst field. Range of use 0 to 1, where 1 is a treatment that stops them altogether, which no
+       seed treatment does. Check: the field trial test runs the same trials treated and untreated and holds the
+       stand between them, the share of plots scored out, and what it does to the least significant difference.
+   COST.treat 2: dollars a plot, on top of the plot's own $25. A guess in proportion: the published $13.72 to
+       $29.00 an acre is small beside what it costs to grow a crop, and this keeps it small beside what it costs
+       to grow a plot. Range of use 0 to 10. */
+export const SEED_TREAT = { cut: 0.7 };
+
+/* Interplot competition: a plot does not yield in isolation. A plant on the edge of a plot whose neighbour came
+   up thin grows into the gap, so part of what a thin plot loses, the plots either side of it take. Trials are
+   built around this, with discard rows or only the middle rows of a plot harvested, and it matters here because
+   it is the first thing in this game that makes one plot's yield depend on another's: every statistic before it
+   assumed the plots were independent.
+   It also mends a double count that rounds 44's earlier passes carried. STAND.comp is how much of a thin
+   stand's yield a crop makes up, and those figures are measured in whole fields, where the plants that fill the
+   gap are the ones around it. In a trial the plants around a gap are partly in the plot next door, so counting
+   the whole of that compensation inside the thin plot credits it with yield that in a trial is growing a metre
+   away, which is why a stand effect in small plots reads larger than a seeding-rate study in a field suggests.
+   share 0.25: the share of the crop's compensation that happens across the plot boundary rather than inside the
+       plot. Two things fix it. A trial plot is several rows wide and only its outer rows border the plot next
+       door, so only part of a gap can be filled from outside, which is the same reason trials harvest the
+       middle rows and leave the edges; a quarter is this game's reading of that, and a guess, since what is
+       published is the compensation at field scale and not where in a trial it lands. The other is the evidence
+       already in the game: at a half the stand swamped the field trend, and blocking's worth fell to 0.94 to
+       1.19 times the precision, outside the 1.13 to 1.40 that round 41 measured against Patterson and Hunter's
+       published 24% cut in the variance of a difference. At a quarter every one of those figures stands where
+       it was. So the share is bounded above by the game's own published matches, which is as it should be.
+       At a quarter, wheat and soybean make up 67% of a thin plot's loss inside the plot and hand 23% to the
+       neighbours, potato and carrot 45% and 15%, and the trial as a whole still loses exactly what STAND.comp
+       says it should, because this moves the compensation rather than adding to it. Range of use 0 to 1: at 0
+       the plots are independent again, as round 44's earlier passes had them, and at 1 the whole of the
+       compensation happens next door.
+       The first draft of this round set the competition's strength directly instead, calibrated so that the
+       game's neighbour-stand covariate cut the error by the 17 to 25% that a 2025 study of hybrid maize trials
+       in Ethiopia reported. That made patchy fields yield more in total than clean ones, because the neighbours
+       took more than the thin plot had lost, and the measurement caught it: treating the seed then lowered the
+       trial mean. Splitting the published compensation keeps the trial's total honest by construction.
+       That study still fixes the shape of the answer: it fitted neighbour effects to multi-environment maize
+       trials, cut the error variance at a site by 17 to 25%, found the neighbour variance to be 4 to 10% of the
+       direct genetic variance at most sites and five times it at one stressed site, and concluded that the
+       competition slows genetic gain, with 20 to 70% of the top fifth of hybrids mismatched at optimum nitrogen
+       and 90% at low nitrogen (read 2026-12-27). Its competition is between genotypes, the aggressive hybrid
+       shading its neighbour, which this game does not model.
+       Check: the field trial test holds what the neighbour-stand covariate is worth, the largest bias it leaves
+       in an entry mean, and that the trial's own mean does not rise with the blights. */
+export const NEIGH = { share: 0.25 };
+
+/* The seed that was sown. Every entry in a trial comes out of its own increase, and lots differ: the game
+   already models that for the certification of a released variety (SEED_LOT, germination averaging 92% with a
+   standard deviation of 5 points), and the same spread applies to the seed a trial is sown with. A trial knows
+   its germination test and sows to a live-seed rate, so the germination itself is corrected out. What is left
+   is the part a germination test does not measure, which is why vigour tests exist at all: field emergence runs
+   below laboratory germination, and by more in a poor lot than a good one.
+   Published, for soybean over three years and several sowing dates in Brazil (Scientia Agricola, read
+   2026-12-28): standard germination ran from 61 to 98% across lots with a mean of 91%, field emergence averaged
+   69%, 63% and 82% by sowing date, a lot testing 89% came up at 63% in the hardest sowing, which is a field
+   emergence index of 71, and lots near 100% germination came up above 90%. So the shortfall grows as the lot
+   falls away from perfect, and it is worse in a hard sowing.
+   gap 1.6: how many points of stand are lost for each point of vigour below the trial's own average lot, in
+       the units the germination test is scattered in, before the field's wetness is counted. Reckoned back from
+       those figures: at a mean germination of 91% the hardest sowing lost about 2.6 points of stand per point
+       of germination and the kindest about 1.1, so 1.6 sits between them and the field's wetness carries the
+       rest of the spread. Range of use 0 to 4.
+   A lot's vigour is its own thing and no test sees all of it, which is the part the seventh pass had wrong: it
+   let the analysis correct a stand by the shortfall the model had laid down, which no trial ever knows. Now the
+   lot carries a vigour of its own and the tests are readings of it.
+   rGerm 0.5: how closely the standard germination test tracks that vigour. A guess, bounded by what is
+       published: the same soybean study puts the ageing test's correlation with field emergence at 0.68 to
+       0.86 and its correlation with standard germination at about the same, and it is the ageing test, not the
+       germination test, that predicts the field, so germination must track the field less closely than 0.68.
+       Range of use 0 to 1, where 1 would make a germination test all a programme needs.
+   rAA 0.8: how closely the accelerated ageing test tracks it, which is the middle of that published 0.68 to
+       0.86. Range of use rGerm to 1. The test is run only if the programme pays for it (COST.vigour), and what
+       it buys is a better estimate of a lot and nothing else: the seed in the ground is the same either way.
+       Check: the field trial test holds how often the committee marks a line with the test and without it.
+   What is applied is the difference from the trial's own mean lot, not the shortfall itself, so the trial's
+   average stand is where STAND.target puts it and what this adds is the difference between entries. That
+   difference is the point: it is the same size in every plot of that entry in that trial, so replication cannot
+   average it away, and within one trial it cannot be told apart from the line's own emergence. Across trials it
+   can, because the lot is new each time and the line's emergence is not, which is what the record is for.
+   Check: the field trial test holds the spread of the lots, the stand difference they make, and that a line's
+   stand repeats across trials less well than its yield does. */
+export const VIGOUR = { gap: 1.6, rGerm: 0.5, rAA: 0.8 };
+
+/* The planting date, the one decision that comes before everything else round 44 models. Every earlier pass of
+   this round asked what to do about a thin stand; this one asks when to put the seed in the ground, which is
+   what decides how thin it is. A programme can drill at the first date the field is fit, which in the upper
+   Midwest means cold soil, or wait for the soil to warm. Waiting buys a cleaner trial and costs the calendar.
+   What makes it worth a decision is that the two things it trades are not the same kind of thing. A breeder is
+   not paid for the trial's yield, so a trial that yields less is no loss in itself; what a breeder buys with a
+   clean stand is a smaller least significant difference. The catch is the last number here: waiting shortens
+   the season, and a shorter season takes more off a late-maturing line than an early one, so the trial can
+   compare its lines more precisely and still name the wrong one.
+   Nothing already published by an earlier round moves, because the trial's usual date is the reference: waiting
+   is what multiplies, and the figures rounds 44's earlier passes measured all stand at the usual date.
+   days 14: how many days later the trial goes in if the programme waits. A guess, with its size set by the
+       published window rather than invented: Minnesota Extension's small grains table puts the last recommended
+       planting date about four weeks after the optimum one for every part of the state, so two weeks is half
+       the window a programme has (extension.umn.edu, read 2026-12-28). Range of use 0 to 28.
+   loss: the share of the yield each of those days costs, by crop.
+       wheat 0.015: North Dakota State University's planting date table gives spring wheat 1.5% a day after the
+           optimum date, with barley 1.7 and oats 1.2 beside it (ndsu.edu, read 2026-12-28). Published.
+       soy 0.01: Minnesota Extension's delayed soybean planting page gives "around 1 percent (or about 0.5
+           bushels per acre)" for each day of delay, and its table runs from no loss on May 1 to 30% on June 14
+           (extension.umn.edu, read 2026-12-28). Published.
+       beet 0.007: derived, not guessed. The University of Wisconsin's sugar beet page gives yields declining
+           "about 1.5 tons/week with each week delay in planting after May 10" (corn.agronomy.wisc.edu, read
+           2026-12-28); against this game's own farm figure of 73 t/ha, which is 32.5 short tons an acre, that
+           is 4.6% a week, or 0.66% a day.
+       potato 0.01 and carrot 0.01: guesses, set to the middle of the three figures above because no source
+           gives either crop a per-day figure a model can use.
+       Range of use 0 to 0.03. Check: the field trial test holds what waiting does to the trial mean.
+   sd 0.4: the share of the seedling blights' pressure that warm soil takes away. The direction is published and
+       the size is a guess. Minnesota Extension's soybean planting page warns that cold wet soil raises Pythium
+       seedling disease, and the Science for Success soybean planting date paper says seedling disease risk
+       rises when soils are below 60 F and that soybean planted below 50 F runs a higher risk of seed and
+       seedling infection and lower stands (canr.msu.edu, read 2026-12-28). Neither gives a share. Range of use
+       0 to 1, where 1 is warm soil that stops them altogether, which it does not.
+   cv 0.3: the share of the plot-to-plot stand variation that warm soil takes away. A guess in a published
+       direction: the same Science for Success paper puts emergence at 15 to 20 days in soil of 50 to 60 F
+       against rapid emergence above 75 F, and Minnesota Extension gives small grains 8 to 10 days with days in
+       the 60s, so the cold sowing is the slow one and a slow emergence is an uneven one. Range of use 0 to 1.
+       Check: the field trial test holds the residual coefficient of variation and the least significant
+       difference at both dates.
+   late 0.05: for each day a line matures later than the check, the share by which its own loss to a day of
+       delay rises. Reckoned back from published advice rather than guessed. Minnesota Extension says to switch
+       to a variety 0.5 relative maturity units shorter once planting runs to about June 10, 40 days past the
+       optimum, and round 42 took 8 to 11 days as one maturity unit from the University of Vermont's trial, so
+       that advice means a line about 5 days later than the check has lost its whole advantage by then. In this
+       game a day of later maturity is worth 2.1 points of check in soybean and 3.1 in wheat, so wiping out
+       5 days of it at 40 days late needs 40 x loss x late x 5 to come to 0.106 in soybean and 0.156 in wheat,
+       which gives 0.053 and 0.052. The two crops agree, so 0.05. Range of use 0 to 0.2. Check: the field trial
+       test holds how far the lines' order moves between the two dates. */
+/* Counting the stand, which this round has quietly assumed since its first pass. It should not have. Everything
+   round 44 built rests on a number somebody walked out and counted, plot by plot, and the published variety
+   trial reports this game draws its other figures from do not carry that number at all: North Dakota State's
+   spring wheat and soybean trials, Michigan State's wheat trial and Vermont's soybean trial all report yield,
+   moisture, test weight, lodging and maturity, and none of them reports a plant stand. So counting is a thing a
+   programme chooses to do, and mostly does not, which makes it the honest thing to charge for.
+   Without a count the blights still thin the plots and a thin plot still yields less. What goes is the seeing:
+   no stand column, no covariance adjustment, no neighbour covariate, and no way to tell a thin stand that is
+   the line from one that is the seed lot. The plots are still scored out at the inspection, because an
+   inspector looks at a plot without counting it.
+   COST.count 2: dollars a plot to count it. A guess in proportion, set beside COST.treat, which is also 2: a
+       count is a few minutes of someone's time with a metre stick in two or three places in the plot, and the
+       bill for it should be small beside the $25 the plot itself costs. Range of use 0 to 20. Check: the field
+       trial test runs the same trials counted and uncounted and holds what the count buys against what it
+       costs, which is close enough to even that the report gives both figures rather than a verdict. */
+
+/* How much of a plot a stand count actually sees, and what that does to the number written down. Ten passes of
+   this round have used one guessed figure for the counting error, STAND.count 0.02, for every crop. It can be
+   derived instead, which is better, and the derivation says the guess was right for four crops and wrong for
+   the fifth.
+   A count is not of the plot. It is of a sample of it: Nebraska Extension's method is a tape measure over a
+   thousandth of an acre, which at 30-inch rows is 17 feet 5 inches of row (cropwatch.unl.edu, read 2026-12-28),
+   and the published units each crop's stand is quoted in say the same thing in different words, which is why
+   wheat is counted in a square foot and sugar beet over a hundred feet of row.
+   What varies between two samples of the same plot is not the plants, which a drill places evenly, but the
+   misses: whether each sown seed came up. That is a binomial draw, so if a sample is expected to hold S plants
+   at an establishment share p, it was sown with S/p seeds and the count's relative standard error is the square
+   root of (1 - p) over S. With p the game's own germination mean of 0.92, a sample of 200 plants gives 2.0% and
+   a sample of 22 gives 6.0%. Nothing else is needed: the error falls out of how many plants the count holds.
+   sample: how many plants a count's sample is expected to hold at the target stand, one figure a crop, each
+       from that crop's own published unit and the sampling practice behind it.
+       wheat 90: three square feet at the published 30 plants a square foot, since a square foot is the unit
+           Minnesota quotes the stand in and "several places" in a plot is the practice.
+       soy 190: a thousandth of an acre at the published 190,000 plants an acre, which is Nebraska's method
+           exactly.
+       potato 22: a thousandth of an acre at the published 21,780 plants an acre, which is 14 and a half feet of
+           36-inch row and about 22 plants, because a potato stand is sparse.
+       beet 200: a hundred feet of row at the published 200 beets per hundred feet, since that unit is itself
+           the sample Michigan State quotes.
+       carrot 160: ten feet of twin row at the published 16 plants a foot.
+       Each is a guess only in how much is sampled, and each amount is the one the crop's own published unit
+       implies. Range of use 10 to 1,000 plants. Check: the field trial test holds the counting error it gives
+       and what the covariance adjustment is worth in each crop, potato apart from the rest. */
+export const COUNT = {
+  sample: { wheat: 90, soy: 190, potato: 22, beet: 200, carrot: 160 },
+};
+
+/* The relative standard error of a stand count in this crop, from the sample it holds. See COUNT. */
+export const countSd = crop => Math.sqrt((1 - SEED_LOT.germMean) / (COUNT.sample[crop] || 100));
+
+/* What happens to a stand between the count and the harvest, and why the count is taken when it is.
+   An analysis of covariance has one rule above the arithmetic: the covariate has to be independent of the
+   treatment. Oklahoma State's own note on the method puts it plainly, "Your potential covariate has to be
+   independent of treatment", and says to test it by running an analysis of variance with the covariate as the
+   dependent variable before using it at all (nue.okstate.edu, read 2026-12-30). In a variety trial the
+   treatment is the variety, so the test is whether the variety moves the stand. The bean assay found it does
+   in 85% of environments and this game reads nearly all, which is already awkward; what makes it worse is
+   when the count is taken.
+   A stand counted at emergence feels the variety only through how well it comes up. A stand counted at harvest
+   feels it through resistance as well, because the diseases this game scores kill plants. Minnesota Extension
+   on white mould: "Scattered dead plants can often be seen standing upright in affected fields, or plants can
+   be killed in patches", and "plants are usually killed after closure of the plant canopy", which is to say
+   after any emergence count and before the harvest one (extension.umn.edu, read 2026-12-30). Adjust a yield on
+   a harvest stand and part of what comes out is the resistance the trial exists to measure.
+   So this game counts at emergence, and works out what a harvest count would have read in order to show the
+   damage. Nothing here touches a yield: the disease already takes what it takes, and these figures only say
+   how much of that loss was whole plants.
+   base: the share of established plants that are gone by harvest with no disease at all, by crop.
+       beet 0.10: the middle of the 5 to 15% the University of Wisconsin gives for the loss of established
+           seedlings between planting or thinning and harvest (corn.agronomy.wisc.edu, read 2026-12-28).
+           Published, and the highest of the five because a beet crop is thinned.
+       the other four 0.05: guesses at half of it, because none of them is thinned and no source gives a figure
+           a model can use. Range of use 0 to 0.3.
+   kill: the share of a plot's disease-driven yield loss that is whole plants dying rather than living plants
+       filling less. Guesses, in a direction every plant pathology text states: a white mould or a root rot
+       kills the plant it infects, while a rust leaves it standing and thin.
+       wm 0.7 and rot 0.8, because death is the symptom; blight 0.3; ctv 0.2; rust 0.1, because a rusted plant
+       lives to harvest. Range of use 0 to 1. Check: the field trial test holds what a harvest count would take
+       off a resistant line, which must be large enough to show the rule biting and no larger than the
+       resistance itself. */
+export const LATE = {
+  base: { wheat: 0.05, soy: 0.05, potato: 0.05, beet: 0.10, carrot: 0.05 },
+  kill: { wm: 0.7, rot: 0.8, blight: 0.3, rust: 0.1, ctv: 0.2 },
+};
+
+/* Discard rows: harvesting only the middle of a plot, which is the standard remedy for the thing the sixth
+   pass of this round modelled and left unanswered. That pass made a plot's yield depend on its neighbours;
+   real trials deal with it by not harvesting the rows that touch the boundary.
+   The practice is published and it is consistent. The University of Georgia takes its data from "the middle
+   four rows" of an eight-row plot, the Iowa corn test sows four-row plots and harvests "the centre two rows",
+   and the European standard for maize asks for "at least one treated border row on each side of the net plot"
+   (quicktrials.com, collecting EPPO PP 1/272(2) and both trials, read 2026-12-30). Half the rows sown, half
+   the rows weighed, in both of the trials that give a count.
+   keep 0.5: the share of a plot's rows that are harvested when the border is discarded. Published, as the two
+       trials above both halve. Range of use 0.25 to 1.
+   cut 0.67: the share of the neighbour effect that discarding those rows removes. Derived, not measured: a
+       plant grows into the gap beside it, so the row against the boundary takes most of what crosses it and
+       each row further in takes less. Taking the fall-off as a halving per row, the two outer rows of a
+       four-row plot carry 1 / (1 + 0.5) of the effect, which is 0.67. The halving is the guess; everything
+       else follows from it. Range of use 0.4 to 0.9. Check: the field trial test runs the same trials with the
+       border discarded and without, and holds what it does to the neighbour covariate and the error.
+   The cost follows from keep and needs no figure of its own: to weigh the same area you sow twice the rows, so
+   a plot with a discarded border costs twice what a plot costs, and the bill says so. */
+export const BORDER = { keep: 0.5, cut: 0.67 };
+
+export const PLANT = {
+  days: 14,
+  loss: { wheat: 0.015, soy: 0.01, potato: 0.01, beet: 0.007, carrot: 0.01 },
+  sd: 0.4, cv: 0.3, late: 0.05,
+};
+
 export const TREND = { share: 0.6 };
 
 /* The nearest-neighbour adjustment of Papadakis (1937), as Bartlett (1978) set it out. Every plot gets a
@@ -267,10 +640,29 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
    trials score every plot 1 to 4 and exclude the yield of any plot scored 1, for a drilling fault, a washed-out
    patch, bird or deer damage or a harvest error; one Suffolk site in their account had six plots excluded. So the
    hole is not a rarity to be designed away, it is part of running a trial.
-   lose 0.02: the chance each plot is scored out. A guess. AHDB give no rate, only that the trials harvest about
-       25,000 plots and that whole trials are rejected as well; at 2% a 24-plot environment loses a plot about
-       four times in ten, so most trials show nothing and some show one or two, which is how it reads in a real
-       season's reports. Range of use 0 to 0.1; above that the estimate below is being asked to carry the trial.
+   lose 0.011: the chance a plot of average stand is scored out. A guess, and reckoned back from the rate that
+       matters rather than set directly. AHDB give no rate, only that the trials harvest about 25,000 plots and
+       that whole trials are rejected as well; round 35 asked for 2% of plots, at which a 24-plot environment
+       loses a plot about four times in ten, so most trials show nothing and some show one or two, which is how
+       it reads in a real season's reports. The figure was 0.02 while the inspector was blind to the stand. Now
+       that thin plots are likelier to go (thin below) and the seedling blights thin some of them badly
+       (SEEDLING), 0.02 would have scored out 3.3% of plots, so it is set at 0.011 to hold the realized rate at
+       the 2% that round 35 asked for: measured 1.96% over 900 trials across every crop and replicated stage.
+       Fewer plots now go where nothing thinned them and more where a patch did, which is the point.
+       Range of use 0 to 0.1; above that the estimate below is being asked to carry the trial.
+   thin 1: the inspector is not blind. Three of the four reasons below, a gap in the drill row, a washed-out
+       patch and grazing, are things that leave a plot thin, so a plot's chance of being scored out rises as its
+       stand falls: the chance is lose x (1 + thin x how many standard deviations below its neighbours the plot
+       came up), floored at zero, which leaves the average rate at lose because those deviations average zero.
+       At 1 a plot one deviation thin is twice as likely to go and a plot one deviation thick never goes. A
+       guess; what is published is only that inspectors score plots on condition, not how steeply. The floor at
+       zero lifts the average rate a little above lose, by about 8% where the stand is ordinary, and the
+       seedling blights' patches lift it a good deal further, which is why lose was reckoned back from the
+       realized rate above. A scored-out plot of ordinary stand is 0.78 of a standard deviation thinner than the
+       rest, about 4% of the target stand, which is the rule's own arithmetic rather than a measurement of the
+       game. Range of use
+       0 (blind, as rounds 35 to 43 had it) to 2. Check: the field trial test holds the share of plots scored out
+       where it was, and the stand of a scored-out plot against the stand of the rest.
    maxShare 0.1: more than a tenth of an environment's plots scored out and the environment goes, like a whole
        trial rejected rather than analysed. A guess, and a guard rather than a rule; two plots are always allowed
        through, because a tenth of the game's small environments is one plot and the second would then always
@@ -292,7 +684,7 @@ export const DROP = { lost: 0.08, badCv: 25, reason: {
    goes wrong there takes the farm, which the farm's own chance of being lost before harvest already covers.
    Range of use: every crop and stage. The check is the field trial test, which counts the plots filled and holds
    the error's coefficient of variation and the heritability to the same ranges as before. */
-export const PLOT = { lose: 0.02, maxShare: 0.1, why: {
+export const PLOT = { lose: 0.011, maxShare: 0.1, thin: 1, outAt: 0.5, why: {
   skip: { en: 'a gap in the drill row', zh: '播種行有缺口' },
   wash: { en: 'a washed-out patch', zh: '有一塊被水沖掉' },
   graze: { en: 'birds or deer', zh: '鳥或鹿吃掉一部分' },
@@ -448,7 +840,14 @@ export const NURSERY = { stages: ['ayt', 'elite'], P: 0.9, reps: 2 };
    Disease: the line reads susceptible in the disease nursery, which means above halfway between the two checks.
    These are reservations, not a refusal: the report names them and the release check asks for an elite trial with
    none of them. */
-export const STD = { lodge: 1, matLate: 5 };
+/* What the release committee holds against a line besides yield. lodge 1 point and matLate 5 days are rounds 13
+   and 14's. stand 0.97: a line whose own stand comes in more than 3% below the yield check's is marked as a poor
+   establisher, which is a reservation a committee really does raise, because a variety that comes up thin needs a
+   higher seeding rate and costs the grower seed. Reckoned back from the spread rather than guessed: a line's
+   emergence runs 2% either side of target (STAND), so the gap between two lines is triangular on 4% either way
+   and a gap past 3% is the worst 3% of draws. Range of use: every crop and stage. Check: the field trial test
+   holds the share of lines marked for it, which should be a few in a hundred. */
+export const STD = { lodge: 1, matLate: 5, stand: 0.97 };
 
 /* How big a trial has to be. A new variety is usually expected to beat the check by about 5% before anyone will
    grow it, so the game works out how many environments it would take to tell a 5% difference apart at the 5% level,
@@ -579,7 +978,7 @@ export function worth(crop, dYield, q = null, qCk = null, tw = null, twCk = null
    than a real program's, whose preliminary trial alone holds hundreds of lines, so the plot bill here is a small
    fraction of that; what carries over is the shape of the answer, which is that a variety grown over a district
    repays its testing many times in its first season. */
-export const COST = { plot: 25, strip: 75, site: 400 };
+export const COST = { plot: 25, strip: 75, site: 400, treat: 2, vigour: 15, count: 2 };
 
 /* site 400: what one location costs for one season before a single plot is sown. A guess. It stands for the land,
    the travel, sowing and harvesting the site, and the cooperator's time, none of which a programme pays twice for
@@ -889,8 +1288,20 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     ...entries.slice(0, MAX_ENTRIES).map(e => ({ id: e.id, role: null, line: e.line }))];
   /* shape: the locations and replications the player paid for, from trialShapes. The stage's own design is the
      default, and a strip trial keeps its shape, because a farm's field is not the programme's to divide. */
-  const nLoc = shape && !S.strip ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
-  const nRep = shape && !S.strip ? Math.max(1, shape.reps) : S.reps;
+  /* A shape may carry only the flags, with no locations or replications of its own, in which case the stage's
+     own design stands: the shape says what the player chose and silence is no choice. */
+  const nLoc = shape && !S.strip && shape.locs != null ? Math.min(LOCATIONS.length, Math.max(1, shape.locs)) : S.locs;
+  const nRep = shape && !S.strip && shape.reps != null ? Math.max(1, shape.reps) : S.reps;
+  const treated = !!(shape && shape.treat);                    // the seed was treated against the blights
+  const tested = !!(shape && shape.vigour);                    // the seed lots were vigour-tested
+  /* the programme waited for the soil to warm before drilling. The usual date is the reference, so waiting is
+     what changes the numbers and nothing an earlier round published moves. See PLANT. */
+  const warmed = !!(shape && shape.warm);
+  const counted = !!(shape && shape.count);                   // somebody walked the plots and counted the stand
+  const trimmed = !!(shape && shape.trim);                   // the border rows were sown and not harvested
+  const cntSd = countSd(crop);                                // what a count's own sample does to the number
+  const standCv = STAND.cv * (warmed ? 1 - PLANT.cv : 1);     // warm soil brings a plot's stand up more evenly
+  const dayLoss = PLANT.loss[crop] || 0;                      // what one day past the optimum date costs
   /* which locations, not only how many. A programme names the places a variety is meant for, its target
      population of environments, and the trial answers for those places and no others. Where the shape names
      none, the trial takes the first of the list, as it always did. */
@@ -911,13 +1322,46 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     const race = !!(RS && C.rGene && rnd() < boom * (loc.id === 'south' ? RS.south : RS.other));
     const same = rnd() < ROT.same;                                  // the field grew the same crop last year
     const P = clamp(pressure(loc, d, wet) * (same ? (ROT.mult[d] || 1) : 1), 0, 1);
-    envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
+    /* the seedling blights' own pressure in this field, which is not the trial's pathogen. See SEEDLING. */
+    const sdRaw = clamp(SEEDLING.base * (1 + SEEDLING.wet * (wet - 0.5)) * (0.5 + loc.wet)
+      * (same ? (SEEDLING.mult[crop] || 1) : 1) * (warmed ? 1 - PLANT.sd : 1), 0, SEEDLING.cap);
+    const sdP = treated ? sdRaw * (1 - SEED_TREAT.cut) : sdRaw;         // what the seed treatment leaves
+    envs.push({ loc: loc.id, year: yi + 1, farm: S.farms ? fm : null, wet, prod, P, sdP, sdRaw, race, prev: same ? 'same' : 'break', qs: QENV[crop] ? QENV[crop](wet, rnd, loc.id) : 0 });
   }
   // plots: y[i][e][k], disease rating s[i][e][k]
   const y = all.map(() => envs.map(() => [])), sv = all.map(() => envs.map(() => [])), mt = all.map(() => envs.map(() => [])), lg = all.map(() => envs.map(() => [])), qt = all.map(() => envs.map(() => []))
   const wm = all.map(() => envs.map(() => []));          // moisture at harvest, the two grain crops only
   const tw = all.map(() => envs.map(() => []));          // test weight, wheat only
+  const sd = all.map(() => envs.map(() => []));          // what the seedling blights took from each plot's stand
+  const hv = all.map(() => envs.map(() => []));          // what a count taken at harvest would have read
+  const st = all.map(() => envs.map(() => []));          // the plant stand counted in the plot
   const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
+  /* The seed lot each entry was sown from. One lot carries the whole trial, which is the point of it: the same
+     shortfall sits in every plot of that entry at every location, so replication cannot average it away. See
+     VIGOUR. */
+  const vigOf = all.map(() => gauss(rnd));                       // the lot's own vigour, which no test sees whole
+  const germOf = all.map((_, i) => clamp(SEED_LOT.germMean + SEED_LOT.germSd
+    * (VIGOUR.rGerm * vigOf[i] + Math.sqrt(1 - VIGOUR.rGerm ** 2) * gauss(rnd)), 0, 1));
+  /* The accelerated ageing test, run only if the programme paid for it: a second reading of the same vigour,
+     and a closer one than the germination test. See VIGOUR. */
+  const aaOf = all.map((_, i) => tested
+    ? clamp(SEED_LOT.germMean + SEED_LOT.germSd * 2 * (VIGOUR.rAA * vigOf[i] + Math.sqrt(1 - VIGOUR.rAA ** 2) * gauss(rnd)), 0, 1)
+    : null);
+  const gBar = mean(germOf), vBar = mean(vigOf);
+  /* What the trial can predict of a lot's field shortfall from the tests it holds. Nothing here reads the lot's
+     real vigour: with the germination test alone the best guess of it is rGerm times that test in standard
+     units, and with the ageing test as well the two are weighted as the normal equations say. See VIGOUR. */
+  const zOf = v => SEED_LOT.germSd > 0 ? (v - SEED_LOT.germMean) / SEED_LOT.germSd : 0;
+  const guessOf = all.map((_, i) => {
+    const zg = zOf(germOf[i]);
+    if (aaOf[i] == null) return VIGOUR.rGerm * zg;
+    const za = zOf(aaOf[i]) / 2, rga = VIGOUR.rGerm * VIGOUR.rAA;       // the two tests' own correlation
+    const det = 1 - rga * rga;
+    if (det <= 0) return VIGOUR.rAA * za;
+    return ((VIGOUR.rGerm - rga * VIGOUR.rAA) * zg + (VIGOUR.rAA - rga * VIGOUR.rGerm) * za) / det;
+  });
+  const seedShortOf = all.map(() => 0);     // the trial's average shortfall per entry, filled below
+  const seedGuessOf = all.map(() => 0);     // and what the tests predicted of it
   envs.forEach((E, e) => {
     const blocks = Array.from({ length: r }, () => RANDOM.BLOCK * gauss(rnd));
     // a random order of the entries in each row, and where each entry sits in it
@@ -940,19 +1384,106 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
        cannot touch it: that is what a row-column design is for, and round 41 fits it and reports what it was
        worth. The twist is what is left for finer blocks inside a replication to chase.
        No new number: the surface is geometry, and TREND.share is round 33's. */
+    const zEnv = all.map(() => new Array(r).fill(0));     // each plot's stand in standard units, for the inspection
     const bt = [gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd), gauss(rnd)];
     const spread = F.cv * (S.strip ? STRIP.cv : 1);
     const sTrend = spread * Math.sqrt(TREND.share), sPlot = spread * Math.sqrt(1 - TREND.share);
+    /* The stand takes its share of the plot error rather than adding to it: a thin plot yields less by what
+       the crop cannot make up, and the rest of the plot error is scaled back so the total is what it was. */
+    /* comp is measured in a field, where the plants that fill a gap are the ones around it; in a trial some of
+       them are in the plot next door, so the thin plot keeps only part of the compensation and the neighbours
+       take the rest. See NEIGH. */
+    /* With the border discarded, only what reaches the middle rows is weighed, so the share that crosses the
+       boundary is cut and the rest stays with the plot that grew it. See BORDER. */
+    const share = NEIGH.share * (trimmed ? 1 - BORDER.cut : 1);
+    const compOwn = STAND.comp[crop] * (1 - share), takeC = STAND.comp[crop] * share;
+    /* the same two for a plot harvested whole, which is the reference the plot error is pinned to: the
+       published competition figures were measured in trials that weighed the border rows, so a trial that
+       discards them is allowed to come out below them. See BORDER. */
+    const compOwn0 = STAND.comp[crop] * (1 - NEIGH.share), takeC0 = STAND.comp[crop] * NEIGH.share;
     const lin = (q, n) => n > 1 ? ((q + 0.5) / n - 0.5) * Math.sqrt(12) : 0;        // position, variance 1
     const qua = (q, n) => n > 2 ? (((q + 0.5) / n - 0.5) ** 2 - 1 / 12) * Math.sqrt(180) : 0;
     // only the pieces that can vary count toward the standardizing, so a one-range trial keeps the same spread
     const terms = Math.max(1, (g > 1 ? 1 : 0) + (g > 2 ? 1 : 0) + (r > 1 ? 1 : 0) + (r > 2 ? 1 : 0) + (g > 1 && r > 1 ? 1 : 0));
     const trend = (k, j) => { const x = lin(j, g), z = lin(k, r);
       return sTrend * (bt[0] * x + bt[1] * qua(j, g) + bt[2] * z + bt[3] * qua(k, r) + bt[4] * x * z) / Math.sqrt(terms); };
+    /* Every plot's stand is drawn before any yield is, because a plot's yield now depends on what its
+       neighbours did as well as on itself: a plant on the edge of a thin plot grows into the gap. See NEIGH.
+       The seedling blights come in patches: a plot either sits in one and takes the whole of the field's loss
+       or takes none of it. What it loses is stand, and what the stand costs the yield is the same share as for
+       any other thinning, so the crop's compensation applies. See SEEDLING. */
+    const emgOf = all.map(A => STAND.emerge * (2 * hashRnd('emg|' + (A.line.a || A.id))() - 1));
+    /* What the lot costs the stand: its vigour against the trial's own average lot, scaled as VIGOUR.gap says
+       and by how hard the sowing was. The tests only estimate this. */
+    const seedOf = all.map((_, i) => VIGOUR.gap * SEED_LOT.germSd * (vBar - vigOf[i]) * (0.5 + E.wet));
+    seedOf.forEach((v, i) => { seedShortOf[i] += v / envs.length; });
+    all.forEach((_, i) => { seedGuessOf[i] += VIGOUR.gap * SEED_LOT.germSd * (mean(guessOf) - guessOf[i]) * (0.5 + E.wet) / envs.length; });
+    const zsOf = all.map(() => new Array(r).fill(0)), sdOf = all.map(() => new Array(r).fill(0));
+    for (let i = 0; i < all.length; i++) for (let k = 0; k < r; k++) {
+      zsOf[i][k] = gauss(rnd);
+      sdOf[i][k] = E.sdP > 0 && rnd() < SEEDLING.patch ? Math.min(SEEDLING.cap, E.sdP / SEEDLING.patch) : 0;
+      zEnv[i][k] = zsOf[i][k] - (sdOf[i][k] + seedOf[i]) / standCv;   // the inspector sees the patches and a weak lot
+    }
+    // how far a plot's stand fell short of the trial's own average, as a fraction of it
+    const shortOf = (i, k) => sdOf[i][k] + seedOf[i] - emgOf[i] - standCv * zsOf[i][k];
+    // the mean shortfall of the plots either side of this one along its range, which is what it can grow into
+    const nbOf = all.map((_, i) => Array.from({ length: r }, (_, k) => {
+      const j = at[k][i], nb = [];
+      if (j > 0) nb.push(shortOf(rows[k][j - 1], k));
+      if (j < all.length - 1) nb.push(shortOf(rows[k][j + 1], k));
+      return nb.length ? mean(nb) : 0;
+    }));
+    /* Competition and the blights' patches take their share of the plot error rather than adding to it, as the
+       stand does: both are measured here, their variances come out of what is left for the plain plot error,
+       and the total stays what the published trial variances said it should be. So what these rounds change is
+       the shape of the error, not its size. Three of its four parts can now be reached by an analysis: the
+       plot's own stand, the patches, and what the plots either side of it did; only the last part is noise.
+       The error still comes out a little above the plain plot error, because the neighbours' gains and the thin
+       plot's loss are negatively correlated and a mean square between correlated plots runs above their own
+       variance. That remainder is the price of the plots not being independent, which is this round's point. */
+    /* Everything the stand does to a plot's yield, in one term: what the line's own emergence and this plot's
+       own stand did, less what the blights' patch took, plus what it grew into its neighbours' gaps. */
+    const dStand = (i, k) => (1 - compOwn) * (emgOf[i] + standCv * zsOf[i][k] - sdOf[i][k] - seedOf[i]) + takeC * nbOf[i][k];
+    /* How much of the plot error that term already is. What the analysis will call error is what is left of it
+       after the entry and range means come out, so that is what is measured here, on the same degrees of
+       freedom the analysis uses. Taking it this way carries the negative correlation between a thin plot's
+       loss and its neighbours' gains, which a sum of separate variances would miss. */
+    /* The reference is the usual date. The published trial variances this game is pinned to were measured in
+       trials drilled when trials are drilled, so the plot error of a first-chance sowing is what they say and
+       the error of a sowing into warm soil is allowed to come out below them. That is why the mean square taken
+       out of the plot error here is the one the usual date would have given, not the one this date gave: with
+       the warm sowing the difference between the two stays out of the error instead of being handed back to the
+       part that no analysis can reach. At the usual date the two are the same thing and nothing moves. */
+    const dStand0 = (warmed || trimmed)
+      ? (i, k) => (1 - compOwn0) * (emgOf[i] + STAND.cv * zsOf[i][k]
+          - (warmed ? Math.min(SEEDLING.cap, sdOf[i][k] / (1 - PLANT.sd)) : sdOf[i][k]) - seedOf[i])
+        + takeC0 * (() => {
+          const j = at[k][i], nb = [];
+          const s0 = (ii, kk) => (warmed ? Math.min(SEEDLING.cap, sdOf[ii][kk] / (1 - PLANT.sd)) : sdOf[ii][kk])
+            + seedOf[ii] - emgOf[ii] - STAND.cv * zsOf[ii][kk];
+          if (j > 0) nb.push(s0(rows[k][j - 1], k));
+          if (j < all.length - 1) nb.push(s0(rows[k][j + 1], k));
+          return nb.length ? mean(nb) : 0;
+        })()
+      : dStand;
+    const standMS = (() => {
+      const G = all.length; if (G < 2 || r < 2) return 0;
+      const d = all.map((_, i) => Array.from({ length: r }, (_, k) => dStand0(i, k)));
+      const rowM = d.map(row => mean(row)), colM = Array.from({ length: r }, (_, k) => mean(d.map(row => row[k])));
+      const gM = mean(rowM);
+      let ss = 0;
+      for (let i = 0; i < G; i++) for (let k = 0; k < r; k++) ss += (d[i][k] - rowM[i] - colM[k] + gM) ** 2;
+      return ss / ((G - 1) * (r - 1));
+    })();
+    const sRest2 = Math.sqrt(Math.max(0.05 * sPlot * sPlot, sPlot * sPlot - standMS));
     all.forEach((A, i) => {
       const gl = RANDOM.GL * gauss(hashRnd(A.id + '|' + (A.line.a || '') + '|' + E.loc)), gly = RANDOM.GLY * gauss(rnd);
+      // the line's own emergence: a property of its genotype, the same in every trial it stands in
+      const emg = emgOf[i];
       for (let k = 0; k < r; k++) {
         let gy = 0, sus = 0, md = 0, lt = 0, qv = 0, dl = 0, tv = 0;
+        const zs = zsOf[i][k], sdLoss = sdOf[i][k];
+        sd[i][e].push(sdLoss);
         const envL = lodgeField(E), lLoss = lodges ? AGRO.lodgeLoss[crop] : 0;
         for (let p = 0; p < RANDOM.PLANTS; p++) {
           const gg = sampleLine(A.line, rnd), ph = phenotype(crop, gg);
@@ -975,13 +1506,28 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + sPlot * gauss(rnd))));
+        const standNow = Math.max(0, STAND.target[crop] * (1 + emg + standCv * zs + cntSd * gauss(rnd)) * (1 - sdLoss - seedOf[i]));
+        st[i][e].push(standNow);
+        /* What a count taken at harvest would have read: the same plot less the plants the season took and the
+           plants this plot's disease killed. Reported as a warning, never used for a yield. See LATE. */
+        hv[i][e].push(Math.max(0, standNow * (1 - (LATE.base[crop] || 0) - (LATE.kill[d] || 0) * F.loss * E.P * sus)));
+        /* What waiting cost this plot: the days at the crop's published rate, and more of it the later the
+           line matures, because the season it lost is the season the late line needed. See PLANT. */
+        const dDate = warmed ? -PLANT.days * dayLoss * (1 + PLANT.late * (md - ckMat)) : 0;
+        y[i][e].push(Math.max(0, F.mu * E.prod * gy * (1 + gl + gly + blocks[k] + trend(k, at[k][i]) + dStand(i, k) + dDate + sRest2 * gauss(rnd))));
         sv[i][e].push(clamp(E.P * sus + RANDOM.RATE * gauss(rnd), 0, 1));
       }
     });
     // plots scored out at the pre-harvest inspection, then filled by Yates's estimate
     const gone = [], whyP = Object.keys(PLOT.why);
-    if (r >= 2) for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) if (rnd() < PLOT.lose) gone.push([i, k, whyP[Math.floor(rnd() * whyP.length)]]);
+    if (r >= 2) for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) {
+      /* A plot thinner than PLOT.outAt of its target is scored out for certain: an inspector does not pass a
+         plot that lost half its stand, and a trial does not carry one to harvest. Otherwise a thin plot is
+         only likelier to go. See PLOT. */
+      const gone0 = 1 + standCv * zEnv[i][k] < PLOT.outAt;
+      const chance = gone0 ? 1 : Math.max(0, PLOT.lose * (1 - PLOT.thin * zEnv[i][k]));
+      if (rnd() < chance) gone.push([i, k, whyP[Math.floor(rnd() * whyP.length)]]);
+    }
     if (gone.length) {
       const perEntry = all.map(() => 0), perBlock = Array.from({ length: r }, () => 0);
       for (const [i, k] of gone) { perEntry[i]++; perBlock[k]++; }
@@ -1030,8 +1576,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, plan: kept.map(e => plan[e]),
-      gone: kept.map(e => envs[e].gone || null) });
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: counted ? st.map(pick) : null, hv: counted ? hv.map(pick) : null, sd: counted ? sd.map(pick) : null, germ: germOf, aa: aaOf, seedShort: counted ? seedShortOf : null, seedGuess: counted ? seedGuessOf : null, plan: kept.map(e => plan[e]),
+      gone: kept.map(e => envs[e].gone || null),
+      /* when the trial was drilled, and what that date did to it. See PLANT. */
+      date: { warmed, days: PLANT.days, loss: dayLoss, late: PLANT.late, cv: standCv, cvPlain: STAND.cv, sdCut: PLANT.sd },
+      counted });
   r2.dropped = dropped;
   r2.nursery = nursery;
   r2.deployed = deployed || 0;
@@ -1048,6 +1597,19 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (e.mat != null && ck.mat != null && e.mat - ck.mat > STD.matLate) f.push('mat');
         if (e.q != null && ck.q != null && Q && ck.q - e.q > Q.sd) f.push('qual');
         if (e.q != null && Q && Q.floor != null && e.q < Q.floor && ck.q >= Q.floor) f.push('grade');
+        /* A line is marked a poor establisher only if three things hold. It is more than STD.stand below the
+           check. The gap beats twice the standard error of the two entries' stands together, because without
+           that a preliminary trial of four plots marks a fifth of its lines on noise alone. And the gap is
+           still there once the seed is accounted for: the trial germination-tested what it sowed, so a thin
+           stand that the entry's own lot explains is the seed and not the variety, and a committee asks that
+           question before it asks about the variety. Without that third test the mark fired on nearly a third
+           of lines, almost all of them on the lot. See VIGOUR. */
+        const par = v => (v.standPar != null ? v.standPar : v.stand);
+        if (e.stand != null && ck.stand != null && ck.stand > 0) {
+          const eP = par(e), cP = par(ck);
+          if (cP > 0 && eP / cP < STD.stand && e.standSe != null && ck.standSe != null
+            && cP - eP > 2 * Math.sqrt(e.standSe ** 2 + ck.standSe ** 2)) f.push('stand');
+        }
         if (half != null && nd[e.id] != null && nd[e.id] >= half) f.push('dis');
       }
       e.flags = f;
@@ -1336,6 +1898,269 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* The plant stand as a covariate: an analysis of covariance, the textbook answer to a nuisance the trial
+     measured. Every plot's residual, after its entry's mean and its block's mean, is regressed on how far that
+     plot's stand sat from its environment's mean stand, and the slope's work comes out of the error. The slope
+     is in tonnes a hectare for each plant of stand, which is the figure an agronomist reads. Reported, never
+     used: the trial's own least significant difference, heritability and calls stay on the ordinary analysis.
+     Whether it is worth anything is the crop's business, not the method's: see STAND. */
+  /* Why this adjustment is reported and never used to rank. The question has been settled in print: Piana and
+     others analysed 33 environments of the Common Bean Assay of Rio Grande do Sul for exactly it, comparing no
+     adjustment, adjustment to the overall average stand, adjustment to each genotype's own average stand, and
+     adjustment to the average of genotype groups (Pesquisa Agropecuaria Brasileira, read 2026-12-29). They found
+     stand significant on yield in 70% of environments and genotype significant on stand in 85%, and concluded
+     that an adjustment must account for the genotype's own effect on stand. This game's trials agree closely
+     without having been built to: the within-entry slope is significant in 64% of them, and genotype moves the
+     stand in nearly all.
+     Accounting for it means adjusting each plot to its own entry's mean stand, which leaves the entry means
+     exactly where they were, because the deviations inside an entry cancel. The error reduction below is that
+     analysis. The moved means beside it are the other model, and measured against what the lines are really
+     worth, over 300 short trials a crop, ranking on them changes the top three in about one trial in ten and
+     those lines are worth 0.01 to 0.05 of a point of check more, which is nothing. So the report prints the
+     moves and tells the player to rank on the means as they stand. */
+  let acov = null;
+  if (agro && agro.st && r >= 2 && mse != null && gm > 0) {
+    let sxx = 0, sxy = 0, n = 0;
+    const res = [], cov = [];
+    envs.forEach((_, e) => {
+      const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      let sm = 0, cnt = 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) { sm += agro.st[i][e][k]; cnt++; }
+      const smean = cnt ? sm / cnt : 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) {
+        const rr = y[i][e][k] - cell[i][e] - bm[k] + em[e], c = agro.st[i][e][k] - smean;
+        res.push(rr); cov.push(c); n++; sxx += c * c; sxy += c * rr;
+      }
+    });
+    if (n > 0 && sxx > 0) {
+      const b = sxy / sxx;
+      let ss = 0; for (let t = 0; t < n; t++) { const d = res[t] - b * cov[t]; ss += d * d; }
+      const dfA = Math.max(1, dfe - 1);                                            // one more parameter, the slope
+      const mseA = ss / dfA;
+      const lsdA = g >= 3 && E >= 2 && msgeCell != null
+        ? t05(dfge) * Math.sqrt(2 * Math.max(0, (r * msgeCell - mse + mseA) / r) / E)
+        : (E === 1 ? t05(dfA) * Math.sqrt(2 * mseA / r) : null);
+      const changed = [];
+      if (lsd != null && lsdA != null) for (let i = 0; i < g; i++) {
+        if (i === ck) continue;
+        const d = entryMean[i] - entryMean[ck];
+        if ((d > lsd) !== (d > lsdA) || (-d > lsd) !== (-d > lsdA)) changed.push(all[i].id);
+      }
+      const sAll = all.flatMap((A, i) => agro.st[i].flat());      // every plot, not the entry means
+      /* The adjusted entry means, which is what an analysis of covariance is actually for: each entry's mean
+         less the slope times how far its own stand sat from the trial's. This is where the danger is. The slope
+         is estimated within entries, where stand is nothing but the seedbed, and then applied between entries,
+         where part of a stand difference is the line's own emergence. So the adjustment moves a line's figure by
+         something that is partly real. The report gives the largest move it made. */
+      const smAll = mean(sAll);
+      const adj = all.map((A, i) => entryMean[i] - b * (mean(agro.st[i].flat()) - smAll));
+      const ckA = adj[ck] > 0 ? adj[ck] : null, ckM = entryMean[ck] > 0 ? entryMean[ck] : null;
+      let moved = null; const moves = {};
+      if (ckA && ckM) for (let i = 0; i < g; i++) {
+        if (i === ck || all[i].role) continue;
+        const d = 100 * adj[i] / ckA - 100 * entryMean[i] / ckM;
+        moves[all[i].id] = r2(d);
+        if (!moved || Math.abs(d) > Math.abs(moved.by)) moved = { id: all[i].id, by: r2(d) };
+      }
+      acov = {
+        b: Math.round(b * 1e5) / 1e5, target: STAND.target[crop], comp: STAND.comp[crop],
+        lo: r2(Math.min(...sAll) / STAND.target[crop]), hi: r2(Math.max(...sAll) / STAND.target[crop]),
+        cv: r2(100 * Math.sqrt(mse) / gm), cvAdj: r2(100 * Math.sqrt(mseA) / gm),
+        cut: mse > 0 ? Math.round(100 * (1 - mseA / mse)) : 0, eff: mseA > 0 ? r2(mse / mseA) : null,
+        lsd: lsd == null ? null : r2(lsd), lsdAdj: lsdA == null ? null : r2(lsdA), changed, df: dfe,
+        moved, moves, emerge: STAND.emerge,
+      };
+    }
+  }
+  /* The neighbours' stand as a second covariate. Round 44's covariance analysis regresses a plot on its own
+     stand, which cannot see interplot competition at all, because what competition does is tie a plot's yield
+     to the plot beside it. The trial already counted those plots, so their stand can go in as a second
+     regressor, which is the analysis the published work on competition fits. Both slopes are taken together by
+     solving the two normal equations, and what is reported is what the neighbour term adds over the own-stand
+     term alone: the error it takes off, and the largest move it makes in a line's percent of check. Reported,
+     never used, like the neighbour and block analyses before it. See NEIGH. */
+  let nbr = null;
+  if (agro && agro.st && agro.plan && r >= 2 && g >= 3 && mse != null && gm > 0 && acov) {
+    const xs = [], ns = [], rs = [];
+    envs.forEach((_, e) => {
+      const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      const rows = (agro.plan[e] || []);
+      let sm = 0, cnt = 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) { sm += agro.st[i][e][k]; cnt++; }
+      const smean = cnt ? sm / cnt : 0;
+      for (let k = 0; k < r; k++) {
+        const order = rows[k]; if (!order || order.length !== g) continue;
+        for (let j = 0; j < g; j++) {
+          const i = order[j], nb = [];
+          if (j > 0) nb.push(agro.st[order[j - 1]][e][k]);
+          if (j < g - 1) nb.push(agro.st[order[j + 1]][e][k]);
+          if (!nb.length) continue;
+          rs.push(y[i][e][k] - cell[i][e] - bm[k] + em[e]);
+          xs.push(agro.st[i][e][k] - smean);
+          ns.push(mean(nb) - smean);
+        }
+      }
+    });
+    const n = rs.length;
+    if (n > 3) {
+      let sxx = 0, snn = 0, sxn = 0, sxy = 0, sny = 0;
+      for (let t = 0; t < n; t++) {
+        sxx += xs[t] * xs[t]; snn += ns[t] * ns[t]; sxn += xs[t] * ns[t];
+        sxy += xs[t] * rs[t]; sny += ns[t] * rs[t];
+      }
+      const det = sxx * snn - sxn * sxn;
+      if (det !== 0 && snn > 0) {
+        const b1 = (snn * sxy - sxn * sny) / det, b2 = (sxx * sny - sxn * sxy) / det;
+        let ss = 0; for (let t = 0; t < n; t++) { const d = rs[t] - b1 * xs[t] - b2 * ns[t]; ss += d * d; }
+        const dfB = Math.max(1, dfe - 2), mseB = ss / dfB;
+        /* the own-stand fit on the same plots, so the two are compared on the same data and not on acov's,
+           which also uses the plots at the ends of a range that have one neighbour */
+        const bA = sxx > 0 ? sxy / sxx : 0;
+        let ssA = 0; for (let t = 0; t < n; t++) { const d = rs[t] - bA * xs[t]; ssA += d * d; }
+        const mseA = ssA / Math.max(1, dfe - 1);
+        // what the neighbour term moves: the adjusted entry means, as percent of the check
+        const smAll = mean(all.flatMap((A, i) => agro.st[i].flat()));
+        const nbMean = all.map((A, i) => {
+          const v = [];
+          envs.forEach((_, e) => { const rows2 = agro.plan[e] || [];
+            for (let k = 0; k < r; k++) { const order = rows2[k]; if (!order || order.length !== g) continue;
+              const j = order.indexOf(i); if (j < 0) continue; const nb = [];
+              if (j > 0) nb.push(agro.st[order[j - 1]][e][k]);
+              if (j < g - 1) nb.push(agro.st[order[j + 1]][e][k]);
+              if (nb.length) v.push(mean(nb)); } });
+          return v.length ? mean(v) : smAll;
+        });
+        const adj = all.map((A, i) => entryMean[i] - b1 * (mean(agro.st[i].flat()) - smAll) - b2 * (nbMean[i] - smAll));
+        const ckB = adj[ck] > 0 ? adj[ck] : null, ckM = entryMean[ck] > 0 ? entryMean[ck] : null;
+        let moved = null;
+        if (ckB && ckM) for (let i = 0; i < g; i++) {
+          if (i === ck || all[i].role) continue;
+          const d = 100 * adj[i] / ckB - 100 * entryMean[i] / ckM;
+          if (!moved || Math.abs(d) > Math.abs(moved.by)) moved = { id: all[i].id, by: r2(d) };
+        }
+        nbr = { b1: Math.round(b1 * 1e5) / 1e5, b2: Math.round(b2 * 1e5) / 1e5, take: r2(STAND.comp[crop] * NEIGH.share), own: r2(STAND.comp[crop] * (1 - NEIGH.share)),
+          cut: mseA > 0 ? Math.round(100 * (1 - mseB / mseA)) : 0, eff: mseB > 0 ? r2(mseA / mseB) : null,
+          cv: r2(100 * Math.sqrt(mseA) / gm), cvAdj: r2(100 * Math.sqrt(mseB) / gm), df: dfe, n, moved };
+      }
+    }
+  }
+  /* What the seedling blights did to this trial: how hard they pressed, how many plots sat in a patch, what
+     the worst one lost, and whether the break crop was any help in this crop. See SEEDLING. */
+  let seed = null;
+  if (agro && agro.sd) {
+    const all2 = agro.sd.flatMap(row => row.flat());
+    if (all2.length) {
+      const hit = all2.filter(v => v > 0);
+      const ps = envs.map(E => E.sdP || 0);
+      seed = {
+        p: r2(100 * mean(ps)), worstP: r2(100 * Math.max(...ps)),
+        share: Math.round(1000 * hit.length / all2.length) / 10,
+        lost: r2(100 * mean(all2)), worst: r2(100 * Math.max(...all2, 0)),
+        same: envs.filter(E => E.prev === 'same').length, of: envs.length,
+        mult: SEEDLING.mult[crop] || 1, comp: STAND.comp[crop],
+        cost: r2(100 * (1 - STAND.comp[crop]) * mean(all2)),
+        /* treated: what the seed treatment held back, as the stand it saved. The pressure it took off is the
+           difference between the field's raw pressure and the one that ran, and the stand saved is that
+           difference, since a patch takes the field's whole loss and the patches are a quarter of the plots. */
+        treated: envs.some(E => E.sdRaw != null && E.sdP !== E.sdRaw),
+        saved: r2(100 * mean(envs.map(E => (E.sdRaw == null ? 0 : E.sdRaw - E.sdP)))),
+        wouldBe: r2(100 * mean(envs.map(E => (E.sdRaw == null ? E.sdP : E.sdRaw)))),
+      };
+    }
+  }
+  /* What a count taken at harvest would have done instead. The same covariance analysis, fitted on the stand
+     a harvest count would have read, and then the move it makes in each line's percent of check is set beside
+     that line's disease rating. If the moves run with the ratings, the adjustment is crediting the lines the
+     disease thinned and docking the ones that stood, which is the rule about a covariate being independent of
+     the treatment, biting. See LATE. */
+  let late = null;
+  if (agro && agro.hv && agro.st && r >= 2 && mse != null && gm > 0 && acov) {
+    let sxx = 0, sxy = 0, n = 0;
+    envs.forEach((_, e) => {
+      const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      let sm = 0, cnt = 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) { sm += agro.hv[i][e][k]; cnt++; }
+      const smean = cnt ? sm / cnt : 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) {
+        const rr = y[i][e][k] - cell[i][e] - bm[k] + em[e], c = agro.hv[i][e][k] - smean;
+        n++; sxx += c * c; sxy += c * rr;
+      }
+    });
+    if (n > 0 && sxx > 0) {
+      const bH = sxy / sxx;
+      const hAll = all.flatMap((A, i) => agro.hv[i].flat());
+      const hBar = mean(hAll);
+      const adjH = all.map((A, i) => entryMean[i] - bH * (mean(agro.hv[i].flat()) - hBar));
+      const ckH = adjH[ck] > 0 ? adjH[ck] : null, ckM = entryMean[ck] > 0 ? entryMean[ck] : null;
+      if (ckH && ckM) {
+        const xs = [], ys = []; let worst = null;
+        for (let i = 0; i < g; i++) {
+          if (i === ck || all[i].role) continue;
+          const move = 100 * adjH[i] / ckH - 100 * entryMean[i] / ckM;
+          const rate = mean(dis[i]);
+          xs.push(rate); ys.push(move);
+          if (!worst || move < worst.by) worst = { id: all[i].id, by: r2(move), dis: r3(rate) };
+        }
+        /* the moves against the disease ratings. The slope is positive, because yield rises with stand, so a
+           line whose harvest stand is low is credited: its yield is raised as though the gap were the
+           seedbed's fault. A line that stayed healthy is docked for the same reason. So a positive correlation
+           between a line's move and its disease rating is resistance being taken out as if it were seedbed,
+           and that is what these trials show. */
+        let cor = null;
+        if (xs.length > 2) {
+          const mx = mean(xs), my = mean(ys);
+          let sxy2 = 0, sx2 = 0, sy2 = 0;
+          for (let i2 = 0; i2 < xs.length; i2++) { sxy2 += (xs[i2] - mx) * (ys[i2] - my); sx2 += (xs[i2] - mx) ** 2; sy2 += (ys[i2] - my) ** 2; }
+          if (sx2 > 0 && sy2 > 0) cor = r2(sxy2 / Math.sqrt(sx2 * sy2));
+        }
+        late = {
+          b: Math.round(bH * 1e5) / 1e5, cor, worst,
+          base: Math.round(100 * (LATE.base[crop] || 0)),
+          kill: Math.round(100 * (LATE.kill[DIS[crop]] || 0)),
+          lost: r2(100 * (1 - mean(hAll) / mean(all.flatMap((A, i) => agro.st[i].flat())))),
+        };
+      }
+    }
+  }
+  /* Whether anybody counted the stand, and what the count bought: the covariance adjustment's own figures sit
+     in the acov block, and what matters here is the price beside them. See COST.count. */
+  let count = null;
+  if (agro && agro.counted != null) {
+    const plots = all.length * envs.length * r;
+    count = {
+      counted: !!agro.counted, per: COST.count, bill: plots * COST.count, plots,
+      /* what one sample of a plot holds, and the error that gives. See COUNT. */
+      sample: COUNT.sample[crop] || null, sd: r2(100 * countSd(crop)),
+      /* what the adjustment was worth, where it could be fitted: the precision it bought and the verdicts it
+         changed. Both are null in a trial that did not count. */
+      eff: acov ? acov.eff : null, changed: acov && acov.changed ? acov.changed.length : null,
+    };
+  }
+  /* The planting date: whether the programme waited for the soil to warm, and what the wait cost. The cost is
+     worked out from each line's own maturity, because the season a late sowing loses is the season a late line
+     needed. See PLANT. */
+  let date = null;
+  if (agro && agro.date) {
+    const D = agro.date;
+    const matsOf = i => (agro.mt && agro.mt[i] ? mean(agro.mt[i].flat()) : null);
+    const ckM = matsOf(ck);
+    const costOf = i => {
+      const m = matsOf(i), c = ckM;
+      return 100 * D.days * D.loss * (1 + (m != null && c != null ? D.late * (m - c) : 0));
+    };
+    const lineIdx = all.map((A, i) => i).filter(i => !all[i].role);
+    const costs = lineIdx.map(costOf);
+    date = {
+      warmed: !!D.warmed, days: D.days, perDay: r2(100 * D.loss), sdCut: Math.round(100 * D.sdCut),
+      cvCut: Math.round(100 * PLANT.cv),          // what waiting takes off the stand variation, warmed or not
+      cv: r2(100 * D.cv), cvPlain: r2(100 * D.cvPlain),
+      cost: r2(100 * D.days * D.loss),                       // what the wait costs a line of the check's maturity
+      worst: costs.length ? r2(Math.max(...costs)) : null,   // and the latest-maturing line of the trial
+      best: costs.length ? r2(Math.min(...costs)) : null,
+      spread: costs.length ? r2(Math.max(...costs) - Math.min(...costs)) : null,
+      hasMat: ckM != null,
+    };
+  }
   /* Finer blocks fitted after the fact: cut each replication into contiguous sub-blocks and sweep entry,
      replication and sub-block effects until they settle. Reported, never used. */
   let ib = null;
@@ -1479,6 +2304,17 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       lod: agro && agro.lg ? Math.round(10 * mean(agro.lg[i].flat())) / 10 : null,
       wet: agro && agro.wm ? Math.round(10 * mean(agro.wm[i].flat())) / 10 : null,
       tw: agro && agro.tw ? Math.round(10 * mean(agro.tw[i].flat())) / 10 : null,
+      stand: agro && agro.st ? Math.round(10 * mean(agro.st[i].flat())) / 10 : null,
+      /* the lot this entry was sown from, and the stand it would have shown on the trial's average lot: the
+         germination test is what lets a thin stand be blamed on the seed rather than the variety. See VIGOUR. */
+      germ: agro && agro.germ && agro.germ[i] != null ? Math.round(1000 * agro.germ[i]) / 10 : null,
+      aa: agro && agro.aa && agro.aa[i] != null ? Math.round(1000 * agro.aa[i]) / 10 : null,
+      /* the stand this entry would have shown on the trial's average lot, as far as its seed tests can say: the
+         estimate, never the lot's real vigour, because a trial only ever holds the tests. See VIGOUR. */
+      standPar: (agro && agro.st && agro.seedGuess && agro.seedGuess[i] != null && agro.seedGuess[i] < 1)
+        ? Math.round(10 * mean(agro.st[i].flat()) / (1 - agro.seedGuess[i])) / 10 : null,
+      standSe: agro && agro.st ? (() => { const v = agro.st[i].flat(); if (v.length < 2) return null;
+        const m = mean(v); return Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / (v.length - 1) / v.length) })() : null,
       beatsCheck: lsd != null && i !== ck ? entryMean[i] - entryMean[ck] > lsd : null,
       envsAboveCheck: cell[i].filter((v, e) => v > ckWins[e]).length,
     })),
@@ -1486,7 +2322,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc, moist,
+    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed, date, count, late,
     need,
   };
 }
@@ -1766,6 +2602,7 @@ export const SEED_INC = { out: 4, cost: 1 };
    Range of use: every crop and every class, each time a lot is grown on. The check is the field trial test,
    which draws many lots per crop and class and prints the pass rate and the mean readings. */
 export const SEED_STD = { germ: 0.85, off: { breeder: 0.0005, foundation: 0.0005, registered: 0.001, certified: 0.002 } };
+
 export const SEED_LOT = { germMean: 0.92, germSd: 0.05, offSelf: 0.00015, offOut: 0.0003 };
 /* One lot's laboratory reading, against the standard for the class it is being certified as. */
 export function seedTest(crop, cls, rnd = Math.random) {
