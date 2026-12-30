@@ -811,3 +811,496 @@ Round 31's figure moves, and upward. Measured over 720 lines across three stages
 lines gain and 6% lose, the worst by $7 a hectare, and 8 of 720 changed sign. The reason is worth saying: the
 player's lines carry resistance the susceptible yield check does not, so they fill better and make heavier
 grain, and part of what resistance is worth shows up at the elevator rather than in the yield column.
+
+## Round 44: the plant stand, and adjusting yield for it
+
+Every plot now has a plant stand, counted as a real trial counts it, and the field section regresses each plot's
+yield on how far its stand sat from its neighbours': an analysis of covariance, the textbook answer to a nuisance
+the trial measured. It is reported and not used, like the neighbour adjustment and the finer blocks.
+
+The stand takes its share of the plot-to-plot error rather than adding to it, so no earlier figure moves: the
+residual coefficient of variation for sugar beet, the crop whose stand matters most, is 6.31% against 6.31% on
+main over 250 trials. What is new is that part of the error is now explained by something the trial measured.
+
+The targets are published, one a crop: 30 plants a square foot for spring wheat (University of Minnesota
+Extension, which gives 30 to 32), 190,000 plants an acre for soybean (the Science for Success multi-state sheet,
+"maximum yields have required final harvest populations of 190,000 plants/acre"), 21,780 an acre for potato
+(UF/IFAS HS1446, Andrade and others 2022, 8-inch spacing in 36-inch rows), 200 beets per 100 feet of row (the
+middle of Michigan State Extension's 175 to 225) and 16 carrot plants a foot of twin row (the middle of
+University of Georgia Bulletin 1175's 14 to 18).
+
+How much of a thin stand a crop makes up is the round's real content, and four of the five figures are read off
+published trials that cut the population and weighed what came back. Soybean's 0.9 comes from the same Science
+for Success sheet: over 95% of maximum yield from populations as low as 105,000 an acre, 45% below the 190,000
+maximum yield needed, so under 5% of the yield for 45% of the stand. Sugar beet's 0.85 comes from the Sugarbeet
+Research and Education Board's 2020 population study at Ada and Prosper, which sowed 75 to 275 plants per 100
+feet, found root yield highest near 200, and at 75 still gave 29.3 against 32.0 t/ac at Ada and 28.5 against
+31.1 at Prosper: about 8% of the yield for 57% of the stand. Potato's 0.6 comes from UF/IFAS HS1446's own
+yields, 8-inch spacing against 12-inch, where the stand falls a third and total yield fell 289 to 240, 335 to
+309 and 353 to 292 cwt/acre over three seasons. Wheat's 0.9 is the softest: Nebraska Extension says winter wheat
+"is capable of compensating among yield components" with similar yields "across a fairly wide range of seeding
+rates" and gives optimum ranges spanning 800,000 to 1,350,000 seeds an acre, which reads as a compensation near
+0.9. Carrot's 0.6 is the one guess left, with only the direction published: Seminis says roots grow larger at
+lower densities, and a carrot that grows too large leaves its market class. Two more guesses: the stand varies
+5% from plot to plot, and the count itself is 2% off, which is why the covariate cannot recover everything.
+
+What the adjustment is worth, as the median of 60 trials a crop a stage (times the precision):
+
+| Crop | Preliminary (13 df) | Advanced (about 100 df) | Elite (about 340 df) |
+| --- | --- | --- | --- |
+| Wheat | 0.94 | 0.99 | 1.00 |
+| Soybean | 0.95 | 0.99 | 1.00 |
+| Potato | 0.94 | 1.00 | 1.02 |
+| Sugar beet | 0.94 | 1.00 | 1.01 |
+| Carrot | 0.93 | 1.00 | 1.02 |
+
+So it is not worth doing in any of these five, and the reason is the crops themselves: every one of them makes
+up most of what a thin stand would cost, so there is little in the stand for the covariate to find, and the
+slope still costs a degree of freedom. At the preliminary stage every crop comes out worse for adjusting. The
+first draft of this round read differently, with sugar beet at 1.07 to 1.09, because it guessed that a beet
+could not compensate; the published population trial says it can, and the figure went with it. The report also carries the warning the arithmetic cannot: here every line establishes alike, so
+the stand is a pure nuisance and taking it out is free, while in a real trial part of a stand difference is the
+line's own emergence, and adjusting for it removes a real difference between lines along with the noise.
+
+### Round 44, refined: what the adjustment costs
+
+The first draft of this round warned that in a real trial part of a stand difference is the line's own
+emergence, and that adjusting for stand removes a real difference along with the noise. That was a warning the
+model could not back, because every line established alike. Now each line carries its own emergence, up to 2%
+either side of the target stand, drawn from its genotype so that the same line comes up the same way in every
+trial it stands in. The figure is a guess, in a direction every seed catalogue claims; what it buys is that the
+warning can be measured instead of asserted.
+
+The report now also gives the adjusted entry means, which is what an analysis of covariance is actually for.
+The slope is estimated inside the entries, where a thin plot is only the seedbed, and then applied between
+them, where part of a stand difference belongs to the line. The largest move it makes to a line's percent of
+check at the elite stage is 0.1 points in soybean, 0.14 in wheat, 0.18 in sugar beet, 0.55 in potato and 0.78
+in carrot, and more at the preliminary stage where the trial is small.
+
+Measured against what the lines are really worth, over 60 trials a crop at the advanced and elite stages, the
+adjusted figure lands at 0.98 to 1.01 of the plain one's error: it buys a little precision where the trial is
+noisy (carrot at the advanced stage, 0.98) and pays a little bias where it is not (potato at the elite stage,
+1.01). That is the answer to whether the trial should use it, and the answer is no.
+
+One check was loosened honestly. The selection response ratio is now held only where three or more lines are
+being picked from. With two, the measured differential is half the gap between the pair, the heritability
+behind the prediction rests on that same single contrast, and the pick is close to a coin toss whenever the
+two sit near each other. Giving the lines their own emergence moved sugar beet's two test lines closer
+together and sent a ratio that had always passed down to 0.53, which is the statistic failing rather than the
+model. Measured afterwards on five fresh streams, the two-line reading runs 0.73 to 1.03 with the emergence
+switched off and 0.73 to 1.01 with it on, while the three-line reading sits at 0.88 to 0.97 either way: it was
+always this loose, and the old pass owed something to the stream. Potato, the other two-line crop, prints 0.92
+to 1.04 and is held no longer either.
+
+### Round 44, third pass: the stand where the player can see it
+
+The stand was a hidden trait: it moved yields and the field section talked about it, but no line's own stand
+appeared anywhere, so a player could not see why a line yielded less or select against it. Three changes fix
+that, and they tie the round to work already in the game.
+
+The report's heading, lodging and quality table gains a "Stand % of check" column, in the copy box too, so each
+entry's establishment is there beside its maturity and its test weight.
+
+The release committee can now raise a line's establishment as a reservation, beside lodging, timing, grade and
+the nursery reading. A line is marked when it is both more than 3% thinner than the yield check and further
+below than the counting can explain, the gap beating twice the standard error of the two stands together. The
+3% is reckoned back from the spread rather than guessed: a line's emergence runs 2% either side of target, so
+the gap between two lines is triangular on 4% either way and a gap past 3% is the worst 3% of draws. The second
+test matters more than it sounds: without it a preliminary trial of four plots marked a fifth of its lines on
+counting noise alone, where now it marks about 5% at the preliminary stage, 4% at the advanced and under 1% at
+the elite, which is as it should be, since a small trial cannot tell a poor establisher from a run of bad luck.
+
+The pre-harvest inspection is no longer blind. Three of round 35's four reasons for scoring a plot out, a gap in
+the drill row, a washed-out patch and grazing, are things that leave a plot thin, so a plot's chance of being
+scored out now rises as its stand falls: lose x (1 + 1 x how many standard deviations below its neighbours it
+came up), floored at zero. The slope of 1 is a guess, since what is published is that inspectors score plots on
+condition, not how steeply. The average rate is unchanged in intent and reads 1.95 to 2.2% of plots against the
+2% round 35 set, and a scored-out plot is 0.78 of a standard deviation thinner than the rest, about 4% of the
+target stand.
+
+### Round 44, fourth pass: the seedling blights behind a thin stand
+
+Three passes gave the stand a size, a cost and a place in the report, but nothing in the game said why a plot
+came up thin. The first paragraph even told the player it was "the seedbed, the drill and what the birds took",
+which is not what thins trial plots. The damping-off and seedling rots do, and they are worth modelling here for
+two reasons: they come in patches, so plots in one field differ, which is what a covariate can correct; and a
+breeder cannot select around them, because Minnesota Extension's page on soybean seed and seedling diseases says
+genetic resistance "is only clearly available for managing Phytophthora infections". So a thin stand is a
+nuisance to measure, not a trait to breed, which is the case for the analysis of covariance in a sentence.
+
+Each field now carries its own seedling-blight pressure, separate from the disease the trial is scoring: base
+0.05 of the target stand, multiplied by 1 + (the year's wetness - 0.5) and by 0.5 + the location's own wetness
+trait, and again where the crop follows itself. Those two field factors average 0.8, so the pressure comes out at
+about 3 to 4% of the stand on average and 7 to 9% in the hardest-pressed field. A quarter of plots sit in a
+patch and take the whole of the field's loss, so the worst plot loses 28 to 35% of its stand where the others
+lose none, and the thinnest plot across a few hundred trials now sits near half the target rather than at 0.7 of
+it. The yield follows through the crop's compensation, so the blights cost about 0.4% of a wheat or soybean
+trial's yield and 1.3% of a carrot's.
+
+The rotation multipliers carry the round's lesson, and it is the same shape as the one round 17 teaches for the
+foliar diseases: the break crop helps for some pathogens and not for others. Sugar beet gets 1.4, because NDSU's
+Rhizoctonia bulletin PP1495 names wheat and barley as non-hosts that lower the inoculum while soybean, dry bean
+and maize host Rhizoctonia AG 2-2 and raise it. Soybean gets 1, because Iowa State's 2014 seedling disease
+summary says crop rotation "may not be an effective management option", since maize and soybean host the same
+Pythium and Fusarium species. The other three sit at 1.2, guesses between those two published ends.
+
+Two figures moved and both were re-measured. The chance a plot is scored out at the pre-harvest inspection fell
+from 0.02 to 0.011, because the patches now push thin plots over the edge and 0.02 would have scored out 3.3% of
+plots where round 35 asked for 2%; at 0.011 the realized rate is 1.96% over 900 trials, running 1.7 to 2.4%
+across the fifteen crop and stage cells, which is itself the point, since the blights press hardest where the
+break crop does not help. And the covariate's verdict improved: measured against what the lines are really worth,
+the adjusted figure's error is now 0.99 to 1.00 of the plain one's, where before the blights it was 0.98 to 1.01.
+It is still only a few percent of precision, and at the preliminary stage the slope costs a degree of freedom and
+leaves the trial slightly worse, but the patches have given the adjustment something real to remove. Nothing else
+moved: the residual CV reads 7.34 against 7.38 and the blocking efficiency 1.35 against 1.37, both within the
+noise of 250 trials, because the loss is small on average and the crops that compensate most are the grains.
+
+### Round 44, fifth pass: treating the seed, and what it actually buys
+
+The blights arrived in the fourth pass with nothing the player could do about them. Treating the seed is the one
+thing a programme does before the drill goes in, so it is now a tick box in the pre-plant panel beside the trial's
+shape and its locations, at $2 a plot on top of the plot's own $25. The $2 is a guess in proportion: Nebraska
+Extension's CropWatch puts a full company seed treatment at $13.72 to $29.00 an acre, which is small beside what
+it costs to grow a crop, and $2 keeps it small beside what it costs to grow a plot.
+
+The treatment takes 70% of a field's seedling-blight pressure away. That share is a guess, because what is
+published is a net difference and not a share, but it is anchored: North Carolina State's work over 18 production
+environments in 2020 and 2021 found treated plots at 110,757 plants an acre against 101,570 untreated, about 9%
+more stand, with the difference significant in 7 of the 18. Those were early-planted soybean trials under more
+pressure than this game's average field, so that 9% sits at the top of the game's range rather than at its
+middle: here the treatment buys 2 to 3% of stand on average and up to about 7% in the worst field.
+
+What it is worth was measured rather than argued, over 200 pairs of trials grown on the same fields, one treated
+and one not. It saves 2.2 to 2.5 points of stand, lifts the trial mean 0.3% in soybean and 0.9% in carrot, and
+keeps about a quarter of the plots that would have been scored out at the inspection from going, 2.00% down to
+1.44% in soybean and 2.23% to 1.62% in carrot. What it does not do is narrow the least significant difference:
+that reads 0.0% in soybean and swings either side of zero in carrot with no pattern against the field's pressure.
+
+That null result is the round, and the panel and the report both say it rather than promising otherwise. A grower
+treats to protect the yield and mostly does not get it, which is CropWatch's own finding: of 11 site-years in
+Nebraska's on-farm trials, only one showed a yield advantage from a full chemical treatment. A breeder hopes for
+something else, since patches are error and error is what a trial is built to beat down, and at this much
+pressure that hope does not come true either, because the patches were never a big share of the error. What the
+breeder does get is a fuller stand and more plots kept, which is to say more degrees of freedom, and that is
+what the report tells them they paid for.
+
+### Round 44, sixth pass: the plots stop being independent
+
+Every statistic in this game up to here assumed that one plot's yield says nothing about the next plot's. Real
+trials are built as though that were false, with discard rows and plots harvested from the middle rows only,
+because a plant on the edge of a plot whose neighbour came up thin grows into the gap. This pass makes that true
+here, and it mends a double count the earlier passes carried while it does it.
+
+STAND.comp is how much of a thin stand's yield a crop makes up, and those figures come from whole fields, where
+the plants that fill a gap are the ones around it. In a trial the plants around a gap are partly in the plot next
+door, so crediting the whole of that compensation to the thin plot gives it yield that is growing a metre away.
+NEIGH.share, a quarter, is the part that happens across the boundary: wheat and soybean now keep 67% of a thin
+plot's compensation and hand 23% to the plots either side, potato and carrot 45% and 15%, and the trial as a
+whole still loses exactly what STAND.comp says, because the yield moves rather than appears.
+
+The quarter is fixed by two things. A trial plot is several rows wide and only its outer rows border the plot
+next door, which is the same reason trials harvest the middle rows. And the game's own published matches bound it
+from above: at a half the stand swamped the field trend and blocking's worth fell to 0.94 to 1.19 times the
+precision, outside the 1.13 to 1.40 that round 41 measured against Patterson and Hunter. At a quarter blocking
+reads 1.10 to 1.38 across the stages, the finer blocks 1.25, the residual CV 6.7 to 11.3, and round 36's trial
+shapes stand where they were.
+
+The first draft did it the other way around and was wrong. It set the competition's strength directly, at the
+level that made this game's neighbour-stand covariate cut the error by the 17 to 25% that a 2025 study of hybrid
+maize trials in Ethiopia reported. That made patchy fields yield more in total than clean ones, because the
+neighbours took more than the thin plot had lost, and the measurement caught it: treating the seed then lowered
+the trial mean, which cannot be right. Splitting the published compensation keeps the trial's total honest by
+construction, and the share, not the strength, carries the guess.
+
+The trial counts its neighbours' stands as well as its own, so they go in as a second covariate beside the
+plot's own stand, which is the only analysis in the game that can see competition at all. Where the error has
+20 degrees of freedom or more it takes 3 to 5% off, and at the preliminary stage, two environments of two
+replications, it costs 10 to 44%, because a second covariate costs a second degree of freedom and there are not
+enough left to spare. The report says which of the two it is doing. The own-stand covariate gained as well, from
+nothing to 1.06 to 1.15 times the precision, because a thin plot in a trial now loses more than a field-scale
+compensation figure would suggest.
+
+One figure moved and it is the interesting one. The nearest-neighbour slope that rounds 33 and 41 have reported
+all along sat a little above zero, because the field trend makes a plot and its neighbours alike. Competition
+pulls the other way, since a plot gains exactly when its neighbours came up thin, and the two nearly cancel: over
+600 trials across every crop and stage the slope now runs at a median of 0.05 where it used to run at 0.20 to
+0.25, and in single trials from -1.20 to 0.81. The Papadakis adjustment was built to find smooth soil; in a trial
+where the plots compete it is looking for two things at once that point in opposite directions.
+
+### Round 44, seventh pass: the seed that was sown
+
+Six passes treated the stand as something the field did to the trial. The seed does it too, and in a variety
+trial it does more of it than the variety: every entry comes out of its own increase, and lots differ. The game
+already models that for certification, where a lot's germination averages 92% with a standard deviation of five
+points, and the same spread now applies to the seed a trial is sown with: here the lots test from about 77 to
+100%.
+
+A trial knows its germination test and sows to a live-seed rate, so germination itself is corrected out. What is
+left is the part a germination test does not measure, which is why vigour tests exist: field emergence runs
+below laboratory germination, and by more in a poor lot. Published, for soybean over three years and several
+sowing dates in Brazil (Scientia Agricola, read 2026-12-28): standard germination ran from 61 to 98% across lots
+with a mean of 91%, field emergence averaged 69%, 63% and 82% by sowing date, a lot testing 89% came up at 63%
+in the hardest sowing, and lots near 100% germination came up above 90%. From those figures the hardest sowing
+lost about 2.6 points of stand for each point of germination below the mean and the kindest about 1.1, so
+VIGOUR.gap sits between them at 1.6 and the field's own wetness carries the rest of the spread. What is applied
+is the difference from the trial's own average lot, so the trial's mean stand stays where STAND.target puts it.
+
+One lot carries a whole trial, which is the point of it. The shortfall sits in every plot of that entry at every
+location, so replication cannot average it away, and within one trial it cannot be told apart from the line's own
+emergence. Across trials it can, because the lot is new each time and the line is not, and that is now measured:
+over 120 pairs of trials a line's stand repeats at a correlation of about zero, against 0.18 before the lots,
+while its yield repeats at 0.77. A thin stand in one trial proves very little, and selecting for establishment
+from these trials is not on.
+
+The release committee's mark had to learn the same lesson. With the lots in and nothing else changed it fired on
+29 to 30% of lines, almost all of them on the seed. It now asks the germination test first: a stand that the
+entry's own lot explains is the seed and not the variety, and only what is left over counts against it. That puts
+the rate back to 0.7 to 1.3%, which is the genetic signal it was built to catch.
+
+Two other things moved and both were re-measured. The inspection now scores out for certain any plot that came up
+below half its target stand, because an inspector does not pass a plot that lost half its stand and a trial does
+not carry one to harvest: that lifted the share of plots scored out from 1.96 to 2.14% overall, with the worst
+crop and stage cell at 2.88%, and the thinnest plot carried to harvest now sits near 0.3 of target rather than
+0.15. And the covariance adjustment moves a line twice as far as it did, 1.69 points of the check against 0.76,
+because it is partly correcting away a seed lot. Whether that is a correction or a bias depends on what the
+figure is for, which is the same question round 44 raised about the line's own emergence, now with a bigger
+number on it.
+
+### Round 44, eighth pass: what a seed test can and cannot see
+
+The seventh pass had a cheat in it. It let the committee divide a line's stand by the shortfall its lot had
+really caused, and no trial ever knows that figure: a programme holds test results, not the truth. On that
+footing the mark looked well behaved, about 1% of lines, and the number was worth nothing.
+
+So the lot now carries a vigour of its own and the tests are readings of it. The standard germination test
+tracks half of it, VIGOUR.rGerm, which is a guess bounded by what is published: the same soybean study puts the
+accelerated ageing test's correlation with field emergence at 0.68 to 0.86, and it is the ageing test, not the
+germination test, that predicts the field, so germination must track it less closely than 0.68. The ageing test
+tracks 0.8 of it, the middle of that band, and the trial estimates each lot's shortfall by regressing on
+whatever tests it holds, which is the arithmetic a programme would actually do.
+
+The honest figure is much worse than the cheat suggested. With a germination test alone, 28% of lines are left
+short of the check after the allowance, almost all of them because of their seed. Buying the ageing test, at $15
+an entry in the pre-plant panel beside the seed treatment, takes that to 19.5%. Per crop and stage the
+difference is a difference of two small rates and reads anywhere from nothing to 5 points, so the test holds it
+loosely and prints both rates; pooled over soybean and carrot at the advanced stage it is about 8 points.
+
+That rate is too high for a release committee's reservation list, and it should never have been on it. A thin
+stand in one trial is now a note in the stand section instead: it says who came up short once the seed was
+allowed for, whether the lots were vigour-tested, and that a committee would want the ageing test and the line's
+record across trials before it held a thin stand against a variety. The committee's own list goes back to
+lodging, timing, grade and the nursery reading, which are things one trial can settle.
+
+The ageing test is also the first thing the player can buy that changes nothing in the field. The same seed goes
+in either way; what it buys is knowing which lot was weak. That is worth saying plainly, because every other
+purchase in the game buys a different trial, and this one buys a better reading of the same one.
+
+### Round 44, ninth pass: when the seed goes in the ground
+
+Every pass of this round so far has asked what to do about a thin stand. This one asks the question that comes
+before them: when to drill. In the upper Midwest a programme either goes in at the first date the field is fit,
+which means cold soil, or waits for the soil to warm. The pre-plant panel now has a third tick box for that
+wait, and it is the first thing the player can buy with no money in it at all. What it costs is the calendar.
+
+The numbers are mostly published. North Dakota State University gives spring wheat 1.5% of yield for each day
+past the optimum planting date; Minnesota Extension gives soybean about 1% a day, with a table that runs from no
+loss on May 1 to 30% on June 14; the University of Wisconsin gives sugar beet 1.5 tons an acre a week after May
+10, which against this game's own 32.5 tons is 0.66% a day. Potato and carrot take 1% as guesses in the middle of
+those. The wait is 14 days, half the window Minnesota's small grains table allows between the optimum date and
+the last recommended one. Warm soil takes 40% off the seedling blights' pressure and 30% off the plot-to-plot
+stand variation, both guesses in a published direction: cold wet soil is where damping-off does its work, and
+soybean emergence takes 15 to 20 days at 50 to 60 F against days at 75.
+
+The last number is reckoned back rather than guessed. Minnesota says to switch to a variety half a maturity unit
+shorter once planting runs to about June 10, 40 days past the optimum, and round 42 took 8 to 11 days as one
+maturity unit, so that advice says a line about 5 days later than the check has lost its whole advantage by
+then. A day of later maturity is worth 2.1 points of check in this game's soybean and 3.1 in its wheat, and
+wiping out 5 days of it over 40 days of delay needs the extra loss per day of maturity to be 0.053 in soybean
+and 0.052 in wheat. The two crops agree, so 0.05.
+
+One piece of the sixth pass had to move for this to mean anything. That pass pinned the total plot error to the
+published trial variances by handing back to the unexplainable part whatever the stand took out. Under that pin
+a cleaner stand cannot make a cleaner trial, which is wrong: the published variances were measured in trials
+drilled when trials are drilled. So the mean square taken out of the plot error is now the one the usual date
+would have given. At the usual date nothing changes and no earlier figure moved, which the whole suite confirms.
+
+And then the measurement said the round's premise was wrong. Waiting does cut the error, 6 to 13% in tonnes. The
+trial mean falls about as much or more, so the least significant difference as a percent of the mean, which is
+the figure a breeder actually reads, comes out between 0.33 of a point better and 1.57 worse over 200 pairs of
+trials in every crop and stage. Which end a crop lands on follows its published per-day loss: a wash in sugar
+beet, potato and soybean, a clear loss in wheat and in carrot, whose lines spread widest in maturity.
+
+So the precision is a wash and the reranking is not. Waiting costs the latest-maturing line of a soybean trial
+15.0% against 9.3% for the earliest, and in wheat 22.4% against 13.8%; a line moves 2.8 points of check in
+soybean and 5.2 in wheat, and the leading line changes in 7 to 22% of trials. A trial ranked on a shorter season
+than the grower will have can name the wrong variety. The panel says so in those words, and the tick box stays
+in the game because seeing why the wrong answer looks right is the lesson.
+
+### Round 44, tenth pass: who counted the stand, and what it cost
+
+Nine passes of this round have rested on a number nobody paid for. Every plant stand in it was counted by
+somebody walking the plots with a metre stick, and the published variety trial reports this game takes its other
+figures from do not carry that number at all: North Dakota State's spring wheat and soybean trials, Michigan
+State's wheat trial and Vermont's soybean trial all report yield, moisture, test weight, lodging and maturity,
+and not one of them reports a plant stand. So counting is something a programme chooses, and mostly does not,
+which makes assuming it the wrong default. It is now a fourth tick box in the panel before planting, off by
+default, at $2 a plot, the same as the seed treatment and for the same reason: a few minutes of someone's time
+should be small beside the $25 the plot itself costs.
+
+Without the count the field is unchanged. The blights still thin the plots, the thin plots still yield less, and
+the inspector still scores a plot out, because looking at a plot takes no counting. What goes is the seeing: no
+stand column, no covariance adjustment, no neighbours' stands as a second covariate, and no way to tell a thin
+line from a thin seed lot. The report says so where the stand section used to be, and names what the count would
+have cost. The test holds the other half of that: run with and without the count on the same seed, a trial must
+give the same yields, the same error and the same least significant difference to the last digit, because a
+count is an observation and not a treatment.
+
+Then the measurement said what the count is worth, and it is not precision. Over 300 trials a stage the
+covariance adjustment is worth 1.07 times the precision in the elite trial and 1.06 in the advanced, which is
+about 6% of the plots, or $1.50 a plot against the $2 the count costs. In the preliminary trial it is worth 0.97
+and beats 1 in only 37% of trials, because a slope fitted on few degrees of freedom can cost more than it
+explains. It changes the verdict on 1.2% of differences at the preliminary stage and 0.2 to 0.3% later.
+
+So the count does not pay for itself in precision at any stage, and the panel says so before the player ticks
+it. What pays for it is the other thing the round built: knowing whose stand was short and whether it was the
+seed. That is the difference between marking a variety and marking its lot, and no amount of replication
+recovers it.
+
+One small robustness fix came with this. A shape that carries only the flags, with no locations or replications
+of its own, now takes the stage's own design instead of producing a trial with no environments.
+
+### Round 44, eleventh pass: how much of the plot the count sees
+
+Ten passes used one guessed figure for the counting error, 0.02 for every crop. It can be derived, and the
+derivation is worth more than the guess because it says where the guess was wrong.
+
+A count is not of the plot but of a sample of it. Nebraska Extension's method is a tape measure over a
+thousandth of an acre, which at 30-inch rows is 17 feet 5 inches of row, and each crop's published unit says
+the same thing in different words: wheat is quoted in plants a square foot, sugar beet in beets per hundred
+feet of row. What differs between two samples of the same plot is not the plants, which a drill places evenly,
+but the misses. That is a binomial draw, so a sample expected to hold S plants at an establishment share p was
+sown with S/p seeds and the count's relative error is the square root of (1 - p) over S. At the game's own
+germination mean of 0.92 that gives 2.0% for a sample of 200 plants and 6.0% for a sample of 22.
+
+Taking each crop's own published unit as the sample: wheat 90 plants in three square feet, 2.98%; soybean 190
+in a thousandth of an acre, 2.05%; sugar beet 200 in a hundred feet of row, 2.00%; carrot 160 in ten feet of
+twin row, 2.24%; potato 22 in a thousandth of an acre, 6.03%, because a potato stand at 21,780 plants an acre
+is sparse. So the guess was right for four crops and three times too kind to potato.
+
+Then the measurement said it hardly matters, which is the pass's real finding. Sweeping the sample from 4
+plants to 100,000 moves the covariance adjustment from 1.030 to 1.090, and it stops improving at about a 2%
+counting error: 6.0% costs 0.03 of it and a perfect count buys nothing over 2%. Potato's adjustment reads 1.06
+at the advanced stage, the same as wheat's and soybean's. The tenth pass found that the count does not pay for
+itself in precision, and the obvious answer to that is to count better. It is the wrong lever. What limits the
+adjustment is the slope it has to fit, not the sample it is fitted on, and the panel and the report both say so
+now, with the sample and its error named in each trial.
+
+### Round 44, twelfth pass: whether any of it changes which lines you advance
+
+Eleven passes built an apparatus for measuring plant stand and never asked the only question a breeder cares
+about: does it change who gets advanced, and are those lines any better? This pass asks it, and it turns out
+somebody has asked it in print.
+
+Piana and others analysed 33 environments of the Common Bean Assay of Rio Grande do Sul for exactly this, and
+compared four models: no adjustment, adjustment to the overall average stand, adjustment to each genotype's own
+average stand, and adjustment to the average of genotype groups. They found stand significant on yield in 70%
+of environments and genotype significant on stand in 85%, and concluded that an adjustment has to account for
+the genotype's own effect on stand.
+
+This game's trials agree closely, which is worth something because they were not built from that paper. Over 600
+trials across five crops and three stages, the within-entry stand slope is significant in 64% of them against
+the paper's 70%, and genotype moves the stand in nearly every trial against the paper's 85%. The error the
+slope removes runs from a 25% loss to a 40% gain, median 7%.
+
+Accounting for the genotype's effect means adjusting each plot to its own entry's mean stand, which leaves the
+entry means exactly where they were, because the deviations inside an entry cancel. The error reduction this
+round already reports is that analysis. The moved means printed beside it are the other model, the one that
+adjusts to the trial's average, and it is the one round 44's own notes have flagged as dangerous since its first
+pass, because part of a between-entry stand difference is the line's own emergence.
+
+The measurement settles it. A truth was built from the whole cohort over 60 elite trials, then 300 short trials
+a crop were run and the top three taken twice, once on the means as they stand and once on the moved means.
+The pick differs in 9 to 10% of trials, and the lines chosen are worth 105.83 against 105.82 in soybean and
+106.07 against 106.02 in sugar beet: a gain of 0.01 to 0.05 of a point out of a six-point lead. So the moved
+means change who you advance in about one trial in ten and the lines are no better for it.
+
+The report now says this where the moves are printed: read the adjustment as precision, and rank on the means
+as they stand. That is what the published advice amounts to, and it is the opposite of what a player would
+assume from seeing adjusted means in a report.
+
+### Round 44, thirteenth pass: when the count is taken
+
+The twelfth pass showed that the covariance adjustment moves entry means and picks no better lines. This one
+says why it was never licensed to move them, and what happens if the count is taken at the wrong time.
+
+An analysis of covariance has one rule above its arithmetic: the covariate must be independent of the
+treatment. Oklahoma State's note on the method puts it plainly, "Your potential covariate has to be
+independent of treatment", and says to test it by running an analysis of variance with the covariate as the
+dependent variable before using it at all. In a variety trial the treatment is the variety. The bean assay
+found the variety moves the stand in 85% of environments and this game reads nearly all, so by the rule's own
+test a stand barely qualifies, which is the honest reason the moves are reported and never used.
+
+Taking the count late makes it worse, and that is what this pass builds. A stand counted at emergence feels
+the variety only through how well it comes up. A stand counted at harvest feels it through resistance too,
+because these diseases kill plants: Minnesota Extension on white mould says plants "can be killed in patches"
+and are "usually killed after closure of the plant canopy", which is after any emergence count. So the game
+now works out what a harvest count would have read, from two figures. A share of the stand is gone by harvest
+with no disease at all: 10% for sugar beet, the middle of the University of Wisconsin's published 5 to 15% for
+established seedlings lost between thinning and harvest, and 5% for the other four as guesses at half of it,
+since none of them is thinned. And a share of what the disease costs in yield is whole plants dying rather
+than living plants filling less: 0.8 for root rot, 0.7 for white mould, 0.3 for blight, 0.2 for the virus and
+0.1 for rust, guesses in the direction every text states, since a rusted plant lives to harvest.
+
+The damage is measurable. A harvest count reads 5.9% below the emergence one in wheat and 14.8% below in
+soybean. Fit the adjustment on it and the slope is still positive, so a line whose harvest stand is low gets
+credited, its thin stand read as the seedbed's fault, while a line that stood gets docked for standing. The
+move runs with the line's disease rating at 0.19 to 0.58 across the crops, and the worst-hit line loses 1.1 to
+3.3 points of the check for having stayed healthy, out of the 10 to 24 points a good line holds over it.
+
+Nothing here touches a yield. The disease already takes what it takes; these figures only say how much of that
+loss was whole plants. The report carries both paragraphs wherever a stand was counted, so the player sees the
+rule and sees it bite.
+
+### Round 44, fourteenth pass: what the combine actually takes
+
+The sixth pass of this round made a plot's yield depend on its neighbours and left the standard remedy out.
+Real trials do not weigh the rows that touch the boundary. The University of Georgia takes its data from the
+middle four rows of an eight-row plot, the Iowa corn test sows four-row plots and harvests the centre two, and
+the European standard for maize asks for at least one treated border row on each side of the net plot. In both
+trials that give a count, half the rows sown are weighed, so the plot that is sown is twice the plot that is
+measured, and the cost follows from that with no figure of its own: a plot with a discarded border costs double.
+
+What the discard removes needs one assumption. A plant grows into the gap beside it, so the row against the
+boundary takes most of what crosses it and each row further in takes less. Taking the fall-off as a halving per
+row, the two outer rows of a four-row plot carry 1 / (1 + 0.5) of the effect, which is 0.67. The halving is the
+guess; the 0.67 follows from it.
+
+The sixth pass's own figure had to be read correctly for this to mean anything. Its NEIGH.share of 0.25 was
+calibrated against competition studies, and those studies measured competition in trials that weighed the border
+rows, which is why they could measure it at all. So the plot error stays pinned to a plot harvested whole, and a
+trial that discards its border is allowed to come out below it. At the usual setting nothing moves, and the
+whole suite confirms it.
+
+Then the measurement gave the verdict. Discarding the border takes 12 to 14% off the plot error at every stage,
+and the neighbours' stands stop explaining anything afterwards: the second covariate goes from a few percent
+gained to 11 to 39% lost, because there is nothing left for it to find and fitting it still costs a degree of
+freedom. But the least significant difference, the figure that decides whether two lines differ, falls only 2.5
+to 3.4%, because at these stages the lines reacting differently to different places dominates it rather than the
+plot error. Doubling the plot bill buys twice the replications or twice the entries instead, and either is worth
+far more than 3%.
+
+So the panel says plainly that discard rows earn their place where the competition is severe, as between a tall
+line and a short one, and not as routine insurance. That is also why programmes use them selectively, which is
+the honest reading of the published practice rather than a contradiction of it.
+
+### Round 44, panel: icons, short labels, and the explanations folded away
+
+Five passes of this round each added a tick box to the panel before planting, and each wrote its reasoning
+underneath in full. Together that was nine paragraphs standing open above the bill, which is a wall of text in
+front of a decision.
+
+The panel now shows five short labels, each with an icon and its price: count the stand, treat the seed, the
+ageing test, wait for warm soil, harvest the middle rows only. Every explanation moved into a fold of its own,
+headed by the same icon and a line saying what that option buys, so the player opens only the one they are
+weighing. Nothing was cut: all nine paragraphs are still there, a click away, and the text stays selectable and
+copyable inside the folds.

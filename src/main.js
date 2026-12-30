@@ -15,7 +15,7 @@ import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialC
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
-import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS,selectGain as ftSelectGain,chooseWays as ftWays,pooled as ftPooled,TW as FT_TW,twGrade as ftTwGrade,twDiscount as ftTwDisc} from './fieldtrial.js';
+import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS,selectGain as ftSelectGain,chooseWays as ftWays,pooled as ftPooled,TW as FT_TW,twGrade as ftTwGrade,twDiscount as ftTwDisc,STAND as FT_STAND,SEED_TREAT as FT_TREAT,NEIGH as FT_NEIGH,PLANT as FT_PLANT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
    Shows uncaught errors and rejected promises in a box at the bottom of the screen, so a tester can select and copy them.
@@ -145,7 +145,7 @@ const WORLD={R:560,water:-2.2,home:52};
 // the block world's switch (39-blockworld.js); mark() remembers which scenery each part of the game added, so the block world can hide it
 const BW={on:false,pending:false,sets:{},mark(k){this.sets[k]=new Set(scene.children)}};
 // -- the world's seed. 0 is the classic hand-placed world; any other number or word makes a different world, and the
-// same seed always makes the same world (like Minecraft). The seed comes from the active save slot, or ?seed= in the
+// same seed always makes the same world. The seed comes from the active save slot, or ?seed= in the
 // address; it is read once, when the page loads, because the land, lakes and props are all built from it.
 function seedOf(t){t=String(t==null?'':t).trim();if(!t)return 0;if(/^-?\d{1,9}$/.test(t))return Number(t)|0;let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 const SEED=(()=>{try{const q=new URLSearchParams(location.search).get('seed');if(q!=null&&q!=='')return seedOf(q);
@@ -1266,13 +1266,15 @@ const CTL=[['W A S D','Move'],['Space','Jump, and again in the air'],['Left butt
 
 $('#ctl').innerHTML=CTL.map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
 function updHud(){touchHud();
- const P=player;
- $('#hpP').style.width=P.hp/P.maxHp*100+'%';
- // the pale trail behind the bar shows the damage just taken, then drains away
- P.lag=P.lag==null||P.lag<P.hp?P.hp:P.lag;if(S.t-(P.lastHit||0)>.45)P.lag=Math.max(P.hp,P.lag-P.maxHp*.6*.016);$('#lagP').style.width=P.lag/P.maxHp*100+'%';$('#hpPn').textContent=Math.ceil(P.hp);
+ const P=player,zh=LANG==='zh';
+ // Two meters: stamina (the energy that digging, building and lab work spend) and money. There is no health bar:
+ // a scientist who runs their stamina down rests until morning (bwDeath), rather than dying.
  $('#mpP').style.width=P.mana+'%';
+ {const n=$('#stamN');if(n){const t=(zh?'體力':'Stamina')+' '+Math.round(P.mana)+'%';if(n.textContent!==t)n.textContent=t}}
+ {const m=$('#moneyP');if(m){const t=typeof money==='function'?money(BWS.money||0):'';if(m.textContent!==t)m.textContent=t}}
  if(!S.lockFailed)$('#lock').classList.toggle('hide',S.locked||S.state!=='play'||PAD.active||TCH.active);
- $('#hurt').style.opacity=S.t<(S.hurtUntil||0)?.9:(!S.over&&P.hp<50)?.35+Math.sin(S.t*6)*.2:0;
+ // the red edge still marks a hard knock (a fall), and warns while stamina is nearly out
+ $('#hurt').style.opacity=S.t<(S.hurtUntil||0)?.9:(!S.over&&P.mana<12)?.3+Math.sin(S.t*6)*.15:0;
 }
 let bannerT=null;
 function banner(t,sub='',ms=1600){t=tr(t);sub=tr(sub);const b=$('#banner');b.innerHTML=t+(sub?`<small>${sub}</small>`:'');b.style.opacity=1;clearTimeout(bannerT);bannerT=setTimeout(()=>b.style.opacity=0,ms)}
@@ -1649,7 +1651,7 @@ const KIN={
  stormbird:{name:'Thunderbird',hp:46,spd:5.5,dmg:10,r:.8, cH:6,  blood:0xfff07a,fly:true,wx:'storm'},
  dustdevil:{name:'Dust devil', hp:52,spd:4.8,dmg:7, r:.9, cH:1.4,blood:0xd8b27a,pack:2,wx:'sand'},
  heartdemon:{name:'Heart demon',base:'shade',hp:300,spd:5,dmg:14,r:.6,cH:1.7,blood:0xff4a6a,fly:true,phase:true,unique:true},
- shade:   {name:'Your shade', hp:300,spd:4.5,dmg:12,r:.6, cH:1.7,blood:0x8a6aff,fly:true,phase:true,unique:true},
+ shade:   {name:'Your shade', hp:300,spd:4.5,dmg:12,r:.6, cH:1.7,blood:0x8a6aff,fly:true,phase:true,unique:true},   // never spawned in Phytopia; kept because the (unused) heart demon reads its model
  rimewisp: {name:'Rime sprite',hp:14,spd:5.2,dmg:9, r:.45,cH:1.5,blood:0xcff4ff,pack:3,fly:true,wx:'snow'},
  // the masters of the three lairs; each guards a staff
  tyrant:  {name:'Dune Tyrant',base:'worm',scale:2.3,hp:900,spd:7,dmg:22,r:2.2,cH:3.6,blood:0xd9b27a,elite:true,boss:true,staff:'storm'},
@@ -2957,15 +2959,15 @@ const BDEF={1:['Grass','草地',0,1,2,.5],2:['Dirt','泥土',2,2,2,.45],3:['Ston
  18:['Water','水',21,21,21,1e9],19:['Iron ore','鐵礦',22,22,22,2],20:['Gold ore','金礦',23,23,23,2.4],21:['Fluorite ore','氟石礦',24,24,24,2],22:['Sulfur ore','硫磺礦',25,25,25,2],
  23:['Tungsten ore','鎢礦',26,26,26,2.4],24:['Pine needles','松針',27,27,27,.2],25:['Cactus','仙人掌',29,28,29,.5],
  26:['Crafting table','工作台',30,31,13,1.2],27:['Furnace','熔爐',33,32,33,1.8],28:['Grow light','植物生長燈',34,34,34,.4],
- 29:['Spawner cage','生怪籠',35,35,35,3],30:['Old chest','古箱',37,36,37,.8],
+ 29:['Insect rearing cage','昆蟲飼育籠',35,35,35,3],30:['Old chest','古箱',37,36,37,.8],
  31:['Signal wire','訊號線',38,38,38,.1],32:['Lever','拉桿',39,39,39,.3],33:['Button','按鈕',40,40,40,.3],34:['Pressure plate','壓力板',41,41,41,.4],35:['Sensor stone','感應石',42,42,42,1],
  36:['Relay','繼電器',43,43,43,.3],37:['Inverter','反相器',44,44,44,.3],38:['Signal lamp','指示燈',45,45,45,.5],39:['Powered door','電動門',46,46,46,.8],40:['Piston stone','推石',47,47,47,1.2],41:['Dispenser','發射器',48,48,48,1.4],
- 42:['Fan','風扇',49,49,49,.8],43:['Collector chest','聚寶箱',51,50,51,1],44:['Rope ladder','繩梯',52,52,52,.2],45:['Web','蛛網',53,53,53,.3],46:['Blast charge','爆破藥',54,54,54,.3],47:['Sticky piston stone','黏性推石',55,55,55,1.2],
+ 42:['Fan','風扇',49,49,49,.8],43:['Collection bin','收集箱',51,50,51,1],44:['Rope ladder','繩梯',52,52,52,.2],45:['Web','蛛網',53,53,53,.3],46:['Blast charge','爆破藥',54,54,54,.3],47:['Sticky piston stone','黏性推石',55,55,55,1.2],
  48:['Farmland','耕地',56,2,2,.45],49:['Wheat (sprout)','小麥（幼苗）',57,57,57,.05],50:['Wheat (young)','小麥（成長）',58,58,58,.05],51:['Wheat (ripening)','小麥（抽穗）',59,59,59,.05],52:['Wheat (ripe)','小麥（成熟）',60,60,60,.05],
  53:['Potato (sprout)','馬鈴薯（幼苗）',61,61,61,.05],54:['Potato (young)','馬鈴薯（成長）',62,62,62,.05],55:['Potato (flowering)','馬鈴薯（開花）',63,63,63,.05],56:['Potato (ripe)','馬鈴薯（成熟）',64,64,64,.05],
  57:['Herb (sprout)','藥草（幼苗）',65,65,65,.05],58:['Herb (young)','藥草（成長）',66,66,66,.05],59:['Herb (budding)','藥草（含苞）',67,67,67,.05],60:['Herb (ripe)','藥草（成熟）',68,68,68,.05],
  61:['Brewing kettle','熬藥鍋',69,70,70,1.6],62:['Tool bench','工具改良台',71,72,19,2],63:['Bookshelf','書架',13,73,13,1],
- 64:['Observer stone','觀察石',74,74,74,1],65:['Comparator','比較器',75,75,75,.3],66:['Hopper','漏斗',76,76,76,1.2],
+ 64:['Motion sensor','動作感測器',74,74,74,1],65:['Fill-level sensor','存量感測器',75,75,75,.3],66:['Feed chute','進料槽',76,76,76,1.2],
  67:['Waystone (unlit)','路標石（未點亮）',77,78,17,1e9],68:['Duel stone','決鬥石',79,79,17,1e9],69:['Waystone (lit)','路標石（已點亮）',80,81,17,1e9],70:['Lair altar','巢穴祭壇',82,82,19,1e9]};
 const SEE=new Uint8Array(256);for(const b of [0,11,12,18,24])SEE[b]=1;   // you can see through these
 const SOLID=new Uint8Array(256).fill(1);SOLID[0]=0;SOLID[18]=0;SEE[29]=1;   // a spirit cage is bars: light goes through
@@ -3147,7 +3149,7 @@ function bwEnter(world){if(!TEXPACK.inited){TEXPACK.inited=true;bwPackInit()}BW.
  if(sv){INV.cheat=!!sv.cheat;if(Array.isArray(sv.inv))sv.inv.forEach((v,i)=>{if(i<INV.s.length)INV.s[i]=v&&v[0]!=null?{id:v[0],n:v[1]|0||1,...(v[2]!=null?{d:v[2]}:{}),...(v[3]?{ench:v[3]}:{}),...(v[4]?{fuse:v[4]}:{})}:null});
   for(const [k,a] of Object.entries(sv.edits||{})){const m=new Map();for(let i=0;i+1<a.length;i+=2)m.set(a[i],a[i+1]);BWE.set(k,m)}
   if(sv.spawn)BWS.spawn=sv.spawn}else BWS.spawn={x:.5,z:8.5};
- circClear();BWC.meta.clear();BWCOL.clear();W.food=sv&&sv.food!=null?sv.food:100;BWB2.fuel=sv&&sv.brew?sv.brew[0]|0:0;BWB2.known=new Set(sv&&sv.brew?sv.brew[1]:[]);BWEF.clear();BWX.clear();BWS.grave=sv&&sv.grave||null;if(sv&&Array.isArray(sv.col))for(const [k,s] of sv.col)BWCOL.set(k,s);if(sv&&Array.isArray(sv.meta))for(const [k,d,o,dn,n,tx] of sv.meta)BWC.meta.set(k,{d:d|0,...(o?{on:true}:{}),...(dn?{down:1}:{}),...(n?{n}:{}),...(tx?{tx}:{})});bwHerdClear();BWAN.left=new Map(sv&&Array.isArray(sv.an)?sv.an:[]);bwM11Load(sv);hhLoad(sv);
+ circClear();BWC.meta.clear();BWCOL.clear();W.food=sv&&sv.food!=null?sv.food:100;BWS.money=sv&&sv.money!=null?sv.money:START_MONEY;BWB2.fuel=sv&&sv.brew?sv.brew[0]|0:0;BWB2.known=new Set(sv&&sv.brew?sv.brew[1]:[]);BWEF.clear();BWX.clear();BWS.grave=sv&&sv.grave||null;if(sv&&Array.isArray(sv.col))for(const [k,s] of sv.col)BWCOL.set(k,s);if(sv&&Array.isArray(sv.meta))for(const [k,d,o,dn,n,tx] of sv.meta)BWC.meta.set(k,{d:d|0,...(o?{on:true}:{}),...(dn?{down:1}:{}),...(n?{n}:{}),...(tx?{tx}:{})});bwHerdClear();BWAN.left=new Map(sv&&Array.isArray(sv.an)?sv.an:[]);bwM11Load(sv);hhLoad(sv);
  S.hc=false;   // the block world's own Hardcore is handled here, not by the Journey's
  const sp=sv&&sv.pos?{x:sv.pos[0],y:sv.pos[1],z:sv.pos[2]}:{x:BWS.spawn.x,z:BWS.spawn.z};
  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)meshChunk(chunkAt(Math.floor(sp.x/16)+i,Math.floor(sp.z/16)+j,true));
@@ -3161,16 +3163,24 @@ function startBlockWorld(world){if(world){S.sandbox=false;S.hc=!!world.hc}else{S
 // -- saving: only the blocks you changed, your pack, where you stand
 const bwKey=()=>BWS.world?'hw-bw:'+BWS.world.id:null;
 function bwSave(){const k=bwKey();if(!k||!BW.on)return;const ed={};for(const [ck,m] of BWE){const a=[];for(const [i,b] of m)a.push(i,b);if(a.length)ed[ck]=a}
- const P=player.pos;try{bwStore(k,({v:1,mode:INV.mode,cheat:INV.cheat,inv:INV.s.map(s=>s?[s.id,s.n,s.d??null,s.ench||null,s.fuse||null]:0),pos:[+P.x.toFixed(2),+P.y.toFixed(2),+P.z.toFixed(2)],yaw:+player.yaw.toFixed(3),spawn:BWS.spawn,grave:BWS.grave||null,food:Math.round(W.food??80),brew:[BWB2.fuel,[...BWB2.known]],col:[...BWCOL].filter(([k,s])=>Object.keys(s).length),edits:ed,meta:[...BWC.meta].map(([k,m])=>[k,m.d|0,m.on?1:0,m.down?1:0,m.n|0,...(m.tx?[m.tx]:[])]),an:[...BWAN.left],...bwM11Save(),hh:hhSave(),t:Date.now()}));
+ const P=player.pos;try{bwStore(k,({v:1,mode:INV.mode,cheat:INV.cheat,inv:INV.s.map(s=>s?[s.id,s.n,s.d??null,s.ench||null,s.fuse||null]:0),pos:[+P.x.toFixed(2),+P.y.toFixed(2),+P.z.toFixed(2)],yaw:+player.yaw.toFixed(3),spawn:BWS.spawn,grave:BWS.grave||null,food:Math.round(W.food??80),money:Math.round(BWS.money||0),brew:[BWB2.fuel,[...BWB2.known]],col:[...BWCOL].filter(([k,s])=>Object.keys(s).length),edits:ed,meta:[...BWC.meta].map(([k,m])=>[k,m.d|0,m.on?1:0,m.down?1:0,m.n|0,...(m.tx?[m.tx]:[])]),an:[...BWAN.left],...bwM11Save(),hh:hhSave(),t:Date.now()}));
   if(BWS.world){BWS.world.played=Date.now();BWS.world.bw=1;slotsSave()}}
  catch(e){banner(LANG==='zh'?'方塊世界存不下了':'The block world could not be saved',LANG==='zh'?'瀏覽器的空間滿了':'the browser\'s storage is full',2400)}}
 addEventListener('pagehide',()=>{if(BW.on)bwSave()});
 // -- falling: you wake at your spawn with your pack; in Hardcore the world is gone
-function bwDeath(){const zh=LANG==='zh';if(INV.mode==='creative'){banner(zh?'你倒下了':'You fall','',1600);return}
- if(INV.mode!=='hardcore'){if(BWP.death!=='keep'&&!BWS.grave&&bwGraveMake()){bwHud(true);bwSave();banner(zh?'你倒下了':'You fall',BWP.death==='shade'?(zh?'背包留在倒下的地方，由你的幽靈守著（紫色光柱）':'your pack stays where you fell, guarded by your shade (the violet pillar)'):(zh?'背包留在倒下的地方（紫色光柱），走回去就能取回':'your pack waits where you fell (the violet pillar): walk back to it'),3200);return}
-  banner(zh?'你倒下了':'You fall',zh?'你在出生點醒來，背包還在':'you wake at your spawn, pack and all',2200);return}
- const k=bwKey();try{if(k)localStorage.removeItem(k)}catch(e){}if(BWS.world){rgDelete(BWS.world.id);for(const lk of [...RG.last.keys()])if(lk.startsWith(BWS.world.id+'|'))RG.last.delete(lk)}banner(zh?'Hardcore：這個方塊世界結束了':'Hardcore: this block world is over',zh?'方塊和背包都歸零，從頭開始':'every block and your pack start over',3200);
- setTimeout(()=>{if(!BW.on)return;BWE.clear();for(const ms of VX.meshes.values())for(const m of ms)if(m){scene.remove(m);m.geometry.dispose()}VX.meshes.clear();VX.chunks.clear();invReset('hardcore');BWS.spawn={x:.5,z:8.5};bwHud(true)},2200)}
+/* Running out of stamina is not death: the scientist is worn out and rests until the next morning. Nothing in the pack
+   is lost; what it costs is the rest of the day, which in a game built around seasons is cost enough. In Hardcore the
+   world still ends. */
+function bwDeath(){const zh=LANG==='zh';
+ if(INV.mode==='hardcore'){const k=bwKey();try{if(k)localStorage.removeItem(k)}catch(e){}if(BWS.world){rgDelete(BWS.world.id);for(const lk of [...RG.last.keys()])if(lk.startsWith(BWS.world.id+'|'))RG.last.delete(lk)}
+  banner(zh?'Hardcore：這個方塊世界結束了':'Hardcore: this block world is over',zh?'方塊和背包都歸零，從頭開始':'every block and your pack start over',3200);
+  setTimeout(()=>{if(!BW.on)return;BWE.clear();for(const ms of VX.meshes.values())for(const m of ms)if(m){scene.remove(m);m.geometry.dispose()}VX.meshes.clear();VX.chunks.clear();invReset('hardcore');BWS.spawn={x:.5,z:8.5};bwHud(true)},2200);return}
+ bwRest(zh?'你累垮了':'You wear yourself out',zh?'你在站裡睡到天亮，背包都還在':'you sleep at the station until dawn, pack and all')}
+/* Wake at the field station the next morning, with stamina back and the day gone. */
+function bwRest(title,sub){const P=player,sp=BWS.spawn||{x:.5,z:8.5};
+ P.pos.set(sp.x,vxTop(sp.x,sp.z)+.05,sp.z);P.vel.set(0,0,0);P.hp=P.maxHp;P.mana=100;S.camSnap=true;
+ if(S.mode==='world'){if(DAY.t>.08)W.days=(W.days||0)+1;DAY.t=.08;W.food=Math.max(W.food??80,35)}   // .08 of the day: early morning
+ BWS.dead=false;bwHud(true);bwSave();banner(title,sub,3000)}
 // the upper body holds a casting pose while you dig
 function bwAnim(on){if(on===BWS.anim)return;BWS.anim=on;if(on)animPlay(player,'upper','cast',2.85,2.95,1,{hold:true,tag:'dig',fi:.12});else if(player.an&&player.an.upper&&player.an.upper.tag==='dig')animRelease(player,'upper')}
 // -- each frame: load chunks round you, aim, dig, place
@@ -3416,15 +3426,15 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  else if(INV.tab==='prefs'){const opt=(key,title,choices)=>{const row=mk('div','bwiRec');row.style.gridTemplateColumns='190px 1fr';row.append(mk('b',null,title));const sel=mk('select','slotMode');
    for(const [v,en,z] of choices){const o=mk('option',null,T(en,z));o.value=v;if(BWP[key]===v)o.selected=true;sel.append(o)}sel.onchange=()=>{BWP[key]=sel.value;bwPrefSave();if(key==='style')bwAtlasApply()};row.append(sel);right.append(row)};
   right.append(mk('p','bwiTip',T('These apply to every world in this browser.','這些設定套用到這個瀏覽器裡的所有世界。')));
-  opt('death',T('When you fall (Survival)','生存模式倒下時'),[['shade','Your shade guards your pack: defeat it to get it back','背包由你的幽靈守著，打敗它才能取回'],['keep','You keep your pack','保留背包'],['drop','Your pack waits where you fell for 5 minutes (like Minecraft)','背包留在原地 5 分鐘，走回去碰觸取回（像 Minecraft）']]);
   opt('notes',T('Field notes','田野筆記'),[['show','Show a note the first time something happens','第一次發生時顯示筆記'],['off','Off (notes still collect in the Plant clinic tab)','關閉（筆記仍會收在植物診所分頁）']]);
+  opt('explain',T('Explanations','說明文字'),[['fold','Folded: click a heading to read it','收起來：點標題才打開'],['open','Open: always shown','打開：一直顯示'],['off','Off: the icons and numbers only','關閉：只看圖示和數字']]);
   opt('potions',T('Potion effects','藥效'),[['show','Shown from the start','一開始就顯示'],['hide','Hidden until you try them (like Skyrim)','用過才知道（像上古卷軸 5）']]);
   opt('fuse',T('Attached charges','加裝'),[['uses','Wear out after some uses','有使用次數'],['forever','Last for good','永久']]);
-  opt('jumps',T('Jumping','跳躍'),[['double','Double jump','二段跳'],['single','One jump (like Minecraft)','一段跳（像 Minecraft）'],['unlimited','Unlimited jumps','無限跳']]);
-  opt('furnace',T('Furnace','熔爐'),[['fuel','Burns fuel and smelts in its own slots, 10 s an item (like Minecraft)','燒燃料，在自己的格子裡慢慢燒，每樣 10 秒（像 Minecraft）'],['mana','Uses your energy and is done at once (the old way)','消耗體力，立刻完成（舊方式）']]);
-  opt('enchant',T('Tool upgrades','改良'),[['xp','Costs levels and lapis lazuli (like Minecraft)','消耗等級和青金石（像 Minecraft）'],['soul','Costs mica flakes (the old way)','消耗雲母片（舊方式）']]);
-  opt('grief',T('Explosions','爆炸'),[['on','Break blocks (like Minecraft)','會炸壞方塊（像 Minecraft）'],['off','Leave the land whole','不破壞方塊']]);
-  opt('style',T('Block look','方塊畫風'),[['classic','Classic: crisp 16-pixel tiles (like Minecraft)','經典：清晰的 16 像素方塊（像 Minecraft）'],['storybook','Storybook: painted, bevelled blocks','繪本：手繪感、帶倒角的方塊']]);
+  opt('jumps',T('Jumping','跳躍'),[['double','Double jump','二段跳'],['single','One jump','一段跳'],['unlimited','Unlimited jumps','無限跳']]);
+  opt('furnace',T('Furnace','熔爐'),[['fuel','Burns fuel and smelts in its own slots, 10 s an item','燒燃料，在自己的格子裡慢慢燒，每樣 10 秒'],['mana','Uses your energy and is done at once (the old way)','消耗體力，立刻完成（舊方式）']]);
+  opt('enchant',T('Tool upgrades','改良'),[['xp','Costs levels and phosphate','消耗等級和磷礦粉'],['soul','Costs mica flakes (the old way)','消耗雲母片（舊方式）']]);
+  opt('grief',T('Explosions','爆炸'),[['on','Break blocks','會炸壞方塊'],['off','Leave the land whole','不破壞方塊']]);
+  opt('style',T('Block look','方塊畫風'),[['classic','Classic: crisp 16-pixel tiles','經典：清晰的 16 像素方塊'],['storybook','Storybook: painted, bevelled blocks','繪本：手繪感、帶倒角的方塊']]);
   {const row=mk('div','bwiRec');row.style.gridTemplateColumns='190px 1fr';row.append(mk('b',null,T('Texture pack','材質包')));const box=mk('div');
    const b1=mk('button','bwiBtn',T('Export current (PNG)','匯出目前的（PNG）'));b1.onclick=bwPackExport;
    const fi=mk('input');fi.type='file';fi.accept='image/png,image/*';fi.style.display='none';fi.onchange=()=>{if(fi.files[0])bwPackLoad(fi.files[0])};
@@ -3728,14 +3738,14 @@ addEventListener('keydown',e=>{if(!BW.on||BWB.mode!=='aim'||e.repeat||S.state!==
    Preferences (the pack's Preferences tab, kept in the browser): potion effects shown or hidden until used (M5b),
    fused charges with uses or for good (M5c), and what happens to your pack when you fall in Survival: your shade
    guards it (default), you keep it, or it waits where you fell. */
-const BWP=(()=>{let p={};try{p=JSON.parse(localStorage.getItem('hw-bwprefs')||'{}')}catch(e){}return Object.assign({potions:'show',notes:'show',fuse:'uses',death:'keep',style:'classic',jumps:'double',grief:'on'},p)})();
+const BWP=(()=>{let p={};try{p=JSON.parse(localStorage.getItem('hw-bwprefs')||'{}')}catch(e){}return Object.assign({potions:'show',notes:'show',fuse:'uses',death:'keep',style:'classic',jumps:'double',grief:'on',explain:'fold'},p)})();
 const bwPrefSave=()=>{try{localStorage.setItem('hw-bwprefs',JSON.stringify(BWP))}catch(e){}};
 Object.assign(BITEM,{
  bone:['Rotten bone','腐骨','bone:#e8e0c8',64],moss:['Peat moss','泥炭苔','moss:#6a8a3a',64],obsfang:['Obsidian fang','黑曜牙','fang:#3a2a48',64],
  silk:['Spider silk','蛛絲','thread:#f0f0f0',64],venom:['Venom sac','毒囊','sac:#8acd50',64],eyegem:['Eight-eye gem','八眼晶','gem:#ff60ff',64],
  hide:['Hide','獸皮','fur:#b08a60',64],fang:['Wolf fang','狼牙','fang:#f0ece0',64],wolfheart:['Frost wolf heart','霜狼心','heart:#9fd8ff',64],
- scale:['Basilisk scale','鱗片','scale:#7a9a5a',64],stoneeye:['Petrifying eye','石化眼','eye:#c8b060',64],crown:['Serpent crown','蛇王冠','crown:#ffd84a',64],
- fur:['White fur','白毛','fur:#f4f4f8',64],icehorn:['Ice horn','寒冰角','horn:#bfe8ff',64],yetisoul:['Snow crystal','雪晶','orb:#e8f8ff',64],
+ scale:['Wear plate','耐磨板','scale:#7a9a5a',64],stoneeye:['Petrifying eye','石化眼','eye:#c8b060',64],crown:['Serpent crown','蛇王冠','crown:#ffd84a',64],
+ fur:['White fur','白毛','fur:#f4f4f8',64],icehorn:['Ice horn','寒冰角','horn:#bfe8ff',64],yetisoul:['Tungsten carbide tip','碳化鎢刀頭','orb:#e8f8ff',64],
  firedust:['Fire dust','火粉','dust:#ff8a3a',64],phosphor:['Phosphor','磷光','orb:#c8ff9a',64],flamecore:['Flame core','焰核','orb:#ff6a2a',64],
  thorn:['Thorn','刺','thorn:#7a9a3a',64],seedpod:['Seed pod','種莢','pod:#a8c860',64],
  tfeather:['Thunder feather','雷羽','feather:#fff07a',64],tcrystal:['Thunder crystal','雷晶','gem:#fff07a',64],theart:['Thunderbird heart','雷鳥心','heart:#ffe060',64],
@@ -3759,17 +3769,16 @@ function bwDeliver(c,items){if(!items.length||INV.mode==='creative')return;const
 function bwCollectorTake(x,y,z){const k=pkey(x,y,z),st=BWCOL.get(k)||{},zh=LANG==='zh';const got=[];
  for(const id of Object.keys(st)){const n=st[id];if(!n)continue;const key=isNaN(+id)?id:+id;const left=invAdd(key,n);if(left<n)got.push(bwName(key)+' ×'+(n-left));if(left)st[id]=left;else delete st[id]}
  BWCOL.set(k,st);banner(zh?'聚寶箱':'Collector',got.length?got.join(zh?'、':', '):(zh?'裡面是空的':'it is empty'),2200);sfx('clink',new V3(x,y,z),.7);bwHud(true)}
-// -- your grave: your shade guards your pack (or it simply waits there)
+// -- a pack left behind by an older version: walk back to it and it is yours again
 const BWG={beacon:null};
 function bwGraveMake(){const P=player.pos,items=[];INV.s.forEach((s,i)=>{if(s&&s.id!=='staff'){items.push([s.id,s.n,s.d??null]);INV.s[i]=null}});
- if(!items.length)return false;BWS.grave={x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),items,kind:BWP.death,t:Date.now()};return true}
+ if(!items.length)return false;BWS.grave={x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),items,kind:'drop',t:Date.now()};return true}
 function bwGraveRestore(){const g=BWS.grave;if(!g)return;for(const [id,n,d] of g.items){if(FOCUS[id]){const i=INV.s.indexOf(null);if(i>=0)INV.s[i]={id,n:1,d:d??FOCUS[id].dur};else invAdd(id,1,d)}else invAdd(id,n)}
  BWS.grave=null;if(BWG.beacon){scene.remove(BWG.beacon);BWG.beacon=null}banner(LANG==='zh'?'你取回了背包':'You have your pack back','',2000);sfx('win',player.pos,.6);bwHud(true);bwSave()}
 function bwGraveTick(){const g=BWS.grave;if(!g||(g.dim||'over')!=='over'){if(BWG.beacon){scene.remove(BWG.beacon);BWG.beacon=null}return}
  if(!BWG.beacon){const m=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,40,8,1,true),new THREE.MeshBasicMaterial({color:0x8a6aff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));m.position.set(g.x,g.y+20,g.z);scene.add(m);BWG.beacon=m}
  const d=Math.hypot(player.pos.x-g.x,player.pos.y-g.y,player.pos.z-g.z);
- if(g.kind==='drop'){if(d<2){bwGraveRestore();return}if(Date.now()-(g.t||Date.now())>300000){BWS.grave=null;banner(LANG==='zh'?'留在原地的背包消失了':'The pack you left has crumbled away','',2200);bwSave()}return}
- if(d<30&&!S.over&&!kin.some(c=>!c.dead&&c.bwGrave)){const c=bwSpawn('shade',g.x,g.y,g.z,null);c.bwGrave=true;c.hp=c.maxHp=150;c.name=LANG==='zh'?'你的幽靈':'Your shade';banner(LANG==='zh'?'你的幽靈守著背包':'Your shade guards your pack',LANG==='zh'?'打敗它取回東西':'defeat it to get your things back',2200)}}
+ if(d<2)bwGraveRestore()}
 // -- creatures on blocks, part two: gravity and falls, wind runes, webs
 function bwKinFall(c,dt,ox,oz){const P=c.pos,fx=Math.floor(P.x),fz=Math.floor(P.z),feet=Math.floor(P.y+.05);
  // wind rune under the feet (not powered): a push along its arrow
@@ -3942,11 +3951,11 @@ function bwThrowTick(dt){for(let i=BWTH.length-1;i>=0;i--){const T=BWTH[i];T.t+=
    hopper rune pulls items from a collector chest above it and passes them to one in front of it (or below, if you set it
    while looking down), one every 0.4 s, and stops while powered. */
 // fusions: material -> [where, english, 中文, uses, effect]
-const FUSE={fang:['staff','+20% spray damage','噴灑傷害 +20%',60,{dmg:.2}],obsfang:['staff','+40% spray damage','噴灑傷害 +40%',80,{dmg:.4}],wolfheart:['staff','+30% damage and slows','傷害 +30% 並減速',100,{dmg:.3,slow:2}],
- silk:['staff','hits slow the target','命中使目標減速',50,{slow:3}],icehorn:['staff','frost: hits slow hard','冰霜：命中大幅減速',50,{slow:4}],venom:['staff','hits poison','命中使目標中毒',40,{poison:1}],
- stoneeye:['staff','10% chance to petrify for 2.5 s','10% 機率石化 2.5 秒',40,{stun:.1}],firedust:['staff','hits burn','命中燃燒',50,{burn:1}],flamecore:['staff','burns hard, +20% damage','強燃燒，傷害 +20%',100,{burn:2,dmg:.2}],
- tcrystal:['staff','lightning leaps to a second foe','閃電跳到第二個敵人',30,{chain:.5}],
- yetisoul:['focus','ice and snow dig 3× faster','冰雪挖掘快 3 倍',120,{ice:3}],tusk:['focus','stone digs 1.5× faster','石頭挖掘快 1.5 倍',120,{stone:1.5}],
+/* Parts you can fit to a spade at the tool bench. The old game let you fit monster parts to a weapon for damage; in
+   Phytopia only the digging upgrades are left, and they are ordinary tool parts. The ids are the old ones so that a
+   world saved by an older version keeps what it had fitted. */
+const FUSE={
+ yetisoul:['focus','frozen ground digs 3× faster','凍土挖掘快 3 倍',120,{ice:3}],tusk:['focus','stone digs 1.5× faster','石頭挖掘快 1.5 倍',120,{stone:1.5}],
  scale:['focus','half the wear','耐久損耗減半',150,{save:.5}],seedpod:['focus','one more from every ripe crop','成熟作物多收 1 個',80,{crop:1}]};
 // enchantments: key -> [english, 中文, max level, where, treasure]
 const ENCH={eff:['Efficiency','效率',3,'focus'],unb:['Unbreaking','耐久',3,'focus'],fort:['Fortune','幸運',3,'focus'],silk:['Silk touch','精準採集',1,'focus'],mend:['Mending','修補',1,'focus',1],
@@ -4010,9 +4019,9 @@ function drawArcanaTab(right,mk,T,zh,cr){const near=cr||nearStation(BK.ENCHANT),
  for(const [mat,f] of Object.entries(FUSE)){if(f[0]!==where)continue;const have=invCount(mat);if(!cr&&!have)continue;any=true;const row=mk('div','bwiRec');row.style.gridTemplateColumns='200px 1fr auto';
   const a=mk('span','bwiOut');a.append(icon(mat),mk('b',null,bwName(mat)+(cr?'':' ('+have+')')));row.append(a,mk('small',null,f[zh?2:1]+(BWP.fuse==='forever'?'':T(` · ${f[3]} uses`,` · ${f[3]} 次`))));
   const b=mk('button','bwiBtn',T('Attach','加裝'));b.onclick=()=>bwFuse(tg,mat);row.append(b);right.append(row)}
- if(!any&&where==='robe')right.append(mk('p','bwiTip',T('Materials that attach to a coat piece: magma core (halves fire), peat moss (slowly heals you).','可以附到法袍的素材：岩漿核（火焰傷害減半）、泥炭苔（慢慢回復生命）。')));
- else if(!any)right.append(mk('p','bwiTip',T(where==='staff'?'Creature materials that attach to the sprayer: wolf fang, obsidian fang, frost wolf heart, spider silk, ice horn, venom sac, petrifying eye, fire dust, flame core, thunder crystal.':'Materials that attach to a spade: snow crystal, tusk, basilisk scale, seed pod.',
-  where==='staff'?'可以附到噴霧器的生物素材：狼牙、黑曜牙、霜狼心、蛛絲、寒冰角、毒囊、石化眼、火粉、焰核、雷晶。':'可以附到鏟子的素材：雪晶、獠牙、鱗片、種莢。')));
+ if(!any&&where==='robe')right.append(mk('p','bwiTip',T('Nothing fits a coat piece here.','這裡沒有可以附到外套上的東西。')));
+ else if(!any)right.append(mk('p','bwiTip',T(where==='staff'?'Nothing fits the sprayer. Its nozzle and tank are set.':'Parts that fit a spade: a tungsten carbide tip, a tusk, a wear plate, a seed pod.',
+  where==='staff'?'噴霧器沒有可以加裝的東西，噴頭和藥桶是固定的。':'可以裝到鏟子上的零件：碳化鎢刀頭、獠牙、耐磨板、種莢。')));
  // enchanting: at a table
  const mx=maxEnchLv();right.append(mk('h4',null,T('Upgrade (at a tool bench) · ','改良（在工具改良台旁）· ')+(near?T(`up to level ${mx} · bookshelves nearby: ${shelvesNear()}`,`最高 ${mx} 級 · 附近書架 ${shelvesNear()} 個`):T('stand within 4 m of a tool bench','要站在工具改良台旁邊（4 公尺內）'))));
  for(const [k,E] of Object.entries(ENCH)){if((E[3]!==where&&!(where==='robe'&&k==='unb'))||E[4])continue;const cur=enchLv(tg,k);for(let l=cur+1;l<=Math.min(E[2],mx);l++){const cost=enchCost(l),row=mk('div','bwiRec'+(near&&(cr||invCount('soul')>=cost)?'':' no'));row.style.gridTemplateColumns='200px 1fr auto';
@@ -4601,28 +4610,23 @@ BWI.addEventListener('pointerdown',e=>{if(!e.shiftKey||!CHST.cur||INV.tab!=='che
 // -- save and load, beside the furnaces
 {const _sv=bwM11Save;bwM11Save=function(){return {..._sv(),chests:[...CHST.map].map(([k,C])=>[k,C.gen?1:0,C.s.map(s=>s?{...s}:0)])}}}
 {const _ld=bwM11Load;bwM11Load=function(sv){_ld(sv);CHST.map.clear();CHST.cur=null;CHST.keys=null;if(sv&&Array.isArray(sv.chests))for(const [k,gen,s] of sv.chests)CHST.map.set(k,{gen:!!gen,s:Array.from({length:27},(_,i)=>s&&s[i]?s[i]:null)})}}
-/* ---------- the rest of Minecraft's ores, swords and shields, experience and levels (stage M13, Minecraft step R3) ----------
-   - Ores: copper (銅礦, raw copper to smelt into ingots; 9 make a copper block), lapis lazuli (青金石礦, 4–9 lapis; 9 make
-     a lapis block), redstone (紅石礦, 4–5 redstone dust: the dust the rune circuits run on) and emerald (綠寶石礦, rare,
-     high up). Copper and lapis need a stone-heart focus, redstone and emerald an iron-heart one.
-   - Emeralds are what villagers trade in now, as in Minecraft. Old ◈ coins can be changed for emeralds at any villager.
-   - Experience: green orbs from monsters, from mining coal, quartz, lapis, redstone, diamond and emerald, and from what a
-     furnace smelts (given when you take it out). They fly to you; the green bar over the hotbar fills, and the number is
-     your level. Levels cost more as you go (Minecraft's numbers). When you fall you drop your experience (at most 100
-     points) unless the death preference keeps your pack.
-   - Enchanting now costs levels and lapis, as in Minecraft: level I costs 1 level and 1 lapis and needs level 1, II costs 2
-     and 2 and needs level 15, III costs 3 and 3 and needs level 30 (bookshelves still decide the highest on offer).
-     Cleansing gives some experience back. Preference: "Enchanting: soul shards" keeps the old cost.
-   - Swords (wood, stone, iron, diamond; two of the material over a stick): left-click a monster within 3.5 m to strike.
-     A full swing every 0.6 s does full damage; swinging sooner does less. Falling onto a foe is a critical hit (×1.5).
-   - Shield (six planks and an iron ingot): hold it and keep right-click down to block blows from in front, arrows and
-     explosions included. Blocking a melee blow pushes the attacker back. It wears with each blow (336). */
+/* ---------- the deeper ores, experience and levels ----------
+   - Ores: copper (銅礦, raw copper to smelt into ingots; 9 make a copper block), phosphate rock (磷礦石, 4-9 phosphate;
+     9 make a block), graphite (石墨礦, 4-5 graphite powder, which the signal wires run on) and potash (鉀鹽礦, rare,
+     high up; the fertilizer mineral the village buys). Copper and phosphate need a stone-heart spade, graphite and
+     potash an iron-heart one.
+   - The village pays money for what you dig and sell. Old ◈ coins from a world saved by an older version are gone.
+   - Experience: green orbs from mining coal, quartz, phosphate, graphite, diamond and potash, and from what a
+     furnace smelts (given when you take it out). They pay for tool upgrades at the tool bench.
+   - The swords and the shield of the old fighting game are still defined so that old worlds load, but nothing drops
+     them and the creative list leaves them out.
+*/
 Object.assign(BK,{COPPERORE:112,LAPISORE:113,REDORE:114,EMERALDORE:115,COPPERBLK:116,LAPISBLK:117});
-Object.assign(BDEF,{112:['Copper ore','銅礦',119,119,119,2],113:['Lapis lazuli ore','青金石礦',120,120,120,2.2],114:['Redstone ore','紅石礦',121,121,121,2.2],115:['Emerald ore','綠寶石礦',122,122,122,3],
- 116:['Block of copper','銅方塊',123,123,123,3],117:['Block of lapis lazuli','青金石方塊',124,124,124,2.4]});
+Object.assign(BDEF,{112:['Copper ore','銅礦',119,119,119,2],113:['Phosphate rock','磷礦石',120,120,120,2.2],114:['Graphite ore','石墨礦',121,121,121,2.2],115:['Potash ore','鉀鹽礦',122,122,122,3],
+ 116:['Block of copper','銅方塊',123,123,123,3],117:['Block of phosphate','磷礦方塊',124,124,124,2.4]});
 Object.assign(BTIER,{112:2,113:2,114:3,115:3});BDROP[BK.EMERALDORE]='emerald';
-BDEF[BK.DUST][0]='Redstone dust';BDEF[BK.DUST][1]='紅石粉';
-Object.assign(BITEM,{raw_copper:['Raw copper','粗銅','nug:#e0884a',64],copper:['Copper ingot','銅錠','ingot:#e8905a',64],lapis:['Lapis lazuli','青金石','gem:#2a4ad8',64],emerald:['Emerald','綠寶石','gem:#2ad86a',64],
+BDEF[BK.DUST][0]='Graphite powder';BDEF[BK.DUST][1]='石墨粉';
+Object.assign(BITEM,{raw_copper:['Raw copper','粗銅','nug:#e0884a',64],copper:['Copper ingot','銅錠','ingot:#e8905a',64],lapis:['Phosphate','磷礦粉','gem:#2a4ad8',64],emerald:['Potash','鉀鹽','gem:#2ad86a',64],
  sw1:['Wooden sword','木劍','fang:#b08a54',1],sw2:['Stone sword','石劍','fang:#9a9aa2',1],sw3:['Iron sword','鐵劍','fang:#e8e8f0',1],sw4:['Diamond sword','鑽石劍','fang:#6af0e8',1],shield:['Shield','盾牌','sac:#a07a48',1]});
 const SWORD={sw1:{dmg:10,dur:59},sw2:{dmg:13,dur:131},sw3:{dmg:15,dur:250},sw4:{dmg:18,dur:1561}};
 for(const [k,s] of Object.entries(SWORD))GEARD[k]=s.dur;GEARD.shield=336;
@@ -4665,32 +4669,36 @@ const SMELTXP={iron:.7,gold:1,copper:.7,[BK.GLASS]:.1,[BK.STONE]:.1,charcoal:.15
 {const _ft=furnTick;furnTick=function(dt){const before=new Map();for(const [k,F] of FURN.map)before.set(F,F.o?F.o.n:0);_ft(dt);
  for(const [F,n] of before){const now=F.o?F.o.n:0;if(now>n&&F.o)F.xp=(F.xp||0)+(SMELTXP[F.o.id]??.1)*(now-n)}}}
 {const _s=sset;sset=function(k,v){if(k==='fo'&&FURN.cur&&FURN.cur.xp){const x=FURN.cur.xp;FURN.cur.xp=0;const n=Math.floor(x)+(Math.random()<x%1?1:0);if(n)xpDrop(center(player),n)}_s(k,v)}}
-// falling drops your experience (unless your pack is kept)
-{const _bd=bwDeath;bwDeath=function(){if(INV.mode!=='creative'&&BWP.death!=='keep'&&BW.on){let tot=BWXP.xp;for(let l=0;l<BWXP.lv;l++)tot+=mcXpNeed(l);const n=Math.min(100,tot);
-  if(n)xpDrop(center(player),n);BWXP.lv=0;BWXP.xp=0;xpBar()}_bd()}}
+// resting costs no experience: only the rest of the day
 // -- enchanting with levels and lapis
 const ENCH_REQ=[0,1,15,30];
 function enchCan(l){if(INV.mode==='creative')return true;if(BWP.enchant!=='xp')return invCount('soul')>=enchCost(l);return BWXP.lv>=ENCH_REQ[l]&&BWXP.lv>=l&&invCount('lapis')>=l}
 function enchCostText(l){const zh=LANG==='zh';if(BWP.enchant!=='xp')return zh?`${enchCost(l)} 顆雲母片`:`${enchCost(l)} mica flakes`;
- return zh?`${l} 級＋${l} 顆青金石（需要等級 ${ENCH_REQ[l]}）`:`${l} level${l>1?'s':''} + ${l} lapis (needs level ${ENCH_REQ[l]})`}
+ return zh?`${l} 級＋${l} 份磷礦粉（需要等級 ${ENCH_REQ[l]}）`:`${l} level${l>1?'s':''} + ${l} phosphate (needs level ${ENCH_REQ[l]})`}
 {const _be=bwEnchant;bwEnchant=function(target,k,l){if(BWP.enchant!=='xp'||INV.mode==='creative')return _be(target,k,l);const zh=LANG==='zh';if(!target)return;
  if(l>maxEnchLv()){bwNote(zh?'書架不夠，還不能附這麼高的等級':'not enough bookshelves for that level');return}
  if(!nearStation(BK.ENCHANT)){bwNote(zh?'要站在工具改良台旁邊（4 公尺內）':'stand within 4 m of a tool bench');return}
- if(!enchCan(l)){bwNote(zh?`需要等級 ${ENCH_REQ[l]} 以上和 ${l} 顆青金石`:`needs level ${ENCH_REQ[l]} and ${l} lapis`);return}
+ if(!enchCan(l)){bwNote(zh?`需要等級 ${ENCH_REQ[l]} 以上和 ${l} 份磷礦粉`:`needs level ${ENCH_REQ[l]} and ${l} phosphate`);return}
  xpSpend(l);invRemove('lapis',l);invAdd('soul',enchCost(l));return _be(target,k,l)}}
 {const _bc=bwCleanse;bwCleanse=function(target){if(BWP.enchant!=='xp'||!target)return _bc(target);let n=0;if(target.ench)for(const v of Object.values(target.ench))n+=v;
  const s0=invCount('soul');_bc(target);const got=invCount('soul')-s0;if(got>0)invRemove('soul',got);if(n)xpDrop(center(player),n*3)}}
 // -- emeralds: what villagers trade in
-const emPrice=p=>Math.max(1,Math.round(p/6));
+/* Money replaces the old trade gems. Villagers pay and charge in dollars, and buy the potash you mine as a fertilizer
+   mineral. DOLLAR = 5 dollars for each unit of the old price scale (a guess that keeps every old price in the same
+   proportion; stage 4's farm economics will set prices from extension budgets). */
+const DOLLAR=5,START_MONEY=500,POTASH_PRICE=12;   // START_MONEY and POTASH_PRICE are guesses too, for pace
+const emPrice=p=>Math.max(1,Math.round(p/6))*DOLLAR;
+const money=v=>'$'+Math.round(v).toLocaleString('en-US');
+function moneyAdd(v){BWS.money=Math.max(0,Math.round((BWS.money||0)+v));bwHud(true)}
 function drawTradeTab(right,mk,T,zh){const c=INV.trader;if(!c||c.dead||c.pos.distanceTo(player.pos)>8){right.append(mk('p','bwiTip',T('Nobody to trade with here.','這裡沒有人可以交易。')));return}
- const pr=VPROF[c.prof],em=invCount('emerald');
- right.append(mk('p','bwiTip',T(`${pr.n[0]}: “What can I do for you?” You have ${em} emerald${em===1?'':'s'}.`,`${pr.n[1]}：「需要什麼嗎？」你有 ${em} 顆綠寶石。`)));
+ const pr=VPROF[c.prof],em=BWS.money|0;
+ right.append(mk('p','bwiTip',T(`${pr.n[0]}: “What can I do for you?” You have ${money(em)}.`,`${pr.n[1]}：「需要什麼嗎？」你有 ${money(em)}。`)));
  const row=(label,id,n,can,go)=>{const r=mk('div','bwiRow');const s=mk('div','bwiSlot');s.append(slotFace({id,n}));r.append(s,mk('span','',label));const b=mk('button','bwiBtn'+(can?'':' off'),T(go[0],go[1]));b.disabled=!can;
   b.onclick=()=>{if(!can)return;go[2]();sfx('pop',player.pos,.6);bwHud(true);drawBwInv()};r.append(b);right.append(r)};
- const E=T('emerald','綠寶石');right.append(mk('h4','',T('They buy','他們收購')));
- for(const [id0,n,price] of pr.buy){const id=tradeId(id0),have=invCount(id),e=emPrice(price);row(`${bwName(id)} ×${n} → ${E} ×${e}`,id,n,have>=n,['Sell','賣出',()=>{invRemove(id,n);invAdd('emerald',e)}])}
+ right.append(mk('h4','',T('They buy','他們收購')));
+ for(const [id0,n,price] of [...pr.buy,['emerald',1,0]]){const id=tradeId(id0),have=invCount(id),e=id0==='emerald'?POTASH_PRICE:emPrice(price);row(`${bwName(id)} ×${n} → ${money(e)}`,id,n,have>=n,['Sell','賣出',()=>{invRemove(id,n);moneyAdd(e)}])}
  right.append(mk('h4','',T('They sell','他們出售')));
- for(const [id0,n,price] of pr.sell){const id=tradeId(id0),e=emPrice(price);row(`${E} ×${e} → ${bwName(id)} ×${n}`,id,n,em>=e,['Buy','買下',()=>{invRemove('emerald',e);invAdd(id,n,durMax(id)||undefined)}])}};
+ for(const [id0,n,price] of pr.sell){const id=tradeId(id0),e=emPrice(price);row(`${money(e)} → ${bwName(id)} ×${n}`,id,n,em>=e,['Buy','買下',()=>{moneyAdd(-e);invAdd(id,n,durMax(id)||undefined)}])}};
 // -- swords
 const SWING={last:-9};
 function swordTarget(){const o=camera.position.clone(),d=new V3();camera.getWorldDirection(d);let best=null,bt=1e9;
@@ -5279,7 +5287,7 @@ function bwStructLoot(kind,add,R){
 Object.assign(BK,{MUD:71,SWAMPGRASS:72,VINE:73,MYCEL:74,MUSHSTEM:75,MUSHCAP:76,GLOWCAP:77,REDROCK:78,REDROCK2:79,BASALT:80,MAGMA:81,LAVA:82,ASH:83,SLIME:84});
 Object.assign(BDEF,{71:['Mud','泥巴',83,83,83,.5],72:['Swamp grass','沼澤草',84,85,83,.5],73:['Vines','藤蔓',86,86,86,.15],74:['Mycelium','菌絲土',87,88,2,.5],
  75:['Mushroom stem','菇柄',89,89,89,.6],76:['Mushroom cap','菇傘',90,90,89,.4],77:['Glowcap','螢光菇傘',91,91,89,.4],78:['Red rock','紅岩',92,92,92,1.4],79:['Banded red rock','紋紅岩',93,93,93,1.4],
- 80:['Basalt','玄武岩',94,95,94,1.8],81:['Magma block','岩漿塊',96,96,96,1.2],82:['Lava','熔岩',97,97,97,1e9],83:['Ash','火山灰',98,98,98,.45],84:['Slime pad','黏液墊',99,99,99,.3]});
+ 80:['Basalt','玄武岩',94,95,94,1.8],81:['Magma block','岩漿塊',96,96,96,1.2],82:['Lava','熔岩',97,97,97,1e9],83:['Ash','火山灰',98,98,98,.45],84:['Rubber pad','橡膠墊',99,99,99,.3]});
 SEE[BK.VINE]=1;SOLID[BK.VINE]=0;SOLID[BK.LAVA]=0;
 Object.assign(BDROP,{[BK.SWAMPGRASS]:BK.MUD,[BK.MYCEL]:BK.DIRT,[BK.MUSHCAP]:'mushroom',[BK.GLOWCAP]:BK.GLOWCAP,[BK.LAVA]:0});
 Object.assign(BITEM,{bogslime:['Bog slime','沼澤黏液','sac:#8ac83a',64],spores:['Spores','孢子','dust:#c8a0ff',64],amber:['Amber','琥珀','gem:#ffb02a',64],magmacore:['Magma core','岩漿核','orb:#ff5a1a',64],
@@ -5427,7 +5435,7 @@ function bwNetherTiles(tile,sh){
 Object.assign(BK,{BIRCHLOG:156,BIRCHLEAVES:157,BIRCHPLANKS:158,JUNGLELOG:159,JUNGLELEAVES:160,JUNGLEPLANKS:161,ACACIALOG:162,ACACIALEAVES:163,ACACIAPLANKS:164,COCOA:165});
 {const lh=BDEF[BK.LOG][5],ph=BDEF[BK.PLANKS][5],fh=BDEF[BK.LEAVES][5];
  Object.assign(BDEF,{156:['Birch log','樺木原木',166,165,166,lh],157:['Birch leaves','樺木樹葉',167,167,167,fh],158:['Birch planks','樺木材',168,168,168,ph],
-  159:['Jungle log','叢林木原木',170,169,170,lh],160:['Jungle leaves','叢林木樹葉',171,171,171,fh],161:['Jungle planks','叢林木材',172,172,172,ph],
+  159:['Mahogany log','桃花心木原木',170,169,170,lh],160:['Mahogany leaves','桃花心木樹葉',171,171,171,fh],161:['Mahogany planks','桃花心木材',172,172,172,ph],
   162:['Acacia log','相思木原木',174,173,174,lh],163:['Acacia leaves','相思木樹葉',175,175,175,fh],164:['Acacia planks','相思木材',176,176,176,ph],165:['Cocoa','可可豆莢',177,177,177,.2]})}
 for(const b of [157,160,163]){SEE[b]=1;SWAY[b]=1;BDROP[b]=0}
 PLANT[BK.COCOA]=1;SOLID[BK.COCOA]=0;SEE[BK.COCOA]=1;BDROP[BK.COCOA]=0;
@@ -5519,7 +5527,7 @@ KBUILD.squid=function(b){const U=b.userData,c=0x2a3a6a;U.body=new THREE.Group();
      with a chest that may hold obsidian, flint and steel and gold.
    - The burst rune is Minecraft's TNT (TNT 炸藥) now: five gunpowder and four sand make one. */
 Object.assign(BK,{DIRTPATH:166,COMPOSTER:167,STONECUTTER:168,SMITHING:169,LECTERN:170,BELL:171,TERRA_O:172,TERRA_B:173});
-Object.assign(BDEF,{166:['Dirt path','土徑',178,179,2,.6],167:['Composter','堆肥箱',181,180,180,.6],168:['Stonecutter','切石機',183,182,182,3.5],169:['Smithing table','鍛造台',185,184,184,2.5],
+Object.assign(BDEF,{166:['Dirt path','土徑',178,179,2,.6],167:['Composter','堆肥箱',181,180,180,.6],168:['Masonry saw','石材鋸',183,182,182,3.5],169:['Metalworking bench','金工台',185,184,184,2.5],
  170:['Lectern','講台',187,186,186,2.5],171:['Bell','鐘',188,188,188,5],172:['Orange terracotta','橙色陶土',190,190,190,1.25],173:['Blue terracotta','藍色陶土',191,191,191,1.25]});
 BDROP[BK.DIRTPATH]=BK.DIRT;
 BDEF[BK.BURST][0]='TNT';BDEF[BK.BURST][1]='TNT 炸藥';
@@ -5811,6 +5819,10 @@ SHAPEDEF.push([BK.NBRICKS,['BB','BB'],{B:'nether_brick'}]);SHAPE=null;
 const NETHER_ONLY=new Set([86,87,89,90,91,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,'quartz','nether_wart','netherite_scrap','netherite','nether_brick','fn','sw5','hood5','robe5','boot5']);
 // the waystones, the duel stone and the lair altar belonged to the old game's Journey and duels: hidden from the creative list too
 for(const b of [67,68,69,70])NETHER_ONLY.add(b);
+/* Swords, and the monster parts the old fighting game dropped, are hidden the same way: no monster spawns in Phytopia,
+   so none of these can be collected any more. The ids stay defined so that a world saved by an older version still
+   loads with them in its chests. */
+for(const id of ['sw1','sw2','sw3','sw4','shield','wolfheart','obsfang','silk','venom','stoneeye','eyegem','crown','fur','icehorn','yetisoul','firedust','phosphor','flamecore','thorn','tfeather','tcrystal','theart','fang','scale','hide','soul'])NETHER_ONLY.add(id);
 function bwM20Tiles(tile,sh){const nr=(r)=>sh('#6a2a28',(r-.5)*.25);
  tile(192,(x,y,r)=>sh(r<.2?'#a81a2a':'#c82a3a',(r-.5)*.25));tile(193,(x,y,r)=>y<3+((x*7)%3)?sh('#c02a3a',(r-.5)*.2):nr(r));
  tile(194,(x,y,r)=>sh(r<.2?'#167a6a':'#2a9a8a',(r-.5)*.25));tile(195,(x,y,r)=>y<3+((x*7)%3)?sh('#2a9a8a',(r-.5)*.2):nr(r));
@@ -5947,6 +5959,14 @@ function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Ma
  t:0,lensT:0,cardT:0,lensOn:false,trial:{},res:{},met:[],fth:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
 const hhT=(en,zh)=>LANG==='zh'?zh:en,hhL=o=>o?(LANG==='zh'?o.zh:o.en):'';
+/* How a block of explanation shows, following the Explanations preference (the pack's Preferences tab): folded behind
+   its heading (the default), always open, or off for a player who wants only the icons and numbers. title is the
+   heading, paras the lines under it. Teaching text goes through this, so one setting governs it and no screen arrives
+   full of words. */
+function hhExplain(box,mk,title,paras,cls='bwiTip'){const how=BWP.explain||'fold';if(how==='off')return null;
+ const ps=(Array.isArray(paras)?paras:[paras]).filter(Boolean);
+ if(how==='open'){const h=mk('h4',null,title);box.append(h);for(const t of ps)box.append(mk('p',cls,t));return h}
+ const d=mk('details',null);d.append(mk('summary',null,title));for(const t of ps)d.append(mk('p',cls,t));box.append(d);return d}
 function hhCropAt(x,y,z){const c=CROPS[vget(x,y,z)];return c?c:null}
 function hhKind(c){if(!c)return null;const k=c[0];return HH_HOST[k]?k:null}     // a healthy host crop kind, or null
 function hhZone(list,x,z,r){for(const s of list)if(s.until>HH.clock&&Math.hypot(s.x-x-.5,s.z-z-.5)<=r)return true;return false}
@@ -6217,7 +6237,8 @@ function drawClinicTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk(
  for(const d of ds)hhRow(box,mk,bwName(hhSample(d)),(cr?'':'×'+invCount(hhSample(d))+' · ')+(HH.ided.has(d)?T('identified','已鑑定'):T('not identified yet','還沒鑑定')),
   Object.keys(LAB_TESTS).map(t=>[hhL(LAB_TESTS[t]),near&&hhHas([[hhSample(d),1],...LAB_TESTS[t].needs]),()=>hhLab(d,t)]));
  if(HH.lab)p(T('Last result: ','上次結果：')+hhL(LAB_TESTS[HH.lab.test])+' · '+hhL(HH.lab.r),'bwiGuide');
- p(T('Fungi and water molds show under the microscope; bacteria stream out in the ooze test; viruses need the antibody test strip. Agar plates use up a plate, and strips use up a strip.','真菌和水黴在顯微鏡下看得到；細菌在溢出測試裡會流出來；病毒要用抗體試紙。培養會用掉一個培養皿，試紙會用掉一張。'));
+ hhExplain(box,mk,T('Which test for which pathogen','哪一種病原用哪一種檢測'),[
+  T('Fungi and water molds show under the microscope; bacteria stream out in the ooze test and rot a potato slice; viruses need the antibody test strip. Agar plates use up a plate, strips use up a strip, and the slice test uses up a potato.','真菌和水黴在顯微鏡下看得到；細菌在溢出測試裡會流出來，也會讓馬鈴薯切片腐爛；病毒要用抗體試紙。培養會用掉一個培養皿，試紙會用掉一張，切片測試會用掉一顆馬鈴薯。')]);
  // Koch's postulates
  h(T("Prove the cause: Koch's postulates","證明病因：柯霍氏法則"));
  const kd=DISEASE_ORDER.filter(d=>HH.ided.has(d)||HH.koch[d]);
@@ -6240,11 +6261,12 @@ function drawClinicTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk(
  for(const k of seen){const n=HH_NOTES[k],d=mk('details',null);d.append(mk('summary',null,zh?n[1]:n[0]),mk('p','bwiTip',zh?n[3]:n[2]));box.append(d)}}
 function drawBreedTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic');right.append(box);
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e},h=t=>box.append(mk('h4',null,t));
- h(T('How breeding works here','這裡的育種方法'));
- p(T("1. Cross: hold the pollen brush, right-click a flowering plant to take its pollen, then right-click a flowering plant of the same crop. Harvest that plant for F1 seed. (Or cross two seed lines at the bench below.)","1. 雜交：拿著授粉刷，對一株開花的植物按右鍵取花粉，再對同一種作物的另一株開花植物按右鍵。收成那一株就有 F1 種子。（也可以在下面的實驗桌雜交兩個品系。）"));
- p(T("2. Select: tag the best plants with the breeder's tag. Look at their vigour with the hand lens and plant lines in the disease plots to see which stay healthy. A tagged plant gives a seed packet of its own line.","2. 選拔：用育種標籤標記最好的植株。用放大鏡看生長勢，把品系種在病害田裡看哪些保持健康。被標記的植株會給你一包它自己的品系種子。"));
- p(T('3. Test and release: check lines with the DNA marker or a greenhouse disease screen, and release one that breeds true, resists disease and yields well.','3. 檢測和發表：用 DNA 標記或溫室抗病篩選檢查品系，發表一個純系、抗病又高產的品系。'));
- p(T('Genetics: a dominant resistance gene (R) works with one copy; partial resistance and yield add up over many genes; what you see is genes plus the growing spot.','遺傳：顯性抗病基因（R）有一份就有效；部分抗性和產量是很多基因加起來的；你看到的是基因加上生長環境。'),'bwiGuide');
+ // the four steps and the genetics behind them, folded away unless the player opens them (Preferences > Explanations)
+ hhExplain(box,mk,T('How breeding works here','這裡的育種方法'),[
+  T("1. Cross: hold the pollen brush, right-click a flowering plant to take its pollen, then right-click a flowering plant of the same crop. Harvest that plant for F1 seed. (Or cross two seed lines at the bench below.)","1. 雜交：拿著授粉刷，對一株開花的植物按右鍵取花粉，再對同一種作物的另一株開花植物按右鍵。收成那一株就有 F1 種子。（也可以在下面的實驗桌雜交兩個品系。）"),
+  T("2. Select: tag the best plants with the breeder's tag. Look at their vigour with the hand lens and plant lines in the disease plots to see which stay healthy. A tagged plant gives a seed packet of its own line.","2. 選拔：用育種標籤標記最好的植株。用放大鏡看生長勢，把品系種在病害田裡看哪些保持健康。被標記的植株會給你一包它自己的品系種子。"),
+  T('3. Test and release: check lines with the DNA marker or a greenhouse disease screen, and release one that breeds true, resists disease and yields well.','3. 檢測和發表：用 DNA 標記或溫室抗病篩選檢查品系，發表一個純系、抗病又高產的品系。'),
+  T('Genetics: a dominant resistance gene (R) works with one copy; partial resistance and yield add up over many genes; what you see is genes plus the growing spot.','遺傳：顯性抗病基因（R）有一份就有效；部分抗性和產量是很多基因加起來的；你看到的是基因加上生長環境。')]);
  if(HH.pollen)p(T('Pollen on your brush: ','授粉刷上的花粉：')+bwName(HH.pollen.from),'bwiGuide');
  p(near?T('A lab bench is nearby.','實驗桌在旁邊。'):T('Stand within 4 m of a lab bench to cross, test or release lines.','要站在實驗桌旁邊（4 公尺內）才能雜交、檢測或發表品系。'));
  const ids=hhLineIds();
@@ -6417,12 +6439,13 @@ function drawTrial(box,mk,T){const rows=hhTrialRows(),h=t=>box.append(mk('h4',nu
 // -- the Breeding tab, rebuilt: lines with the three tests, check varieties, the yield trial and a screening guide
 drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic');right.append(box);
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e},h=t=>box.append(mk('h4',null,t));
- h(T('How breeding works here','這裡的育種方法'));
- p(T("1. Cross: hold the pollen brush, right-click a flowering plant to take its pollen, then right-click a flowering plant of the same crop. Harvest that plant for F1 seed. (Or cross two seed lines at the bench below.)","1. 雜交：拿著授粉刷，對一株開花的植物按右鍵取花粉，再對同一種作物的另一株開花植物按右鍵。收成那一株就有 F1 種子。（也可以在下面的實驗桌雜交兩個品系。）"));
- p(T("2. Select: tag the best plants with the breeder's tag. A tagged plant gives a seed packet of its own line.","2. 選拔：用育種標籤標記最好的植株。被標記的植株會給你一包它自己的品系種子。"));
- p(T('3. Screen: at the lab bench, run the disease assay (the standard test for that disease, with a resistant and a susceptible check), the quality lab test, and the DNA marker for R genes.','3. 篩選：在實驗桌做抗病檢定（這種病害的標準測試，附抗病和感病對照）、品質實驗室檢測，以及 R 基因的 DNA 標記。'));
- p(T('4. Trial and release: grow lines beside the check variety and harvest them; the yield trial table compares them. Release a line that breeds true, resists disease and yields well.','4. 試驗和發表：把品系種在對照品種旁邊再收成，產量試驗表會比較它們。發表一個純系、抗病又高產的品系。'));
- p(T('Genetics: a dominant resistance gene (R) works with one copy; partial resistance and yield add up over many genes; what you see is genes plus the growing spot.','遺傳：顯性抗病基因（R）有一份就有效；部分抗性和產量是很多基因加起來的；你看到的是基因加上生長環境。'),'bwiGuide');
+ // the four steps and the genetics behind them, folded away unless the player opens them (Preferences > Explanations)
+ hhExplain(box,mk,T('How breeding works here','這裡的育種方法'),[
+  T("1. Cross: hold the pollen brush, right-click a flowering plant to take its pollen, then right-click a flowering plant of the same crop. Harvest that plant for F1 seed. (Or cross two seed lines at the bench below.)","1. 雜交：拿著授粉刷，對一株開花的植物按右鍵取花粉，再對同一種作物的另一株開花植物按右鍵。收成那一株就有 F1 種子。（也可以在下面的實驗桌雜交兩個品系。）"),
+  T("2. Select: tag the best plants with the breeder's tag. A tagged plant gives a seed packet of its own line.","2. 選拔：用育種標籤標記最好的植株。被標記的植株會給你一包它自己的品系種子。"),
+  T('3. Screen: at the lab bench, run the disease assay (the standard test for that disease, with a resistant and a susceptible check), the quality lab test, and the DNA marker for R genes.','3. 篩選：在實驗桌做抗病檢定（這種病害的標準測試，附抗病和感病對照）、品質實驗室檢測，以及 R 基因的 DNA 標記。'),
+  T('4. Trial and release: grow lines beside the check variety and harvest them; the yield trial table compares them. Release a line that breeds true, resists disease and yields well.','4. 試驗和發表：把品系種在對照品種旁邊再收成，產量試驗表會比較它們。發表一個純系、抗病又高產的品系。'),
+  T('Genetics: a dominant resistance gene (R) works with one copy; partial resistance and yield add up over many genes; what you see is genes plus the growing spot.','遺傳：顯性抗病基因（R）有一份就有效；部分抗性和產量是很多基因加起來的；你看到的是基因加上生長環境。')]);
  if(HH.pollen)p(T('Pollen on your brush: ','授粉刷上的花粉：')+bwName(HH.pollen.from),'bwiGuide');
  p(near?T('A lab bench is nearby.','實驗桌在旁邊。'):T('Stand within 4 m of a lab bench to cross, test or release lines.','要站在實驗桌旁邊（4 公尺內）才能雜交、檢測或發表品系。'));
  const ids=hhLineIds();
@@ -6448,7 +6471,7 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
  p(T('Release goals: wheat needs two copies of the Lr gene and yield 5 of 6; potato needs a clone with the Rpi gene and yield 5 of 6; soybean and beet need partial resistance 5 of 6 and yield 5 of 6. The line must breed true (potato clones always do). It also needs field trial evidence: an elite multi-location trial where it beats the yield check by more than the least significant difference, as a real release does.','發表目標：小麥要兩份 Lr 基因、產量 6 分中 5 分；馬鈴薯要帶 Rpi 基因、產量 5 分的無性系；黃豆和甜菜要部分抗性和產量都達 6 分中 5 分。品系必須是純系（馬鈴薯無性系一定是）。還要有田間試驗證據：在菁英多點試驗中比產量對照高出最小顯著差以上，和真實的品種發表一樣。'));
  // the screening guide
  h(T('Screening guide','篩選指南'));
- const dt=(title,paras)=>{const d=mk('details',null);d.append(mk('summary',null,title));for(const t of paras)d.append(mk('p','bwiTip',t));box.append(d)};
+ const dt=(title,paras)=>hhExplain(box,mk,title,paras);
  dt(T('Why these five diseases','為什麼選這五種病害'),[T('Together they cover the main kinds of plant pathogen (a fungus, a rust fungus, a water mold, a bacterium and a virus carried by an insect), and each has a standard screen that real programs use.','這五種病害涵蓋了主要的植物病原種類（真菌、鏽菌、水黴、細菌和昆蟲傳播的病毒），而且每種都有真正育種計畫在用的標準篩選方法。'),...WHY.map(w=>hhL(w))]);
  for(const d of DISEASE_ORDER){const A=ASSAYS[d],D=DISEASES[d];if(!A)continue;dt(T(D.en,D.zh)+' · '+hhL(A),[T('How: ','做法：')+hhL(A.how),T('Scale: ','量表：')+hhL(A.scale)])}
  dt(T('How yield is measured','產量怎麼量'),[T('Each harvested plant is weighed: grams of seed, grain, tubers or root per plant. A line is summarised as the mean ± standard deviation of its plants and as a percent of the check variety from the same field. Sick plants are counted, because disease costs yield.','每株收成的植株都秤重：每株種子、穀粒、塊莖或根的克數。品系用各株的平均 ± 標準差，以及同一塊田對照品種的百分比來表示。罹病株也算進去，因為病害會讓產量下降。'),
@@ -6481,7 +6504,7 @@ drawBreedTab=function(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('
    interaction). The model and its numbers are in src/fieldtrial.js; tools/fieldtrial_test.mjs checks them. */
 HH_NOTES.field=['Field trials','田間試驗','A line that looks good in one field may not hold up elsewhere. Breeders grow lines at several locations for several years, in blocks with the check varieties, and advance a line only when it beats the check by more than the least significant difference (LSD) across all of them.','在一塊田表現好的品系，到別的地方不一定撐得住。育種家會把品系種在好幾個地點、試好幾年，和對照品種一起分區集排列，只有在所有環境平均起來比對照高出最小顯著差（LSD）以上，才會讓它晉級。'];
 HH_NOTE_ORDER.splice(HH_NOTE_ORDER.indexOf('trial')+1,0,'field');
-const FT={crop:null,stage:'pyt',sel:new Set(),shape:'plan',locs:null};
+const FT={crop:null,stage:'pyt',sel:new Set(),shape:'plan',locs:null,count:false,trim:false};
 const ftKeep=fn=>{const st=BWI.scrollTop;fn();drawBwInv();BWI.scrollTop=st};
 const ftLines=crop=>hhLineIds().filter(id=>id.startsWith('ln')&&hhLineOf(id).crop===crop);
 const ftCrops=()=>Object.keys(FIELD).filter(c=>ftLines(c).length);
@@ -6500,7 +6523,8 @@ function hhFieldTrial(crop,stage,ids,shapeKey){const S=FT_STAGES[stage],T=hhT;if
  const rel=HH.lines.filter(L=>L.rel&&L.crop===crop&&!ids.includes('ln'+L.n)).pop();
  // every variety you have released that carries the R gene makes the pathogen population shift against it
  const deployed=HH.lines.filter(L=>L.rel&&L.crop===crop&&phenotype(crop,L.a).hasR).length;
- const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})),undefined,rel?{id:'ln'+rel.n,line:rel}:null,deployed,SH);if(!r)return;
+ const SH2=SH?{...SH,treat:!!FT.treat,vigour:!!FT.vigour,warm:!!FT.warm,count:!!FT.count,trim:!!FT.trim}:{locs:S.locs,reps:S.reps,treat:!!FT.treat,vigour:!!FT.vigour,warm:!!FT.warm,count:!!FT.count,trim:!!FT.trim};
+ const r=runFieldTrial(crop,stage,ids.map(id=>({id,line:hhLineOf(id)})),undefined,rel?{id:'ln'+rel.n,line:rel}:null,deployed,SH2);if(!r)return;
  HH.met.unshift(r);if(HH.met.length>6)HH.met.length=6;HH.bst.field=(HH.bst.field||0)+1;
  // each line's record across trials, kept apart from the last 6 full reports (12 trials per line at most)
  if(!HH.fth)HH.fth={};for(const e of r.entries){if(e.role)continue;const c=ftCall(r,e),a=HH.fth[e.id]||(HH.fth[e.id]=[]);
@@ -6589,12 +6613,12 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
   p(T(`The yield check itself averaged ${PR.ckHeavy.toFixed(dp)} t/ha in the heavier half against ${PR.ckLight.toFixed(dp)} in the lighter, ${PR.ckCost.toFixed(0)}% less. That is the usual way a trial estimates what the disease cost, but it is an upper bound: the wet or warm weather that favoured the disease lowered yields on its own as well.`,`產量對照本身在病重的那一半平均 ${PR.ckHeavy.toFixed(dp)} t/ha，病輕的那一半 ${PR.ckLight.toFixed(dp)}，少了 ${PR.ckCost.toFixed(0)}%。試驗通常就這樣估計病害造成的損失，但這是上限：讓病害變嚴重的潮濕或溫暖天氣，本身也會降低產量。`));
   endSect();}
  // maturity, lodging and quality: the agronomic and quality notes beside yield
- {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null,hasQ=ck.q!=null,hasW=ck.wet!=null,hasT=r.entries.some(e=>e.tw!=null),QL=FT_QLAB[r.crop],beet=r.crop==='beet';
+ {const ck=r.entries[0],hasM=ck.mat!=null,hasL=ck.lod!=null,hasQ=ck.q!=null,hasW=ck.wet!=null,hasT=r.entries.some(e=>e.tw!=null),hasS=r.entries.some(e=>e.stand!=null),ckS=(r.entries.find(e=>e.role==='yield')||ck).stand,QL=FT_QLAB[r.crop],beet=r.crop==='beet';
   const hd=r.matWord==='heading';   // reports saved before heading was used keep the word maturity
   if(hasM||hasQ){const parts=[...(hasM?[hd?T('Heading','抽穗期'):T('Maturity','成熟期')]:[]),...(hasL?[T('lodging','倒伏')]:[]),...(hasQ?[T('quality','品質')]:[])];
    let ttl=parts.length>1?parts.slice(0,-1).join(T(', ','、'))+T(' and ','與')+parts[parts.length-1]:parts[0];ttl=ttl[0].toUpperCase()+ttl.slice(1);sect(ttl);
-   mkT([T('Entry','參試品系'),...(hasM?[hd?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Days vs check','比對照早晚（天）')]:[]),...(hasL?[T('Lodging 1–9','倒伏 1–9')]:[]),...(hasW?[T('Moisture % at harvest','收穫時含水率 %')]:[]),...(hasT?[T('Test weight lb/bu','容重 lb/bu')]:[]),...(hasQ?[T(QL.en,QL.zh)]:[]),...(hasQ&&beet?[T('Sugar t/ha','糖產量 t/ha')]:[])],
-    order.map(e=>{const dd=hasM?e.mat-ck.mat:0;return [[name(e),...(hasM?[e.mat.toFixed(0),e.role==='yield'?'—':(dd>0?'+':'')+dd.toFixed(1)]:[]),...(hasL?[e.lod.toFixed(1)]:[]),...(hasW?[e.wet.toFixed(1)]:[]),...(hasT?[e.tw==null?'—':e.tw.toFixed(1)]:[]),...(hasQ?[QL.f(e.q)]:[]),...(hasQ&&beet?[(e.mean*e.q/100).toFixed(1)]:[])],e.role?'hhCk':null]}),'hhAgro');
+   mkT([T('Entry','參試品系'),...(hasM?[hd?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Days vs check','比對照早晚（天）')]:[]),...(hasL?[T('Lodging 1–9','倒伏 1–9')]:[]),...(hasW?[T('Moisture % at harvest','收穫時含水率 %')]:[]),...(hasT?[T('Test weight lb/bu','容重 lb/bu')]:[]),...(hasS?[T('Stand % of check','株數為對照的 %')]:[]),...(hasQ?[T(QL.en,QL.zh)]:[]),...(hasQ&&beet?[T('Sugar t/ha','糖產量 t/ha')]:[])],
+    order.map(e=>{const dd=hasM?e.mat-ck.mat:0;return [[name(e),...(hasM?[e.mat.toFixed(0),e.role==='yield'?'—':(dd>0?'+':'')+dd.toFixed(1)]:[]),...(hasL?[e.lod.toFixed(1)]:[]),...(hasW?[e.wet.toFixed(1)]:[]),...(hasT?[e.tw==null?'—':e.tw.toFixed(1)]:[]),...(hasS?[e.stand==null||!ckS?'—':(100*e.stand/ckS).toFixed(0)]:[]),...(hasQ?[QL.f(e.q)]:[]),...(hasQ&&beet?[(e.mean*e.q/100).toFixed(1)]:[])],e.role?'hhCk':null]}),'hhAgro');
    const late=hasM?order.filter(e=>!e.role&&e.mat-ck.mat>1).map(e=>bwName(e.id)):[],inN=locs.some(L=>L.id==='north'),inS=locs.some(L=>L.id==='south');
    const fl=hasL?Math.round(100*FT_AGRO.lodgeLoss[r.crop]):0;
    p((hasM?(hd?T('Days to heading from planting (head out of the boot), as North Dakota wheat trials report it; minus is earlier than the yield check.','抽穗天數從播種算到穗從葉鞘抽出，和北達科他州小麥試驗的報告方式一樣；負數表示比產量對照早。'):T('Days to maturity from planting; minus is earlier than the yield check.','成熟天數從播種算起；負數表示比產量對照早。')):'')
@@ -6723,14 +6747,50 @@ function drawFieldReport(box0,mk,T,r,latest){let box=box0;
    p(T(`The part the blocking cannot reach is the variation along the range, because the plot in position 5 of every replication sits in the same stretch of field. A design can take that out too: fit a position effect beside the entry and the replication, which is a row-column design, the layout most variety testing programmes draw their plans on now. Fitted here on the trial as it stands, it ${RC.cv.toFixed(1)===RC.cvRc.toFixed(1)?`leaves the error at ${RC.cv.toFixed(1)}%`:`moves the error from ${RC.cv.toFixed(1)}% to ${RC.cvRc.toFixed(1)}%`}, so the positions are worth ${RC.eff.toFixed(2)} times the precision on top of the ranges, on ${RC.df} degrees of freedom, and the fitted entry means sit ${RC.move.toFixed(2)} t/ha from the plain averages. It takes three replications: with two, the entries, the ranges and the positions between them account for every plot and nothing is left to measure error with, which is why a two-replication trial is laid out in incomplete blocks instead.`,`分區集碰不到的部分，是沿著小區帶方向的變化，因為每個重複的第 5 個位置都落在同一段田上。設計也可以把它抵銷掉：在參試品系和重複之外，再配適一個「位置」效應，這就是列區設計（row-column design），現在多數品種試驗計畫畫田間配置時用的就是它。用現有的試驗資料配適，誤差${RC.cv.toFixed(1)===RC.cvRc.toFixed(1)?`維持在 ${RC.cv.toFixed(1)}%`:`從 ${RC.cv.toFixed(1)}% 變成 ${RC.cvRc.toFixed(1)}%`}，所以位置效應在小區帶之外又值 ${RC.eff.toFixed(2)} 倍的精確度，自由度 ${RC.df}，而配適出來的品系平均值和單純平均相差 ${RC.move.toFixed(2)} t/ha。它需要三個重複：只有兩個時，參試品系、小區帶和位置加起來就用掉了每一個小區，沒有東西能拿來估計誤差，所以兩個重複的試驗改用不完全區集設計。`));}
   else if(r.reps===2&&r.blk)p(T(`The part the blocking cannot reach is the variation along the range, because the plot in position 5 of every replication sits in the same stretch of field. A design can take that out, by fitting a position effect beside the entry and the replication, which is a row-column design. Not on two replications: the entries, the ranges and the positions between them would account for every plot and leave nothing to measure error with. That is one of the reasons a two-replication trial is laid out in incomplete blocks instead.`,`分區集碰不到的部分，是沿著小區帶方向的變化，因為每個重複的第 5 個位置都落在同一段田上。設計可以把它抵銷掉：在參試品系和重複之外再配適一個「位置」效應，也就是列區設計。但兩個重複不行：參試品系、小區帶和位置加起來會用掉每一個小區，沒有東西能拿來估計誤差。這也是兩個重複的試驗改用不完全區集設計的原因之一。`));
   if(!N&&r.reps>1)p(T(`A program can also try a nearest-neighbour adjustment on a trial it has already run, giving every plot the average of its neighbours' leftovers as a covariate. Not on this one: a block here holds only ${r.entries.length} plots, and what is left of a plot after its block is accounted for has to average out across those few, so a plot that looks good leaves its neighbours looking bad whatever the field is doing. That method needs long runs of plots, so it belongs to trials with dozens of entries in a row.`,`育種計畫也可以在已經做完的試驗上試鄰接校正，把每個小區鄰居殘差的平均值當成共變數。但不是這一個：這裡一個區集只有 ${r.entries.length} 個小區，扣掉區集之後剩下的部分必須在這幾個小區之間互相抵銷，所以不管田區實際如何，看起來好的小區都會讓鄰居看起來差。這個方法需要一長排小區，所以它屬於一排有幾十個參試品系的試驗。`));
+   if(r.count){const K=r.count,dol=v=>'$'+(Math.abs(v)<10?Math.abs(v).toFixed(2):Math.round(Math.abs(v)).toLocaleString('en-US'));
+     if(K.counted)p(T(`Somebody counted the stand in all ${K.plots} of these plots, which cost ${dol(K.bill)} at ${dol(K.per)} a plot. Everything below about stand is what that bought${K.eff!=null?`, and the covariance adjustment below was worth ${K.eff.toFixed(2)} times the precision, the same as running this trial on ${Math.round(100*(1-1/K.eff))}% fewer plots${K.changed?`, changing the verdict on ${K.changed} difference${K.changed>1?'s':''}`:''}`:''}. Against ${dol(K.plots*25)} of plots that is ${Math.round(100*K.per/25)}% of the bill, and whether it was worth it is a judgement about your own programme, not a figure this report can settle.${K.sample?` The count itself saw a sample of about ${K.sample} plants a plot, which carries an error of ${K.sd.toFixed(1)}%; counting more of each plot would not help, because the adjustment stops improving at about 2% and what limits it is the slope, not the sample.`:''}`,`有人把這 ${K.plots} 個小區的株數全部數過，花了 ${dol(K.bill)}，每個小區 ${dol(K.per)}。下面所有關於株數的內容都是這筆錢買來的${K.eff!=null?`；下面的共變異數校正值 ${K.eff.toFixed(2)} 倍精準度，相當於用少 ${Math.round(100*(1-1/K.eff))}% 的小區跑同一個試驗${K.changed?`，並且改變了 ${K.changed} 個差異的判定`:''}`:''}。相對於小區本身的 ${dol(K.plots*25)}，這是帳單的 ${Math.round(100*K.per/25)}%，值不值得是你自己育種計畫的判斷，不是這份報告能替你決定的。${K.sample?`這次數的樣本每個小區大約 ${K.sample} 株，誤差 ${K.sd.toFixed(1)}%；把每個小區數得更多也沒有幫助，因為校正在誤差約 2% 的時候就不再改善了，真正的限制是那條斜率，不是樣本。`:''}`));
+     else p(T(`Nobody counted the stand in this trial, so there is nothing here about it. The blights still thinned the plots and the thin plots still yielded less; what is missing is the number that would have let the trial see it. Counting all ${K.plots} plots would have cost ${dol(K.bill)} at ${dol(K.per)} a plot, and it would have bought the stand column, the covariance adjustment, the neighbours' stands as a second covariate, and the one reading that tells a thin line apart from a thin seed lot. A count here samples about ${K.sample||0} plants a plot, which carries an error of ${K.sd?K.sd.toFixed(1):'0'}%. The published trial reports this game draws on do not carry a stand column either.`,`這個試驗沒有人數株數，所以這裡沒有相關內容。苗期病害照樣讓小區變稀，變稀的小區照樣減產；少掉的只是那個能讓試驗看見它的數字。把這 ${K.plots} 個小區全數過要花 ${dol(K.bill)}，每個小區 ${dol(K.per)}，而它會買到株數欄、共變異數校正、把鄰區株數當第二個共變數，以及唯一能把「品系稀」和「種子批稀」分開的那個讀數。這裡數一次的樣本每個小區大約 ${K.sample||0} 株，誤差 ${K.sd?K.sd.toFixed(1):'0'}%。這個遊戲引用的那些已發表試驗報告，也同樣沒有株數欄。`));}
+   if(r.late){const L=r.late;
+     p(T(`One rule sits above the arithmetic of this adjustment: the thing you adjust for has to be independent of what you are testing. Oklahoma State's own note on the method says to check it by running an analysis of variance with the covariate as the dependent variable before using it at all. Here the treatment is the variety, and the variety moves the stand in nearly every trial, which is why the moves above are reported and not used. It gets worse if the count is taken late. This trial counted at emergence; a count at harvest would have read ${L.lost.toFixed(1)}% lower, because ${L.base}% of a stand is gone by harvest in this crop anyway and the disease kills about ${L.kill}% of what it costs in yield.`,`這個校正的算術之上還有一條規則：你拿來校正的東西，必須和你要檢定的東西互相獨立。奧克拉荷馬州立大學自己的方法說明就寫著，在使用共變數之前，要先把它當成依變數跑一次變方分析來檢查。這裡的處理就是品種，而品種幾乎在每個試驗裡都會改變株數，這就是上面那些移動只報告、不採用的原因。如果數的時間晚，情況更糟。這個試驗是在出苗期數的；如果在收穫期數，讀數會低 ${L.lost.toFixed(1)}%，因為這個作物本來就有 ${L.base}% 的株數撐不到收穫，而病害造成的產量損失裡大約有 ${L.kill}% 是整株死亡。`));
+     p(T(`A harvest count is not a seedbed measurement any more; it is partly a disease score. Adjust on it and the lines the disease thinned are credited, because their thin stand is read as bad luck, while the lines that stood are docked for standing. In this trial the move runs with the disease rating at ${L.cor==null?'no reading':L.cor.toFixed(2)}${L.worst?`, and ${bwName(L.worst.id)} loses ${Math.abs(L.worst.by).toFixed(1)} ${Math.abs(L.worst.by)===1?'point':'points'} of the check for having stayed healthy`:''}. Across these crops that worst loss runs 1.1 to 3.3 points, out of the 10 to 24 points a good line holds over the check. Counting at emergence costs no more and avoids all of it.`,`收穫期的株數已經不是苗床的量測，而有一半是病害評分。用它來校正，被病害打稀的品系反而得到補償，因為它的稀被當成運氣不好；而撐住沒倒的品系則因為撐住而被扣分。這個試驗裡，移動量和病害評分的相關是 ${L.cor==null?'讀不出來':L.cor.toFixed(2)}${L.worst?`，而 ${bwName(L.worst.id)} 因為保持健康而損失了 ${Math.abs(L.worst.by).toFixed(1)} 個對照百分點`:''}。在這幾個作物裡，這個最大損失介於 1.1 到 3.3 個百分點，而一個好品系對對照的領先通常是 10 到 24 個百分點。在出苗期數並不會比較貴，而且完全避開這個問題。`));}
+   if(r.date){const D=r.date;
+     p(T(`Before the blights or the seed, there was the date. This trial went in ${D.warmed?`${D.days} days after the first date the field was fit, waiting for the soil to warm`:'at the first date the field was fit, into cold soil'}. ${D.warmed?`That took ${D.sdCut}% off the seedling blights' pressure and brought the plot-to-plot stand variation from ${D.cvPlain.toFixed(1)}% to ${D.cv.toFixed(1)}%, and it cost ${D.cost.toFixed(1)}% of the yield at ${D.perDay.toFixed(1)}% a day.`:`Cold soil is where the seedling blights do their work, and a slow emergence is an uneven one, so the ${D.cvPlain.toFixed(1)}% stand variation these plots carry is what a first-chance sowing brings. Waiting ${D.days} days would have taken ${D.sdCut}% off that pressure and ${D.cvCut}% off the variation, for ${D.cost.toFixed(1)}% of the yield.`}`,`在苗期病害和種子之前，先有播種日期。這個試驗是${D.warmed?`在田能下田之後第 ${D.days} 天播的，等土溫回升`:'田一能下田就播的，落在冷土裡'}。${D.warmed?`這讓苗期病害壓力少了 ${D.sdCut}%，小區間株數變異從 ${D.cvPlain.toFixed(1)}% 降到 ${D.cv.toFixed(1)}%，代價是 ${D.cost.toFixed(1)}% 的產量，每天 ${D.perDay.toFixed(1)}%。`:`冷土正是苗期病害發揮的地方，而出苗慢就會出苗不齊，所以下面那 ${D.cvPlain.toFixed(1)}% 的株數變異，就是「一能下田就播」帶來的。等 ${D.days} 天可以減少 ${D.sdCut}% 的病害壓力和 ${D.cvCut}% 的變異，代價是 ${D.cost.toFixed(1)}% 的產量。`}`));
+     if(D.hasMat&&D.spread!=null&&D.spread>0.2)p(T(`${D.warmed?'That cost was not shared evenly':'Nor would that cost be shared evenly'}: the season a late sowing loses is the season a late-maturing line needed, so ${D.warmed?'the wait took':'the wait would take'} ${D.worst.toFixed(1)}% from the latest-maturing line of this trial against ${D.best.toFixed(1)}% from the earliest, a gap of ${D.spread.toFixed(1)} points. That is the real cost of the wait, and it is not the one it looks like. Over 200 pairs of trials the error falls 6 to 13% in tonnes and the trial mean falls about as much or more, so the least significant difference as a percent of the mean is a wash, while the leading line changes in 7 to 22% of trials. A trial ranked on a shorter season than the grower will have can name the wrong variety, which is the one thing a breeder cannot afford.`,`${D.warmed?'這個代價並不是平均分攤的':'而且這個代價也不會平均分攤'}：晚播少掉的生長季，正是晚熟品系需要的，所以${D.warmed?'這次等待讓':'等待會讓'}這個試驗裡最晚熟的品系損失 ${D.worst.toFixed(1)}%，最早熟的只損失 ${D.best.toFixed(1)}%，差距 ${D.spread.toFixed(1)} 個百分點。這才是等待真正的代價，而且和它看起來的樣子不一樣。用 200 組對照試驗量過：誤差以公噸計少了 6 到 13%，但試驗平均掉得差不多或更多，所以最小顯著差換算成平均的百分比其實打平；同時排第一的品系在 7% 到 22% 的試驗裡會換人。用比農民更短的生長季來排名的試驗，可能選出錯的品種，而這正是育種者最賠不起的。`));}
+   if(r.acov){const A=r.acov,U=FT_STAND.unit[r.crop],fu=v=>v>=1000?Math.round(v).toLocaleString('en-US'):(Math.round(v*10)/10).toString();
+    const pc=v=>(v*100).toFixed(0),thin=Math.round(100*(1-FT_STAND.comp[r.crop]));
+    p(T(`Not every plot came up the same. The stand here ran from ${pc(A.lo)}% to ${pc(A.hi)}% of the ${fu(A.target)} ${U.en} a grower aims for, and that is nothing to do with the entry sown in it: it is the seedbed, the drill, and the seedling blights that thin a stand in patches. A stand like that is the textbook covariate, so the trial can regress each plot on how far its stand sat from its neighbours' and take the slope out of the error. The slope here is ${Math.abs(A.b)<0.0005?'almost nothing':`${fu(Math.abs(A.b*1000))} kg a hectare for every ${A.b<0?'extra':'missing'} ${U.one.en}`}.`,`不是每個小區都出得一樣。這裡的株數介於目標 ${fu(A.target)} ${U.zh} 的 ${pc(A.lo)}% 到 ${pc(A.hi)}% 之間，而這和小區裡種的是哪個品系無關：那是苗床、播種機，還有成片讓苗變稀的苗期病害。這樣的株數正是教科書上的共變數，所以試驗可以把每個小區對它和鄰近小區的株數差做迴歸，把這條斜率從誤差裡扣掉。這裡的斜率${Math.abs(A.b)<0.0005?'幾乎是零':`是${U.one.zh}，每公頃就${A.b<0?'少':'多'} ${fu(Math.abs(A.b*1000))} 公斤`}。`));
+    if(r.seed){const S=r.seed;
+      const n1=S.same===0?`No field followed ${C.en.toLowerCase()} itself`:S.same===S.of?`All ${S.of} fields followed ${C.en.toLowerCase()} itself`:`${S.same} of the ${S.of} fields followed ${C.en.toLowerCase()} itself`;
+      const n1z=S.same===0?`沒有一塊田的前作是${C.zh}`:S.same===S.of?`${S.of} 塊田的前作都是${C.zh}`:`${S.of} 塊田裡有 ${S.same} 塊前作就是${C.zh}`;
+      const rot=S.of?T(`${n1}. ${S.mult>1.3?`That tells here: wheat and barley are not hosts of the beet's Rhizoctonia, so a break crop lowers the inoculum and the same crop twice raises it.`:S.mult>1?`A break crop helps a little against these pathogens, though less than it helps against the disease you are scoring.`:`That makes no difference to these pathogens: maize and soybean host the same Pythium and Fusarium species, so the break crop is no help at all, which is not what rotation does for the disease you are scoring.`}`,`${n1z}。${S.mult>1.3?'這在這裡有差：小麥和大麥不是甜菜立枯絲核菌的寄主，所以換作物會降低菌量，連作則會把菌量養起來。':S.mult>1?'對這些病原來說，輪作有一點幫助，但比不上它對你正在調查的那個病害的幫助。':'這對這些病原沒有差別：玉米和大豆是同一批腐霉和鐮孢菌的寄主，所以換作物完全沒有用，這和輪作對你正在調查的那個病害的作用不一樣。'}`):'';
+      p(T(`What thinned them was mostly the seedling blights, the damping-off and seedling rots that take plants before the crop is up. Across this trial they took ${S.lost.toFixed(1)}% of the stand, ${Math.round(S.share)}% of the plots sat in a patch, and the worst plot lost ${Math.round(S.worst)}% of its stand; the hardest-pressed field was at ${S.worstP.toFixed(1)}% against ${S.p.toFixed(1)}% on average. ${rot}`,`讓它們變稀的主要是苗期病害，也就是在作物長起來以前就把苗帶走的猝倒病和苗腐病。整個試驗裡它們帶走了 ${S.lost.toFixed(1)}% 的株數，有 ${Math.round(S.share)}% 的小區落在病斑裡，最嚴重的小區少了 ${Math.round(S.worst)}% 的株數；壓力最大的那塊田是 ${S.worstP.toFixed(1)}%，平均則是 ${S.p.toFixed(1)}%。${rot}`));
+      if(S.treated)p(T(`The seed was treated, and it held back ${S.saved.toFixed(1)}% of the stand: these fields would have carried ${S.wouldBe.toFixed(1)}% of pressure untreated and carried ${S.p.toFixed(1)}% with it. That is what you paid for. It shows in the stand and in the plots that were not scored out, and not in the least significant difference, which hardly moves at this much pressure: the patches you did not get were error, but they were never a big share of it.`,`這批種子有做處理，擋下了 ${S.saved.toFixed(1)}% 的株數：這些田沒處理的話壓力會是 ${S.wouldBe.toFixed(1)}%，處理後是 ${S.p.toFixed(1)}%。這就是你付錢買到的東西。它顯示在株數上，也顯示在沒有被判除的小區上，但不會顯示在最小顯著差上：在這種壓力下它幾乎不動，因為沒發生的那些病斑雖然是誤差，卻從來都不是誤差的大宗。`));
+      else p(T(`The seed was not treated. Treating it would have taken about ${Math.round(100*FT_TREAT.cut)}% of that pressure away, at ${'$'+FT_COST.treat} a plot, and what it buys a trial is a fuller stand and about a quarter fewer plots scored out, rather than a narrower least significant difference, which hardly moves either way.`,`這批種子沒有做處理。處理過的話大約可以拿掉 ${Math.round(100*FT_TREAT.cut)}% 的壓力，每個小區 ${'$'+FT_COST.treat}，而它給試驗帶來的是比較整齊的株數，以及少掉大約四分之一被判除的小區，而不是比較小的最小顯著差，因為那個幾乎不會動。`));
+      {const G=r.entries.filter(e=>e.germ!=null);
+       if(G.length){const lo=G.reduce((a,b)=>a.germ<b.germ?a:b),hi=G.reduce((a,b)=>a.germ>b.germ?a:b);
+        p(T(`Before any of that, there was the seed. Every entry was sown from its own increase and the lots differ: here they tested from ${lo.germ.toFixed(0)}% to ${hi.germ.toFixed(0)}% germination, ${bwName(lo.id)} the weakest and ${bwName(hi.id)} the strongest. The trial sowed to a live-seed rate, so the germination itself is already out of the figures; what is left is the part a germination test does not measure, and a weak lot comes up thinner in the field than its test says. ${G.some(e=>e.aa!=null)?`The lots went through an accelerated ageing test as well, which reads that part better: ${G.filter(e=>e.aa!=null).map(e=>`${bwName(e.id)} ${e.aa.toFixed(0)}%`).join(', ')}.`:`These lots were not put through an ageing test, so how much of that part each one carries is a guess from its germination figure alone.`} One lot carried this whole trial, so that difference sits in every plot of that entry at every location and no amount of replication averages it away.`,`在這些之前，還有種子本身。每個參試品系都是從自己那一批繁殖種子播下去的，而批與批之間有差別：這裡的發芽率從 ${lo.germ.toFixed(0)}% 到 ${hi.germ.toFixed(0)}%，最弱的是 ${bwName(lo.id)}，最強的是 ${bwName(hi.id)}。試驗是按「活種子數」下種的，所以發芽率本身已經扣掉了；剩下的是發芽試驗量不到的那一部分，弱的種子在田裡出得比試驗報告說的還稀。${G.some(e=>e.aa!=null)?`這些種子批還做了加速老化檢驗，那一部分看得比較準：${G.filter(e=>e.aa!=null).map(e=>`${bwName(e.id)} ${e.aa.toFixed(0)}%`).join('、')}。`:`這些種子批沒有做老化檢驗，所以每一批帶了多少那一部分，只能從發芽率去猜。`}整個試驗只用這一批種子，所以這個差別會出現在那個品系每個地點的每一個小區裡，再多重複也平均不掉。`));
+        {const thin=r.entries.filter(e=>!e.role&&e.flags&&e.flags.includes('stand'));
+       if(thin.length)p(T(`On the tests this trial holds, ${thin.map(e=>bwName(e.id)).join(', ')} still came up thinner than the check once the seed was allowed for${G.length&&G.some(e=>e.aa!=null)?'':', and the lots were not vigour-tested, so the allowance is only as good as a germination test'}. That is a note and not a verdict: a release committee would want the ageing test and the line's record across trials before it held a thin stand against a variety, because one trial cannot tell a weak lot from a weak line.`,`以這個試驗手上的檢驗來看，${thin.map(e=>bwName(e.id)).join('、')} 在把種子的影響扣掉以後，株數還是比對照少${G.length&&G.some(e=>e.aa!=null)?'':'，而且這些種子批沒有做活力檢驗，所以扣掉的部分只有發芽試驗那麼準'}。這是一條註記，不是判決：品種審查會要看活力檢驗和這個品系跨試驗的紀錄，才會把株數稀算在品種頭上，因為單一試驗分不出是種子弱還是品系弱。`));}
+      p(T(`That is why the committee above asks the germination test before it asks about the variety: a stand that the entry's own lot explains is the seed, and marking the variety for it would be a mistake. It is also why a thin stand in one trial proves very little. Measured over 120 pairs of trials, a line's stand says almost nothing about its stand in the next trial, a correlation of about zero, while its yield repeats at about 0.77, because the lot is new each time and the line is not. The place to look for a real poor establisher is the record across trials, and even there the seed is noisier than the variety.`,`這就是為什麼上面的品種審查會先問發芽試驗，再問品種：如果株數稀能用那批種子解釋，那就是種子的問題，為此給品種記上一筆是錯的。這也是為什麼單一試驗裡株數稀其實說明不了什麼。用 120 組成對試驗量過：一個品系這次試驗的株數，和它下次試驗的株數幾乎沒有關係（相關係數大約是零），而產量的重現性大約是 0.77，因為種子批每次都是新的，品系卻不是。真正要找出出苗差的品系，要看跨試驗的紀錄，而就算在那裡，種子的雜訊還是比品種大。`));}}
+      p(T(`They are not the disease the trial is scoring. That one takes leaves or roots from plants that established; these take the seedlings, and nothing you are selecting for protects against them, because Minnesota Extension says genetic resistance to the soybean seedling diseases is only clearly available against Phytophthora. So a thin stand is a nuisance to measure, not a trait to breed, which is exactly the case for the covariate above. At this crop's compensation the blights cost about ${S.cost.toFixed(1)}% of the trial's yield.`,`它們不是這個試驗在調查的那個病害。那個病害是從已經立起來的植株上帶走葉子或根；這些病害帶走的是苗，而且你正在選的任何性狀都擋不住它們：明尼蘇達大學推廣部說，大豆苗期病害裡，只有對疫病菌（Phytophthora）才有明確可用的抗性。所以株數稀是要去量的干擾，不是要去育種的性狀，而這正是上面那個共變數分析的用處所在。以這個作物的補償能力來算，苗期病害大約讓整個試驗少了 ${S.cost.toFixed(1)}% 的產量。`));}
+    p(T(`It was worth ${A.cut>0?`${A.cut}% off the error, ${A.eff} times the precision`:'nothing here, and the slope cost a degree of freedom, so the error came out slightly worse'}${A.df<10?`, on ${A.df} degrees of freedom, so read it as a direction and not a figure`:''}. Whether it is worth doing is the crop's business rather than the method's: ${C.en.toLowerCase()} makes up about ${100-thin}% of what a thin stand would cost, by ${r.crop==='wheat'?'tillering':r.crop==='soy'?'branching and setting more pods':'growing larger roots'}, but that figure is measured in a field, and in a trial ${Math.round(100*FT_NEIGH.share)}% of it happens in the plot next door, so this plot kept ${Math.round(100*(100-thin)*(1-FT_NEIGH.share))/100}% of it and a plot that came up thin here lost more than a field would have. ${thin>30?'That is why the adjustment can find something here.':'That is why there is so little for the adjustment to find.'}`,`它${A.cut>0?`把誤差降低了 ${A.cut}%，精密度變成 ${A.eff} 倍`:'在這裡沒有用，而且那條斜率還用掉一個自由度，所以誤差反而略微變大'}${A.df<10?`，只有 ${A.df} 個自由度，所以把它當方向看，不要當數字`:''}。要不要做，看的是作物而不是方法：${C.zh}大約能補回缺株損失的 ${100-thin}%，靠的是${r.crop==='wheat'?'分蘗':r.crop==='soy'?'多分枝、多結莢':'根長得更大'}，但那個數字是在整片田裡量的，在試驗裡有 ${Math.round(100*FT_NEIGH.share)}% 是發生在隔壁小區，所以這個小區自己只留住其中的 ${Math.round(100*(100-thin)*(1-FT_NEIGH.share))/100}%，出得稀的小區在這裡損失得比在田裡更多。${thin>30?'這就是這裡的校正還找得到東西的原因。':'這就是校正幾乎找不到東西的原因。'}`));
+    p(T(`The adjustment does more than shrink the error, and this is the part a table of relative efficiencies will not tell you: it moves the entry means${A.moved?`, and here it moved ${bwName(A.moved.id)} by ${Math.abs(A.moved.by).toFixed(1)} ${Math.abs(A.moved.by)===1?'point':'points'} of the check, the largest move of the trial`:''}. The slope was measured inside the entries, where a thin plot is nothing but the seedbed. It is then applied between them, where part of a stand difference is the line's own emergence: these lines differ by up to ${(100*A.emerge).toFixed(0)}% in how well they come up, that difference is theirs and it belongs in their yield, and adjusting for stand takes some of it away with the noise.`,`校正做的不只是縮小誤差，而這一點是相對效率表看不出來的：它會移動品系平均值${A.moved?`，這裡 ${bwName(A.moved.id)} 就被移動了 ${Math.abs(A.moved.by).toFixed(1)} 個百分點（對照的百分比），是全試驗最大的一筆`:''}。那條斜率是在品系內部量出來的，在那裡出得稀的小區純粹是苗床的問題；可是它被套用到品系之間，而在那裡，株數差異有一部分就是品系自己的出苗能力：這些品系出苗的差距最多到 ${(100*A.emerge).toFixed(0)}%，那是它們自己的本事，本來就該算進產量裡，為株數做校正會把其中一部分連同雜訊一起扣掉。`));
+    p(T(`That danger is not this game's idea. Thirty-three environments of the Common Bean Assay of Rio Grande do Sul were analysed for exactly this question, and the paper compared four ways of doing it: no adjustment, adjustment to the overall average stand, adjustment to each genotype's own average stand, and adjustment to the average of genotype groups. It found a significant effect of stand on yield in 70% of its environments and of genotype on stand in 85%, and concluded that the adjustment has to account for the genotype's effect on stand. These trials agree: the slope is significant in 64% of them, and genotype moves the stand in nearly all.`,`這個風險不是這個遊戲自己想出來的。巴西南大河州的普通菜豆品系試驗用 33 個環境分析過完全相同的問題，那篇論文比較了四種做法：不校正、校正到整體平均株數、校正到各基因型自己的平均株數，以及校正到基因型群組的平均。它在 70% 的環境裡發現株數對產量有顯著效應，在 85% 的環境裡發現基因型對株數有顯著效應，結論是校正必須把基因型對株數的影響算進去。這裡的試驗結果一致：斜率在 64% 的試驗裡顯著，而基因型幾乎在每個試驗裡都影響株數。`));
+    p(T(`Accounting for it means adjusting each plot to its own entry's average stand rather than to the trial's. Do that and the entry means do not move at all, because the deviations inside an entry cancel: you keep the ${A.cut>0?`${A.cut}% off the error`:'error reduction, where there is one'} and leave each line's own establishment with the line. The moved means above are the other way, and ranking on them picks no better lines: over 300 short trials a crop, the top three chosen on the moved means differ from the top three chosen on the means as they stand in about one trial in ten, and the lines chosen are worth 0.01 to 0.05 of a point more against what they are really worth. So read the adjustment as precision, and rank on the means as they stand.`,`「算進去」的做法，是把每個小區校正到它自己所屬品系的平均株數，而不是校正到試驗的平均。這樣做之後品系平均值完全不會移動，因為同一個品系內的偏差會互相抵消：你保留了${A.cut>0?`那 ${A.cut}% 的誤差降低`:'誤差的降低（如果有的話）'}，同時把每個品系自己的出苗能力留在那個品系身上。上面那些被移動的平均值走的是另一條路，而且照它們排名並不會選到更好的品系：每個作物用 300 個小型試驗量過，照移動後的平均挑出的前三名，和照原本平均挑出的前三名，大約每十個試驗才有一個不同，而挑到的品系以「真正的價值」來看只多 0.01 到 0.05 個百分點。所以請把這個校正當成精準度來讀，排名還是用原本的平均值。`));
+    if(r.nbr){const B=r.nbr;
+      p(T(`That is also why a plot here does not yield on its own. A plant on the edge of a plot whose neighbour came up thin grows into the gap, so a plot takes ${Math.round(100*B.take)}% of what the plots either side of it were short, and the thin plot keeps only ${Math.round(100*B.own)}% of its own compensation instead of all of it. Nothing is created: what one plot loses the two beside it take, which is why trials are drilled with discard rows or harvested from the middle rows only. It is the first thing in this trial that makes one plot's yield depend on another's, and every figure above it assumed they were independent.`,`這也是為什麼這裡的小區產量不是各自獨立的。一個小區旁邊的鄰居出得稀，邊行的植株就會往空隙長，所以每個小區會把左右兩邊缺少的株數補回 ${Math.round(100*B.take)}%，而出得稀的那個小區自己只留住補償能力的 ${Math.round(100*B.own)}%，不是全部。沒有憑空多出東西：一個小區少掉的，被旁邊兩個拿走，這也正是試驗要留隔離行、或只收中間幾行的原因。這是這個試驗裡第一件讓某個小區的產量取決於另一個小區的事，而上面每一個數字都假設它們互不相干。`));
+      p(T(`The trial counted those neighbours' stands too, so they can go in as a second covariate beside the plot's own, which is the only analysis here that can see this at all. ${B.df>=20?`It took ${B.cut>0?`${B.cut}% off the error`:`nothing off the error, having spent a degree of freedom on the slope`}${B.moved?`, and moved ${bwName(B.moved.id)} by ${Math.abs(B.moved.by).toFixed(1)} ${Math.abs(B.moved.by)===1?'point':'points'} of the check`:''}.`:`On ${B.df} degrees of freedom there is not enough left to fit two covariates: here it cost ${Math.abs(B.cut)}% of the error, which measures the price of fitting it rather than the competition.`} Published work on competition between genotypes in maize trials found more than this, cut the error a fifth at a site and reported that it slows genetic gain; what is modelled here is only the gap a thin stand leaves, which is smaller.`,`這個試驗連鄰居的株數也數了，所以可以把它和小區自己的株數一起放進共變數分析，當第二個共變數，而這是這裡唯一看得見這件事的分析。${B.df>=20?`它${B.cut>0?`把誤差降低了 ${B.cut}%`:'沒有降低誤差，那條斜率還用掉一個自由度'}${B.moved?`，並且把 ${bwName(B.moved.id)} 移動了 ${Math.abs(B.moved.by).toFixed(1)} 個百分點（對照的百分比）`:''}。`:`只有 ${B.df} 個自由度，不夠放兩個共變數：在這裡它反而讓誤差多了 ${Math.abs(B.cut)}%，那量到的是「硬要放」的代價，不是競爭本身。`}已發表的玉米品種間競爭研究找到的比這裡更多，在某個地點把誤差降低了五分之一，並指出競爭會拖慢遺傳增益；這裡模擬的只是缺株留下的空隙，影響比較小。`));}
+    p(T(`Measured against what these lines are really worth, over 60 trials a crop, the adjusted figure lands between 0.99 and 1.00 of the plain one's error: it buys a little precision and pays a little bias, and which one wins turns on how noisy the trial was. That is why the report shows it and the trial keeps its own means.`,`拿這些品系真正的價值來比，每個作物做 60 次試驗，校正後的數字落在未校正誤差的 0.99 到 1.00 倍之間：它換到一點精密度，也付出一點偏差，誰贏要看這個試驗有多吵。這就是報告只把它列出來、而試驗仍用自己的平均值的原因。`));}
+
   endSect();}
  endSect();
  // the whole report as tab-separated text, to paste into a spreadsheet
  {const d=mk('details',null);d.append(mk('summary',null,T('Copy the results as text (paste into a spreadsheet)','把結果複製成文字（可貼進試算表）')));
   const usd=F.us.k>5?0:1,name=e=>e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id),L=[];
+  const ckStand=(r.entries.find(e=>e.role==='yield')||r.entries[0]).stand;
   L.push(T(`${S.en}, ${C.en}`,`${S.zh}，${C.zh}`)+'\t'+locs.length+T(' locations × ',' 個地點 × ')+yrs+T(yrs>1?' years × ':' year × ',' 年 × ')+r.reps+T(' reps',' 重複'));
-  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),r.matWord==='heading'?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Lodging 1–9','倒伏 1–9'),T('Moisture % at harvest','收穫時含水率 %'),T('Test weight lb/bu','容重 lb/bu'),T(FT_QLAB[r.crop].en,FT_QLAB[r.crop].zh),T('Call','決定')].join('\t'));
-  for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'':e.envsAboveCheck+'/'+r.envs.length,e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),e.mat==null?'':e.mat.toFixed(0),e.lod==null?'':e.lod.toFixed(1),e.wet==null?'':e.wet.toFixed(1),e.tw==null?'':e.tw.toFixed(1),e.q==null?'':FT_QLAB[r.crop].f(e.q),c?c[0]:''].join('\t'))}
+  L.push([T('Entry','參試品系'),...locs.map(x=>T(x.en,x.zh)),T('Mean t/ha','平均 t/ha'),T(F.us.en,F.us.zh),T('% of check','對照 %'),T('Beat check','勝過對照'),T('Rank','排名'),T(sc.short.en,sc.short.zh),T('Stability b','穩定度 b'),r.matWord==='heading'?T('Days to heading','抽穗天數'):T('Days to maturity','成熟天數'),T('Lodging 1–9','倒伏 1–9'),T('Moisture % at harvest','收穫時含水率 %'),T('Test weight lb/bu','容重 lb/bu'),T('Stand % of check','株數為對照的 %'),T(FT_QLAB[r.crop].en,FT_QLAB[r.crop].zh),T('Call','決定')].join('\t'));
+  for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank)){const c=ftCall(r,e);L.push([name(e),...locs.map(x=>{const v=r.envs.map((q,k)=>q.loc===x.id?e.cell[k]:null).filter(q=>q!=null);return (v.reduce((s,q)=>s+q,0)/v.length).toFixed(dp)}),e.mean.toFixed(dp),(e.mean*F.us.k).toFixed(usd),e.role==='yield'?'100':e.pct.toFixed(0),e.role==='yield'?'':e.envsAboveCheck+'/'+r.envs.length,e.rank,(e.dmean*sc.k).toFixed(sc.d),e.b==null?'':e.b.toFixed(2),e.mat==null?'':e.mat.toFixed(0),e.lod==null?'':e.lod.toFixed(1),e.wet==null?'':e.wet.toFixed(1),e.tw==null?'':e.tw.toFixed(1),e.stand==null||!ckStand?'':(100*e.stand/ckStand).toFixed(0),e.q==null?'':FT_QLAB[r.crop].f(e.q),c?c[0]:''].join('\t'))}
   if(r.nursery&&r.nursery.rate){const nd=Object.fromEntries(r.nursery.rate.map(x=>[x.id,x.dis]));L.push('',T('Disease nursery at ','病害接種圃：')+T(ftLoc(r.nursery.loc).en,ftLoc(r.nursery.loc).zh)+T(`, ${r.nursery.reps} reps × ${r.nursery.years} years`,`，${r.nursery.reps} 重複 × ${r.nursery.years} 年`));
    L.push([T('Entry','參試品系'),T(sc.short.en,sc.short.zh)].join('\t'));
    for(const e of [...r.entries].sort((a,b)=>(a.role?0:1)-(b.role?0:1)||a.rank-b.rank))L.push([e.role==='yield'?T('Yield check','產量對照'):e.role==='resistant'?T('Resistant check','抗病對照'):bwName(e.id),nd[e.id]==null?'':(nd[e.id]*sc.k).toFixed(sc.d)].join('\t'));}
@@ -6810,7 +6870,45 @@ function drawField(box,mk,T){const cr=INV.mode==='creative',near=cr||nearStation
     p(T(`The trial takes ${cur.locs} location${cur.locs>1?'s':''}, and it will stand at ${nm(cur.locIds)}. Tick the ones you want: tick too few and the rest are filled from the top of the list, too many and the first ${cur.locs} are used. A trial answers for the places it grew in and no others, so the ones you leave out are places you will have no evidence for when the variety comes up for release. Choosing the kind locations flatters a line, and choosing the hard ones is where a resistant line shows what it is worth.`,`這個試驗用 ${cur.locs} 個地點，會種在${nm(cur.locIds)}。勾選你要的：勾太少時會從清單上面依序補足，勾太多時只取前 ${cur.locs} 個。試驗只能回答它實際種過的地方，所以沒選的地方，等到要發表品種時你就沒有證據。挑好種的地點會讓品系看起來比較好，挑難的地點才看得出抗病品系真正的價值。`));
     if(cur.envs<2)p(T(`With one location and one year this trial has a single environment. It cannot tell a line apart from the place it stood in, so its least significant difference is measured against the plot error alone and reads smaller than a trial over several environments, while saying less.`,`只有一個地點、一年，這個試驗就只有一個環境。它無法把品系和它所在的地點分開，所以最小顯著差只能用小區誤差來算，數字看起來比多環境的試驗小，但說明力更低。`));
     if(over>cur.locs)p(T(`You have ticked ${over}; the trial will use the first ${cur.locs}.`,`你勾了 ${over} 個；試驗會用前 ${cur.locs} 個。`));}
-   p(T(`That is ${cur.allPlots} plots at ${cur.envs} location-seasons, counting the ${ftChecks(FT.crop).length} checks, about ${dol(cur.cost)} in all: ${dol(FT_COST.plot)} a plot, and ${dol(FT_COST.site)} for each location-season before a plot is sown, for the land, the travel and the cooperator's time.${cur.key==='plan'?'':` The trial as planned would be ${dol(base.cost)}.`}`,`這是 ${cur.envs} 個地點年、共 ${cur.allPlots} 個小區（含 ${ftChecks(FT.crop).length} 個對照），合計約 ${dol(cur.cost)}：每個小區 ${dol(FT_COST.plot)}，另外每個地點年在還沒播種之前就要 ${dol(FT_COST.site)}，包括土地、交通和合作農民的時間。${cur.key==='plan'?'':`照原本規劃的話是 ${dol(base.cost)}。`}`));
+   {const trow=mk('div','hhFtPick');
+    {const lab=mk('label',null),cbx0=mk('input');cbx0.type='checkbox';cbx0.checked=!!FT.count;
+     cbx0.onchange=()=>ftKeep(()=>{FT.count=cbx0.checked});
+     lab.append(cbx0,document.createTextNode(' '+T(`📏 Count the stand (${dol(FT_COST.count)} a plot)`,`📏 數株數（每個小區 ${dol(FT_COST.count)}）`)));trow.append(lab);}
+    {const lab=mk('label',null),cbx1=mk('input');cbx1.type='checkbox';cbx1.checked=!!FT.treat;
+     cbx1.onchange=()=>ftKeep(()=>{FT.treat=cbx1.checked});
+     lab.append(cbx1,document.createTextNode(' '+T(`🧪 Treat the seed (${dol(FT_COST.treat)} a plot)`,`🧪 種子處理（每個小區 ${dol(FT_COST.treat)}）`)));trow.append(lab);}
+    {const lab=mk('label',null),cbx2=mk('input');cbx2.type='checkbox';cbx2.checked=!!FT.vigour;
+     cbx2.onchange=()=>ftKeep(()=>{FT.vigour=cbx2.checked});
+     lab.append(cbx2,document.createTextNode(' '+T(`⏱ Ageing test on each lot (${dol(FT_COST.vigour)} an entry)`,`⏱ 各批種子做老化檢驗（每個品系 ${dol(FT_COST.vigour)}）`)));trow.append(lab);}
+    {const lab=mk('label',null),cbx3=mk('input');cbx3.type='checkbox';cbx3.checked=!!FT.warm;
+     cbx3.onchange=()=>ftKeep(()=>{FT.warm=cbx3.checked});
+     lab.append(cbx3,document.createTextNode(' '+T(`🌡 Wait for warm soil (${FT_PLANT.days} days later, free)`,`🌡 等土溫回升（晚 ${FT_PLANT.days} 天，免費）`)));trow.append(lab);}
+    {const lab=mk('label',null),cbx4=mk('input');cbx4.type='checkbox';cbx4.checked=!!FT.trim;
+     cbx4.onchange=()=>ftKeep(()=>{FT.trim=cbx4.checked});
+     lab.append(cbx4,document.createTextNode(' '+T(`✂ Harvest the middle rows only (the plots cost double)`,`✂ 只收中間幾行（小區費用加倍）`)));trow.append(lab);}
+    box.append(trow);
+    /* The long explanations fold away behind a click, so the panel stays a panel. */
+    {const d=mk('details','hhFtDet'),s=mk('summary',null,'📏 '+T(`What counting the stand buys`,`數株數買到什麼`));d.append(s);
+     d.append(mk('p','bwiTip',T(`${FT.count?'Counting the stand is':'Counting the stand would be'} the first thing on this list, because everything the report says about stand rests on it: somebody walks every plot with a metre stick and writes the number down. The published variety trial reports this game takes its other figures from do not carry that number at all, which is the honest reason to charge for it rather than assume it. ${FT.count?'With the count you get':'Without it you still get the yields, and the blights still thin the plots and still cost them yield. What you lose is the seeing:'} the stand column, the covariance adjustment and its verdicts, the neighbours' stands as a second covariate, and the one reading that tells a thin line apart from a thin seed lot.`,`${FT.count?'數株數是':'數株數會是'}這張清單上的第一件事，因為報告裡關於株數的每一句話都建立在它上面：要有人拿著尺走過每一個小區，把數字寫下來。這個遊戲其他數字所引用的那些品種試驗報告，根本沒有這一欄，所以老老實實標價、而不是假設它免費，才是對的。${FT.count?'有了它，你會得到':'沒有它，產量還是照樣收，苗期病害還是照樣讓小區變稀、照樣讓它減產。少掉的是「看得見」：'}株數欄、共變異數分析和它的判定、把鄰區株數當第二個共變數，以及唯一能把「品系稀」和「種子批稀」分開的那個讀數。`)));
+     d.append(mk('p','bwiTip',T(`On precision alone it does not pay, and that is worth knowing before you tick it. Measured over 300 trials a stage, the adjustment is worth 1.07 times the precision in the elite trial and 1.06 in the advanced, which is the same as running them on about 6% fewer plots, while the count costs ${Math.round(100*FT_COST.count/FT_COST.plot)}% of what the plots cost. In the preliminary trial it is worth 0.97 and comes out better than 1 in only 37% of trials, because a slope fitted on few degrees of freedom can cost more than it explains. Counting more of each plot is not the answer either: sweeping the sample from 4 plants to 100,000 moves the adjustment from 1.03 to 1.09, and it stops improving at about a 2% counting error, which every crop here is already at or near. What justifies the count is the other thing: knowing whose stand was short and why, which is the difference between marking a variety and marking its seed.`,`如果只看精準度，它並不划算，這件事值得在你勾之前就知道。每個階段量 300 個試驗：共變異數校正在高級試驗值 1.07 倍精準度、在進階試驗值 1.06 倍，相當於用少約 6% 的小區跑同一個試驗，而數株數的花費是小區費用的 ${Math.round(100*FT_COST.count/FT_COST.plot)}%。在初級試驗它只值 0.97，而且只有 37% 的試驗會大於 1，因為在自由度很少的情況下，多配一條斜率可能付出的比解釋到的還多。把每個小區數得更多也不是辦法：把樣本從 4 株掃到 100,000 株，校正只從 1.03 動到 1.09，而且在計數誤差約 2% 的地方就不再改善，而這裡每個作物本來就已經在那附近。真正撐起這筆花費的是另一件事：知道誰的株數不足、以及為什麼不足，而這就是「給品種記一筆」和「給種子批記一筆」的差別。`)));
+     box.append(d);}
+    {const d=mk('details','hhFtDet'),s=mk('summary',null,'🧪 '+T(`What treating the seed buys`,`種子處理買到什麼`));d.append(s);
+     d.append(mk('p','bwiTip',T(`A grower treats to protect the yield and mostly does not get it: of 11 site-years in Nebraska's on-farm trials, only one showed a yield advantage from a full chemical treatment. A breeder hopes for something else, since the blights come in patches and patches are error. Measured over 200 pairs of trials grown on the same fields, that hope mostly does not come true either: the least significant difference barely moves. What you do get is a fuller stand, a trial mean about half a percent higher, and about a quarter fewer plots scored out at the inspection, so the trial keeps more of its degrees of freedom. The report will say what it held back.`,`農民做種子處理是為了保住產量，而且多半保不到：內布拉斯加的農場試驗做了 11 個地點年，只有一個看到全套化學種子處理提高產量。育種者期待的是另一件事，因為苗期病害是成片發生的，而成片的損失就是誤差。用同一批田做了 200 組對照試驗量過之後，這個期待多半也落空：最小顯著差幾乎沒有動。真正買到的是比較整齊的株數、試驗平均大約高半個百分點，以及檢查時被判除的小區少了約四分之一，所以試驗保住比較多自由度。報告會說它擋下了多少。`)));
+     box.append(d);}
+    {const d=mk('details','hhFtDet'),s=mk('summary',null,'⏱ '+T(`What the ageing test buys`,`老化檢驗買到什麼`));d.append(s);
+     d.append(mk('p','bwiTip',T(`The ageing test changes nothing in the ground: the same seed goes in either way. What it buys is knowing which lot is weak, and that matters because a thin stand in one trial looks the same whether the lot was poor or the line is. Without it the only reading is the germination test, which over-predicts what comes up; with it the trial can allow for the lot before it says anything about the variety.`,`老化檢驗不會改變田裡的任何事：不管做不做，下去的都是同一批種子。它買到的是「知道哪一批弱」，而這很重要，因為單一試驗裡株數稀，不管是種子批差還是品系差，看起來都一樣。沒有它就只剩發芽試驗可以看，而發芽試驗會高估出苗；有了它，試驗就能先扣掉種子批的影響，再來談品種。`)));
+     box.append(d);}
+    {const d=mk('details','hhFtDet'),s=mk('summary',null,'🌡 '+T(`What waiting for warm soil costs`,`等土溫回升的代價`));d.append(s);
+     d.append(mk('p','bwiTip',T(`Waiting is the only choice here that costs no money and still costs something. Drilled at the first date the field is fit, the seed sits in cold soil: the seedling blights press harder and the stand comes up slower and less evenly, and both of those are error. Waiting ${FT_PLANT.days} days takes about ${Math.round(100*FT_PLANT.sd)}% off the blights' pressure and ${Math.round(100*FT_PLANT.cv)}% off the plot-to-plot stand variation, and costs ${(100*FT_PLANT.days*(FT_PLANT.loss[FT.crop]||0)).toFixed(0)}% of the yield, at the ${((FT_PLANT.loss[FT.crop]||0)*100).toFixed(1)}% a day this crop loses past its optimum date.`,`等待是這裡唯一不用花錢、卻仍然有代價的選擇。田一能下田就播，種子就落在冷土裡：苗期病害壓力比較大，出苗比較慢也比較不整齊，而這兩件事都是誤差。等 ${FT_PLANT.days} 天大約可以減少 ${Math.round(100*FT_PLANT.sd)}% 的苗期病害壓力和 ${Math.round(100*FT_PLANT.cv)}% 的小區間株數變異，代價是 ${(100*FT_PLANT.days*(FT_PLANT.loss[FT.crop]||0)).toFixed(0)}% 的產量，因為這個作物過了最適播種期後每天損失 ${((FT_PLANT.loss[FT.crop]||0)*100).toFixed(1)}%。`)));
+     d.append(mk('p','bwiTip',T(`It looks like a trade a breeder should take, since a breeder is paid for telling lines apart and not for the yield of the plots, and measured over 200 pairs of trials grown on the same fields it is a wash. Waiting cuts the error 6 to 13% in tonnes, and the trial mean falls about as much or more, so the least significant difference as a percent of the mean ends up between a third of a point better and one and a half points worse. Which end a crop lands on follows how much yield a day of delay costs it: near enough level in sugar beet, potato and soybean, and a real loss in wheat and carrot.`,`這看起來像育種者應該接受的交換，因為育種者的工作是把品系分辨出來，而不是讓小區多收；可是用同一批田做 200 組對照試驗量過之後，兩邊其實打平。等待把誤差以公噸計降低 6 到 13%，但試驗平均掉得差不多或更多，所以最小顯著差換算成平均的百分比之後，落在好 0.3 個百分點到差 1.5 個百分點之間。一個作物落在哪一端，看的是它每延後一天損失多少產量：甜菜、馬鈴薯和大豆差不多打平，小麥和胡蘿蔔則是真的變差。`)));
+     d.append(mk('p','bwiTip',T(`What it does change is which line comes out on top. A late sowing takes more off a late-maturing line than an early one, because the season it lost is the season the late line needed: waiting costs the latest line of a soybean trial 15.0% against 9.3% for the earliest, and in wheat 22.4% against 13.8%. A line moves 2.8 points of check in soybean and 5.2 in wheat, and the leading line changes in 7 to 22% of trials across the crops. So the honest advice is to drill at the first date the field is fit and live with the cold soil: the precision you thought you were buying is a wash, and the reranking is real. The tick box is here so you can see why the other answer looks right.`,`它真正改變的是誰排第一。晚播對晚熟品系的損失比對早熟品系大，因為少掉的生長季正是晚熟品系需要的：大豆試驗裡最晚熟的品系損失 15.0%，最早熟的只損失 9.3%；小麥則是 22.4% 對 13.8%。大豆的品系位置會移動 2.8 個對照百分點，小麥 5.2 個，而各作物裡排第一的品系有 7% 到 22% 的試驗會換人。所以老實的建議是：田一能下田就播，忍受冷土；你以為買到的精準度其實打平，換人的風險卻是真的。這個勾選框放在這裡，是讓你看見另一個答案為什麼看起來才對。`)));
+     box.append(d);}
+    {const d=mk('details','hhFtDet'),s=mk('summary',null,'✂ '+T(`What harvesting the middle rows buys`,`只收中間幾行買到什麼`));d.append(s);
+     d.append(mk('p','bwiTip',T(`A plot does not yield on its own: a plant on the edge grows into a thin plot next door, which is why one plot's stand shows up in another plot's yield. The standard answer is not to weigh the rows that touch the boundary. Georgia takes its data from the middle four rows of an eight-row plot and the Iowa corn test harvests the centre two of four, so in both the sown plot is twice the weighed one, and that is what the doubled cost is.`,`小區的產量不是自己一個人的事：邊緣的植株會長進旁邊比較稀的小區，所以一個小區的株數會出現在另一個小區的產量裡。標準做法是不要收靠邊界的那幾行。喬治亞大學是八行小區只取中間四行，愛荷華玉米試驗是四行小區只收中間兩行，兩者播種的小區都是計產小區的兩倍，而加倍的費用就是這麼來的。`)));
+     d.append(mk('p','bwiTip',T(`It works and it still does not pay here. Discarding the border takes 12 to 14% off the plot error at every stage, and the neighbours' stands stop explaining anything because there is nothing left for them to explain. But the least significant difference, which is the figure that decides whether two lines differ, falls only 2.5 to 3.4%, because at these stages it is the lines reacting differently to different places that dominates it, not the plot error. Doubling the plot bill buys twice the replications or twice the entries instead, and either is worth more than 3%. Discard rows earn their place where the competition is severe, as between a tall line and a short one, not as routine insurance.`,`它確實有效，但在這裡仍然不划算。捨棄邊界行可以讓各階段的小區誤差降低 12 到 14%，而且鄰區株數也不再能解釋任何東西，因為已經沒有東西可解釋了。但真正決定兩個品系是否有差異的最小顯著差，只降低了 2.5 到 3.4%，因為在這些階段，主導它的是品系在不同地點反應不同，而不是小區誤差。同樣一筆加倍的小區費用，可以改買兩倍的重複或兩倍的品系，而這兩者的價值都超過 3%。捨棄邊界行真正值得的場合，是競爭特別嚴重的時候，例如高稈品系和矮稈品系相鄰，而不是當成例行的保險。`)));
+     box.append(d);}
+   }
+   p(T(`That is ${cur.allPlots} plots at ${cur.envs} location-seasons, counting the ${ftChecks(FT.crop).length} checks, about ${dol(cur.cost+(FT.treat?cur.allPlots*FT_COST.treat:0)+(FT.vigour?nEnt*FT_COST.vigour:0)+(FT.count?cur.allPlots*FT_COST.count:0)+(FT.trim?cur.allPlots*FT_COST.plot:0))} in all: ${dol(FT_COST.plot)} a plot${FT.treat?` and ${dol(FT_COST.treat)} more to treat its seed`:''}, and ${dol(FT_COST.site)} for each location-season before a plot is sown, for the land, the travel and the cooperator's time.${cur.key==='plan'?'':` The trial as planned would be ${dol(base.cost)}.`}`,`這是 ${cur.envs} 個地點年、共 ${cur.allPlots} 個小區（含 ${ftChecks(FT.crop).length} 個對照），合計約 ${dol(cur.cost+(FT.treat?cur.allPlots*FT_COST.treat:0)+(FT.vigour?nEnt*FT_COST.vigour:0)+(FT.count?cur.allPlots*FT_COST.count:0)+(FT.trim?cur.allPlots*FT_COST.plot:0))}：每個小區 ${dol(FT_COST.plot)}${FT.treat?`，種子處理再加 ${dol(FT_COST.treat)}`:''}，另外每個地點年在還沒播種之前就要 ${dol(FT_COST.site)}，包括土地、交通和合作農民的時間。${cur.key==='plan'?'':`照原本規劃的話是 ${dol(base.cost)}。`}`));
    p(T(`A location and a replication do not buy the same thing. A location adds an environment, which cuts both the plot error and the part of a line's error that comes from reacting differently to different places; a replication only cuts the plot error at the places you already have. So where lines do react differently, the wider trial gives the smaller least significant difference for the same plots, and where they do not, the two come out level and the replication is the cheaper of the two because it uses no new ground.`,`多一個地點和多一個重複買到的東西不一樣。多一個地點是多一個環境，可以同時減少小區誤差，以及品系在不同地點反應不同所帶來的那一部分誤差；多一個重複只能減少你已經有的那些地點的小區誤差。所以當品系在不同地點反應確實不同時，同樣的小區數下，比較寬的試驗會得到比較小的最小顯著差；當反應沒有差別時，兩者差不多，而多一個重複比較便宜，因為不用再開一塊地。`));
    if(!SHP.some(o=>o.key==='wide'))p(T(`There is no wider trial to buy at this stage: it already runs at every location. A narrower one is still yours to choose, and it is cheaper.`,`這個階段沒有「更寬」可以買：所有地點都已經在試驗裡。但你還是可以選比較窄的，而且比較便宜。`));}
   const b=mk('button','bwiBtn',T('Plant the trial','開始試驗'));b.disabled=!near;b.onclick=()=>{const sel=ids.filter(id=>FT.sel.has(id));if(!sel.length){bwNote(T('Tick at least one line','至少勾一個品系'));return}ftKeep(()=>hhFieldTrial(FT.crop,ss.value,sel,FT.shape))};

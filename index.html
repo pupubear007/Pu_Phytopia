@@ -224,7 +224,7 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-we
 .bar b{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:rgba(255,246,220,.75)}
 .riv .bar i{margin-left:auto;background:linear-gradient(#ff9fd8,var(--riv) 50%,#851a52)}
 .riv .bar b{left:auto;right:0}
-.mana{height:6px;margin-top:5px;width:70%;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}
+.mana{height:10px;margin-top:5px;width:70%;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}
 .mana i{display:block;height:100%;background:var(--mana)}
 .xp{position:relative;height:5px;margin-top:4px;width:70%;background:rgba(0,0,0,.45);border-radius:3px}.xp i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a24a,#ffe6a0);border-radius:3px;transition:width .2s}
 .xp span{position:absolute;left:calc(100% + 8px);top:-6px;font:600 12px Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;color:#ffe6a0;white-space:nowrap;text-shadow:0 1px 2px #000}
@@ -256,6 +256,7 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-we
 #sandbox .row{gap:6px}#codex .item span{font-size:13px;opacity:.9}
 #sbTag{position:absolute;top:92px;left:50%;transform:translateX(-50%);font:600 13px Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;color:#ffd98a;background:rgba(40,28,10,.7);border:1px solid #d9b46a;border-radius:10px;padding:2px 12px;pointer-events:none}#sbTag.hide{display:none}
 #nums div.mat{color:#e8f0c8;font-size:13.5px}
+#moneyP{font-variant-numeric:tabular-nums}
 #foodP{margin-top:3px;font:600 12.5px Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;color:#e8d8b0;text-shadow:0 1px 2px #000}#foodP.hide{display:none}#foodP.low{color:#ff9a7a}#foodP.fed{color:#b8f07a}
 #craft .mats{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}#craft .mat i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}#craft .mat b{color:#ffd98a}
 #craft .item{width:230px}#craft i.sb{display:block;width:120px;height:6px;border-radius:3px;background:linear-gradient(90deg,#ffd98a var(--p),#ffffff1c var(--p))}
@@ -311,14 +312,13 @@ body.free canvas#gl{cursor:none}
 body:has(#menu:not(.hide)) #lock,body:has(#shop:not(.hide)) #lock,body:has(#sandbox:not(.hide)) #lock,body:has(#codex:not(.hide)) #lock{display:none}
 #lock{pointer-events:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);font:600 15px Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;background:rgba(20,14,8,.7);border:1px solid var(--gold);padding:8px 16px;border-radius:20px}
 #hhNote{position:fixed;right:14px;top:70px;z-index:45;max-width:min(380px,calc(100vw - 28px));background:rgba(20,28,14,.94);border:1px solid #8ab86a;border-radius:10px;padding:12px 14px;color:#eef6dc;font:15px/1.45 "EB Garamond",Georgia,serif;user-select:text;-webkit-user-select:text}#hhNote h3{margin:0 0 6px;font:700 16px Cinzel,Georgia,serif;color:#cfe8a0}#hhNote p{margin:0 0 10px}#hhNote button{background:#3a5a2a;border:1px solid #8ab86a;border-radius:6px;padding:4px 12px;color:#eef6dc;cursor:pointer}.hhClinic h4{margin:14px 0 6px;color:#cfe8a0}.hhClinic details{margin:4px 0}.hhClinic summary{cursor:pointer;color:#ffd98a}.hhSect>summary{font-weight:700;margin:10px 0 2px}.hhRisk{border-collapse:collapse;margin:4px 0 8px;width:100%;user-select:text;-webkit-user-select:text}.hhRisk th,.hhRisk td{padding:3px 8px;border-bottom:1px solid rgba(138,184,106,.3);text-align:left}.hhRisk th{color:#cfe8a0;font-weight:600}
-.hhScroll{overflow-x:auto;max-width:100%}.hhField{white-space:nowrap}.hhField tr.hhMean td{font-style:italic;border-top:1px solid rgba(138,184,106,.6)}.hhFtPick{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;user-select:text;-webkit-user-select:text}.hhFtPick label{cursor:pointer}.hhCopy{width:100%;box-sizing:border-box;font:12px monospace;background:rgba(0,0,0,.35);color:#e8e0c8;border:1px solid rgba(138,184,106,.5);white-space:pre;user-select:text;-webkit-user-select:text}.hhCopy.hhWrap{white-space:pre-wrap}.hhField th{white-space:normal;vertical-align:bottom}.hhSum td:nth-child(8),.hhSum td:nth-child(9),.hhEnv td:nth-child(2),.hhEnv td:nth-child(3),.hhEnv td:last-child{white-space:normal;min-width:72px}.hhField td{-webkit-user-select:text;user-select:text}.hhClinic p,.hhClinic small,.hhClinic summary{-webkit-user-select:text;user-select:text}.hhTrial{font-size:13px}.hhTrial td{vertical-align:top}.hhTrial tr.hhCk td{color:#cfe8a0;font-weight:600}.hhR0{color:#9be07a}.hhR1{color:#ffd84a}.hhR2{color:#ff7a5a;font-weight:600}
+.hhScroll{overflow-x:auto;max-width:100%}.hhField{white-space:nowrap}.hhField tr.hhMean td{font-style:italic;border-top:1px solid rgba(138,184,106,.6)}.hhFtPick{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;user-select:text;-webkit-user-select:text}.hhFtPick label{cursor:pointer}.hhFtDet{margin:2px 0 4px}.hhFtDet>summary{cursor:pointer;color:#cfe8a0;font-size:13px;user-select:text;-webkit-user-select:text}.hhFtDet>p{margin:4px 0 4px 14px}.hhCopy{width:100%;box-sizing:border-box;font:12px monospace;background:rgba(0,0,0,.35);color:#e8e0c8;border:1px solid rgba(138,184,106,.5);white-space:pre;user-select:text;-webkit-user-select:text}.hhCopy.hhWrap{white-space:pre-wrap}.hhField th{white-space:normal;vertical-align:bottom}.hhSum td:nth-child(8),.hhSum td:nth-child(9),.hhEnv td:nth-child(2),.hhEnv td:nth-child(3),.hhEnv td:last-child{white-space:normal;min-width:72px}.hhField td{-webkit-user-select:text;user-select:text}.hhClinic p,.hhClinic small,.hhClinic summary{-webkit-user-select:text;user-select:text}.hhTrial{font-size:13px}.hhTrial td{vertical-align:top}.hhTrial tr.hhCk td{color:#cfe8a0;font-weight:600}.hhR0{color:#9be07a}.hhR1{color:#ffd84a}.hhR2{color:#ff7a5a;font-weight:600}
 </style>
 <div id="codex" class="hide"></div>
 <div id="touch"></div>
 <div id="hud" class="hide">
  <div class="side you">
-  <div class="nm"><span>You</span><span id="hpPn">200</span></div>
-  <div class="bar"><b id="lagP"></b><i id="hpP"></i></div>
+  <div class="nm"><span id="stamN">Stamina</span><span id="moneyP">$0</span></div>
   <div class="mana"><i id="mpP"></i></div>
   <div id="foodP" class="hide"></div>
   <div id="wxP" class="hide"></div>
@@ -333,7 +333,7 @@ body:has(#menu:not(.hide)) #lock,body:has(#shop:not(.hide)) #lock,body:has(#sand
  <canvas id="map" class="hide" width="168" height="168"></canvas>
  <div id="fps" class="hide"></div>
  <div id="lock" class="hide">Click to take the mouse</div>
- <div id="hint">WASD move · Space jump · Left dig · Right place or use · E pack · J bestiary · V view · P pause · H hide</div>
+ <div id="hint">WASD move · Space jump · Left dig · Right place or use · E pack · J field guide · V view · P pause · H hide</div>
 </div>
 
 
