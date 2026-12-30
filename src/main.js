@@ -25,6 +25,7 @@ import {QUESTIONS as ABQ,triage,fits as abFits} from './abiotic.js';
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
+import {NCLB_RACES,nclbLesion,nclbLoss,glsRisk,seedLot,MI1,miEggShare,miSay,fusResult,GRAFT as HEAL,graftTake,tr4Entry,tr4Destroy} from './crops.js';
 import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS,selectGain as ftSelectGain,chooseWays as ftWays,pooled as ftPooled,TW as FT_TW,twGrade as ftTwGrade,twDiscount as ftTwDisc,STAND as FT_STAND,SEED_TREAT as FT_TREAT,NEIGH as FT_NEIGH,PLANT as FT_PLANT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
@@ -5995,7 +5996,7 @@ function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Ma
  // the sprayer carries one product at a time, and each pathogen counts how often it has met each group: that count
  // is what wears a single-site group out (SPRAYS in patho.js)
  product:'multisite',uses:{},abq:{},open:{},oak:{},haz:{},lastDay:null,
- lab:{},media:{},cult:[],cultN:0,gh:null,farm:null,
+ lab:{},media:{},cult:[],cultN:0,gh:null,farm:null,cr:null,
  // what the laboratory last reported for each crop's soil, and the true count it does not show you
  soil:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
@@ -6466,7 +6467,7 @@ function hhGhNow(){const G=hhGh(),S=G.set,night=(W.night||0)>.5||DAY.t<.22||DAY.
  return climate({out,night,wet:WX.front==='wet',heat:hhGhHas('heat')?S.heat:0,vent:hhGhHas('vent')&&S.vent,
   shade:hhGhHas('shade')&&S.shade,lights:hhGhHas('lights')&&S.lights,watered:hhGhHas('irrig')?S.water:'morning',
   plants:Math.min(4,1+hhGh().bays.reduce((a,b)=>a+b.n,0)/12)})}
-function hhGhDay(){const G=hhGh();if(!G.up)return;const S=G.set,C=hhGhNow();
+function hhGhDay(){const G=hhGh();if(!G.up)return;const S=G.set,C=hhGhNow();hhTomDay();
  // the bill: a night of heating, the venting cycles and the lights
  const bill=dayCost({out:C.temp-(hhGhHas('heat')&&S.heat?Math.max(0,S.heat-C.temp):0)-6,heat:hhGhHas('heat')?S.heat:0,
   vent:hhGhHas('vent')&&S.vent,hours:14,lights:hhGhHas('lights')&&S.lights});
@@ -6689,6 +6690,7 @@ function drawLabTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('di
   hhExplain(box,mk,T('When a cross fails for want of an endosperm','當雜交是敗在胚乳'),[
    T('In many wide crosses the pollen grows, the egg is fertilised, and the seed still fails, because the endosperm, the tissue that feeds the embryo, does not develop. The embryo is alive for a while inside a seed that is starving it.','很多遠緣雜交裡，花粉發芽了、卵也受精了，種子還是失敗，因為供養胚的胚乳發育不起來。胚在一顆正在餓死它的種子裡，還活著一段時間。'),
    T('So it is cut out and put on a medium that feeds it instead. Timing is the whole thing: too early and it is a few cells with no reserves and nothing to handle it by, too late and it has already died. That window is why wild relatives can be crossed in at all.','所以把胚取出來，放到能供養它的培養基上。時機就是一切：太早，它只有幾個細胞、沒有儲藏養分、也沒地方下鑷子；太遲，它已經死了。有這個時間窗，野生近緣種才進得來。')]);}});
+ hhBananaSection(box,mk,T,near);
 }
 function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic'),G=hhGh();right.append(box);
  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
@@ -6755,6 +6757,7 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
    T('Thrips are a millimetre and a half long and they live inside flowers and folded leaves, so by the time a plant looks damaged there are thousands. A yellow card catches the adults as they fly between plants, and the count on it each week is the only thing that tells you whether the population is going up or down.','薊馬只有一點五毫米，住在花裡和捲起來的葉片中，等到植株看得出受害時已經有好幾千隻。黃色黏板會黏住在植株之間飛行的成蟲，每週的數字是唯一能告訴你族群在增加還是減少的東西。'),
    T('Rutgers Cooperative Extension gives a starting threshold of 15 adults a card a week for one card to a thousand square feet, and says plainly that the figure is arbitrary: under 10 on a sensitive crop, 18 to 30 on a moderately sensitive one, 40 or more on a poinsettia once its leaves have matured, 2 while predatory mites are being released, and 1 where a tospovirus is about, because there every thrips is carrying a virus from plant to plant.','羅格斯大學推廣部給的起始閾值是每千平方英尺一張板、每週 15 隻成蟲，而且明講這個數字是任意訂的：敏感作物低於 10 隻，中度敏感的 18 到 30 隻，聖誕紅葉片成熟後 40 隻以上，釋放捕食蟎期間 2 隻，而有番茄斑萎病毒類存在時是 1 隻，因為那時每一隻薊馬都在把病毒從一株帶到另一株。'),
    T('A screen on the vents stops what is trying to get in and does nothing about what is already inside, and a mesh fine enough for thrips cuts the airflow badly, so the vents have to be made bigger to match.','通風口的防蟲網擋的是想進來的，對已經在裡面的沒有作用；而細到能擋薊馬的網目會嚴重阻礙氣流，所以通風口必須相應加大。')]);});
+ hhTomatoSection(box,mk,T,near);
 }
 function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic'),F=hhFld();right.append(box);
  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
@@ -6821,10 +6824,13 @@ function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('d
   setRow(box,T('Ground speed','行走速度'),sel([2.5,3,4,5,7].map(v=>[v,v+' mph']),F.comb.mph,v=>F.comb.mph=+v));
   setRow(box,T('Drum speed','滾筒轉速'),sel([[.1,T('slow','慢')],[.3,T('slower than standard','偏慢')],[.5,T('standard','標準')],[.7,T('faster than standard','偏快')],[.95,T('fast','快')]],F.comb.drum,v=>F.comb.drum=+v));
   setRow(box,T('Concave','凹板間隙'),sel([[.1,T('tight','緊')],[.3,T('tighter','偏緊')],[.5,T('standard','標準')],[.7,T('looser','偏鬆')],[.9,T('loose','鬆')]],F.comb.concave,v=>F.comb.concave=+v));
-  const C=combineSet({...F.comb,crop:F.crop}),B=BUDGETS[F.crop]||BUDGETS.soy;
-  p(hhL(C)+' '+hhL(lossSay(F.crop==='soy'?'soy':F.crop==='wheat'?'wheat':'soy',C.perSqFt,B.yield)),'bwiGuide');
+  // the machinery module keys its grain figures by corn, soy and wheat; maize is corn there, and the root crops
+  // have no combine of their own, so they fall back to the soybean settings
+  const gkey=F.crop==='maize'?'corn':F.crop==='wheat'?'wheat':'soy';
+  const C=combineSet({...F.comb,crop:gkey}),B=BUDGETS[F.crop]||BUDGETS.soy;
+  p(hhL(C)+' '+hhL(lossSay(gkey,C.perSqFt,B.yield)),'bwiGuide');
   setRow(box,T('Harvest moisture','收穫含水率'),sel([11,13,15,16,18,21].map(v=>[v,v+'%']),F.moisture,v=>F.moisture=+v));
-  const S=storageRisk(F.crop==='soy'?'soy':F.crop==='wheat'?'wheat':'potato',F.moisture,12);
+  const S=storageRisk(F.crop==='maize'?'corn':F.crop==='wheat'?'wheat':F.crop==='soy'?'soy':'potato',F.moisture,12);
   p(hhL(S)+(S.over?' '+T('Drying it down costs about $','烘乾大約要 $')+dryCost(B.yield*FARM_ACRES,F.moisture,F.moisture-S.over)+T(' for this field.',' 。'):''));
   hhRow(box,mk,T('Wash the machine down before the next field','進下一塊田之前先洗機具'),hhL(carryOver({washed:!!F.washed,order:F.cleanFirst?'cleanFirst':'dirtyFirst'})),
    [[T('Wash it','清洗'),near,()=>{F.washed=true;bwNote(LANG==='zh'?'洗掉了機具上的土。土壤傳播的病原就是搭這些土旅行的。':'Washed the soil off. Soil-borne pathogens travel on that soil and nothing else.');bwSave();drawBwInv()}],
@@ -6837,7 +6843,7 @@ function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('d
  hhSection(box,mk,'econ',T("This season's accounts",'這一季的帳'),
   T('spent $','已花 $')+Math.abs(season(F.ledger).spend).toFixed(0)+T(' so far',' '),box=>{
   const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
-  const crop=F.crop,B=BUDGETS[crop];
+  const crop=BUDGETS[F.crop]?F.crop:'soy',B=BUDGETS[crop];
   setRow(box,T('Budget for','預算作物'),sel(Object.keys(BUDGETS).map(c=>[c,hhL(BUDGETS[c])]),crop,v=>F.crop=v));
   const tbl=mk('table','hhRisk');const tr=(a,b2,tag='td')=>{const r=mk('tr',null);for(const c of [a,b2]){const e=mk(tag,null);e.textContent=c;r.append(e)}tbl.append(r)};
   tr(T('Line','項目'),T('$ an acre','每英畝 $'),'th');
@@ -6864,7 +6870,181 @@ function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('d
    T('A published budget is an average of other people\'s farms in one place in one year, at whatever the futures market said on the day it was written. It is a yardstick, not your field. The numbers above come from the Purdue crop cost and return guide for 2026 and the North Dakota State University projected 2026 budgets; potato, sugar beet and carrot are the game\'s own figures and say so.','公開預算是某地、某一年、別人農場的平均值，價格則是寫那份資料當天期貨市場的數字。它是一把尺，不是你的田。上面的數字取自 2026 年普渡大學作物成本與收益指南，以及北達科他州立大學 2026 年預估預算；馬鈴薯、甜菜和胡蘿蔔是遊戲自己的數字，而且有標明。'),
    T('Two figures are worth carrying in your head. The breakeven yield is how much has to come off the field to cover every cost at today\'s price. The breakeven price is what it has to sell for at the yield you expect. A disease that takes ten per cent in a year when you are five per cent above breakeven is not a yield problem, it is the whole margin.','有兩個數字值得記在腦子裡。損益平衡產量，是在今天的價格下，田裡要收多少才能打平全部成本。損益平衡價格，是在你預期的產量下，要賣到多少錢。在你只比損益平衡高 5% 的那一年，拿走 10% 的病害不是產量問題，那是你全部的利潤。'),
    T('And every decision in the field is a partial budget: what it adds, what it saves, what it costs and what it gives up. A fungicide does not have to work. It has to save more than it costs, at this price, on this crop, and above the point where the four numbers meet it does and below it does not, however good the product is.','而且田裡的每一個決定都是一份部分預算：它增加什麼、省下什麼、花掉什麼、放棄什麼。殺菌劑不是「有效」就夠了，它必須在這個價格、這個作物上省下的比花掉的多。四個數字相交的那一點之上它划算，之下就不划算，不管藥本身有多好。')]);});
+ hhMaizeSection(box,mk,T,near);
 }
+/* ───────────────────────── three more crops in the world ─────────────────────────
+   The rules are in crops.js, with their sources. What follows is how the player meets them: maize in the field,
+   where the residue they left decides the leaf spot and the hybrid they planted decides what a lesion looks like;
+   tomato in the greenhouse, where the thermostat is theirs and a resistance gene stops working above 28 C; and
+   banana in the laboratory, where there is nothing to spray and nothing resistant to plant, so the whole of the
+   work is keeping the pathogen off the place. Each is one folded section inside a tab that already exists, so no
+   new tab arrives and nothing is forced on a player who has not got there yet. */
+function hhCrFresh(){return {
+ mz:{hybrid:'sus',race:0,humid:0,missed:0.3,walked:null},
+ tom:{variety:'plain',n:0,hot:0,race:1,lifted:null,graftRh:0,graftDays:6},
+ ban:{n:0,source:'suckers',wash:false,bath:false,brush:false,tools:false,gate:false,hit:0,lost:0,season:0}}}
+/* A save from before these crops has no cr at all, and one from a half-built version may be missing a part of it,
+   so each part is filled from the fresh defaults and whatever the save holds wins. */
+const hhCr=()=>{const f=hhCrFresh();if(!HH.cr)HH.cr=f;
+ else for(const k of Object.keys(f))HH.cr[k]={...f[k],...(HH.cr[k]&&typeof HH.cr[k]==='object'?HH.cr[k]:{})};
+ return HH.cr};
+
+/* -- maize. The hybrids are the game's own, each built to show one thing: a single Ht gene, a pair of them, a
+   hybrid with no gene but good partial resistance, and one with neither. */
+const MZ_HYBRIDS={
+ sus:{en:'Plain hybrid (no Ht gene)',zh:'普通雜交種（無 Ht 基因）',hts:[],partial:.1,price:0},
+ ht1:{en:'Ht1 hybrid',zh:'帶 Ht1 的雜交種',hts:['Ht1'],partial:.1,price:120},
+ ht23:{en:'Ht2 + Ht3 hybrid',zh:'帶 Ht2 + Ht3 的雜交種',hts:['Ht2','Ht3'],partial:.15,price:220},
+ part:{en:'Partial resistance hybrid (no Ht gene)',zh:'部分抗病雜交種（無 Ht 基因）',hts:[],partial:.8,price:160}};
+function hhMzWalk(){const F=hhFld(),C=hhCr(),M=MZ_HYBRIDS[C.mz.hybrid];
+ const les=nclbLesion(M.hts,C.mz.race,M.partial);
+ const stage=W.days%3===0?'tassel':'preTassel';
+ const wet=WX.front==='wet';
+ const loss=nclbLoss(les.severity,stage,wet);
+ const gls=glsRisk({residue:F.residue,maizeLastYear:F.crop==='maize',humidHours:C.mz.humid,tempC:24+(WX.w&&WX.w.temp!=null?WX.w.temp:0),yearsOut:F.crop==='maize'?0:1});
+ C.mz.walked={les,loss,gls};bwSave();drawBwInv();
+ hhCard(hhT('Walked the maize','走了一趟玉米田'),hhL({
+  en:`${les.en} Northern corn leaf blight would take about ${Math.round(loss*100)}% of the yield from here. Gray leaf spot risk on this residue is ${Math.round(gls*100)}%.`,
+  zh:`${les.zh} 從這裡算，北方葉枯病大約會拿走 ${Math.round(loss*100)}% 的產量。以目前的殘體覆蓋，灰斑病的風險是 ${Math.round(gls*100)}%。`}),true)}
+function hhMzSeed(){const C=hhCr(),lot=seedLot(C.mz.missed);
+ hhCard(hhT('The seed lot','這批種子'),hhL(lot),true)}
+
+/* -- tomato. The varieties differ only in which genes they carry, which is the point: the same plant, the same
+   house, and the thermostat decides whether one of those genes still works. */
+const TOM_VARS={
+ plain:{en:'Plain variety',zh:'普通品種',genes:[],price:0},
+ mi1:{en:'Mi-1 variety',zh:'帶 Mi-1 的品種',genes:['Mi-1'],price:60},
+ heat:{en:'Heat-stable line (Mi-9)',zh:'耐熱品系（Mi-9）',genes:['Mi-9'],price:140},
+ i3:{en:'I-3 wilt-resistant variety',zh:'抗萎凋 race 3 的品種（I-3）',genes:['I-3'],price:90},
+ graft:{en:'Grafted: your variety on an I-3 + Mi-1 rootstock',zh:'嫁接苗：你的品種接在帶 I-3 + Mi-1 的砧木上',genes:['I-3','Mi-1'],price:210,graft:true}};
+function hhTomPlant(){const C=hhCr(),V=TOM_VARS[C.tom.variety];if(!hhGh().up)return;
+ if(V.price>(BWS.money|0)){bwNote(hhT('Not enough for those plants.','錢不夠買這些苗。'));return}
+ if(V.price)hhLedger({en:'Tomato plants: '+V.en,zh:'番茄苗：'+V.zh},V.price);
+ C.tom.n=12;C.tom.hot=0;C.tom.lifted=null;bwSave();drawBwInv();
+ bwNote(hhT('Twelve tomatoes in the house.','溫室裡種了十二株番茄。'))}
+/* The hours the house has spent over 28 C, which is what decides whether Mi-1 is still working. A game day runs
+   through one warm period, so a day above the line adds 12 hours and a day below it takes 6 back, because the soil
+   holds its heat and cools more slowly than the air. Both figures are the game's own pacing, not measurements. */
+function hhTomDay(){const C=hhCr();if(!C.tom.n||!hhGh().up)return;
+ const now=hhGhNow();if(!now)return;
+ C.tom.hot=Math.max(0,C.tom.hot+(now.temp>MI1.worksToC?12:-6))}
+function hhTomLift(){const C=hhCr(),V=TOM_VARS[C.tom.variety],now=hhGhNow();
+ const soilC=now?Math.round(now.temp-1):22;           // the soil runs a shade below the air in a heated house
+ const gene=V.genes.includes('Mi-9')?'Mi-9':V.genes.includes('Mi-1')?'Mi-1':null;
+ const share=miEggShare(soilC,gene,C.tom.hot);
+ const w=fusResult(V.genes,C.tom.race);
+ C.tom.lifted={share,soilC,wilt:!w.resistant};bwSave();drawBwInv();
+ hhCard(hhT('Lifted a plant','拔起一株看'),hhL(miSay(soilC,gene,C.tom.hot))+' '+hhL(w),true)}
+function hhTomGraft(){const C=hhCr(),now=hhGhNow();const rh=now?now.rh:60;
+ const take=graftTake(rh,C.tom.graftDays,now?now.temp:25);
+ C.tom.graftRh=Math.round(rh);bwSave();drawBwInv();
+ hhCard(hhT('Out of the healing chamber','從癒合箱取出'),hhL({
+  en:`At ${Math.round(rh)}% humidity for ${C.tom.graftDays} days, about ${Math.round(take*100)}% of the grafts took. The cut has no roots under it yet, so the chamber has to hold the top up with humidity until the join carries water: ${HEAL.healRhPct}% for ${HEAL.healDays[0]} to ${HEAL.healDays[1]} days, in low light.`,
+  zh:`在 ${Math.round(rh)}% 濕度下放 ${C.tom.graftDays} 天，大約 ${Math.round(take*100)}% 的嫁接苗接活了。切口下面還沒有根，所以癒合箱要靠濕度把上部撐住，直到接合處能輸水為止：${HEAL.healRhPct}%、${HEAL.healDays[0]} 到 ${HEAL.healDays[1]} 天、弱光。`}),true)}
+
+/* -- banana. There is no spray and no resistant variety, so every row here is a way in and what closes it. */
+const BAN_SOURCE={
+ suckers:{en:'Suckers from a neighbour',zh:'跟鄰居拿的吸芽',price:0},
+ certified:{en:'Certified planting material',zh:'檢定過的種苗',price:180},
+ tissue:{en:'Tissue-culture plantlets from your own laboratory',zh:'自己實驗室的組培苗',price:0,needsLab:true}};
+const BAN_STEPS=[
+ ['gate',{en:'One controlled entry point',zh:'單一管制出入口'},90],
+ ['wash',{en:'Vehicle wash-down bay',zh:'車輛清洗區'},260],
+ ['brush',{en:'Brushes and water before the footbath',zh:'入浴前的刷子和水'},40],
+ ['bath',{en:'Footbath, quaternary ammonium',zh:'四級銨消毒踏墊'},70],
+ ['tools',{en:'Tools cleaned between blocks',zh:'工具在區塊之間清洗'},50]];
+function hhBanPlant(){const C=hhCr(),S=BAN_SOURCE[C.ban.source];
+ if(S.needsLab&&!(HH.cult||[]).some(c=>c.stage==='hard')){bwNote(hhT('No hardened plantlets in the laboratory yet.','實驗室裡還沒有馴化完成的組培苗。'));return}
+ if(S.price>(BWS.money|0)){bwNote(hhT('Not enough for that planting material.','錢不夠買這批種苗。'));return}
+ if(S.price)hhLedger({en:'Banana planting material',zh:'香蕉種苗'},S.price);
+ C.ban.n+=20;bwSave();drawBwInv();bwNote(hhT('Twenty mats planted.','種了二十叢。'))}
+function hhBanStep(k,cost){const C=hhCr();if(C.ban[k])return;
+ if(cost>(BWS.money|0)){bwNote(hhT('Not enough for that.','錢不夠。'));return}
+ hhLedger({en:'Banana biosecurity',zh:'香蕉防疫措施'},cost);C.ban[k]=true;bwSave();drawBwInv()}
+function hhBanSeason(){const C=hhCr();if(!C.ban.n){bwNote(hhT('Nothing planted.','還沒有種。'));return}
+ const p=tr4Entry({material:C.ban.source,vehicleWash:C.ban.wash,footbath:C.ban.bath,brushed:C.ban.brush,
+  toolsCleaned:C.ban.tools,oneEntryPoint:C.ban.gate});
+ C.ban.season++;
+ if(Math.random()<p){const d=tr4Destroy(2.5),gone=Math.min(C.ban.n,d.plants);
+  C.ban.n-=gone;C.ban.lost+=gone;C.ban.hit++;bwSave();drawBwInv();
+  hhCard(hhT('One plant went down with it','有一株倒了'),hhL({
+   en:`A mat yellowed and split at the base, and the cut pseudostem showed the ring of brown. ${d.en} That is ${gone} mats gone, and the ground stays out of banana.`,
+   zh:`一叢葉片黃化、基部開裂，切開假莖看到褐色的環。${d.zh}這次損失 ${gone} 叢，而且那塊地不能再種香蕉。`}),true)}
+ else{bwSave();drawBwInv();hhCard(hhT('Season over, nothing came in','一季過去，沒有進來'),hhL({
+  en:`The risk this season was about ${Math.round(p*100)}%. Nothing came in, which is not the same as being safe: the risk runs again next season, and the only numbers you can change are on this page.`,
+  zh:`這一季的風險大約 ${Math.round(p*100)}%。沒有進來，但這不等於安全：下一季風險還會再算一次，而你能改的數字都在這一頁上。`}),true)}}
+
+/* -- the three sections. Each is called from the tab it belongs in, and each builds into its own box, because a
+   helper that appends to the outer box puts its rows outside the fold. */
+function hhSelRow(box,mk,label,opts,val,fn){const r=mk('div','bwiRec');r.style.gridTemplateColumns='auto 1fr';
+ const s=mk('select',null);for(const [v,t] of opts){const o=mk('option',null,t);o.value=String(v);if(String(val)===String(v))o.selected=true;s.append(o)}
+ s.onchange=()=>{fn(s.value);bwSave();drawBwInv()};r.append(mk('b',null,label),s);box.append(r)}
+
+function hhMaizeSection(outer,mk,T,near){const C=hhCr(),F=hhFld();
+ hhSection(outer,mk,'mz',T('Maize: two kinds of resistance on one leaf','玉米：同一片葉子上的兩種抗病'),
+  hhL(MZ_HYBRIDS[C.mz.hybrid])+' · '+T('race ','小種 ')+C.mz.race,box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  p(T('Maize is the one crop here where you can see gene-for-gene resistance and partial resistance side by side. A matching Ht gene gives a small yellow fleck that makes no spores. Partial resistance gives fewer and smaller lesions that still sporulate. Neither is better; they fail differently.','玉米是這裡唯一能同時看到「基因對基因」抗病和部分抗病的作物。對得上的 Ht 基因會長出不產孢的小黃斑；部分抗病則是病斑變少變小，但還是會產孢。兩者沒有優劣，只是失效的方式不同。'),'bwiGuide');
+  hhSelRow(box,mk,T('Hybrid planted','種下的雜交種'),Object.entries(MZ_HYBRIDS).map(([k,v])=>[k,hhL(v)+(v.price?' · $'+v.price:'')]),C.mz.hybrid,v=>{C.mz.hybrid=v});
+  hhSelRow(box,mk,T('Race in the area','這一帶的小種'),Object.keys(NCLB_RACES).map(k=>[k,hhL(NCLB_RACES[k])]),C.mz.race,v=>{C.mz.race=v});
+  hhSelRow(box,mk,T('Hours above 90% humidity this spell','這波天氣超過 90% 濕度的時數'),[[0,'0'],[12,'12'],[24,'24'],[48,'48'],[72,'72']],C.mz.humid,v=>{C.mz.humid=+v});
+  hhRow(box,mk,T('Walk the field and read the lesions','下田看病斑'),
+   C.mz.walked?hhL(C.mz.walked.les)+' '+T('· yield lost ','· 損失產量 ')+Math.round(C.mz.walked.loss*100)+'%':T('nothing read yet','還沒有看過'),
+   [[T('Walk it','走一趟'),near,()=>hhMzWalk()]]);
+  const gls=glsRisk({residue:F.residue,maizeLastYear:F.crop==='maize',humidHours:C.mz.humid,tempC:28,yearsOut:F.crop==='maize'?0:1});
+  hhRow(box,mk,T('Gray leaf spot risk from your own residue','從你自己的殘體算出的灰斑病風險'),
+   Math.round(F.residue*100)+T('% residue left','% 殘體覆蓋')+' · '+T('risk ','風險 ')+Math.round(gls*100)+'%'+(F.crop==='maize'?'':T(' (last year was not maize)',' （去年不是玉米）')),[]);
+  hhSelRow(box,mk,T('Seed field: plants left shedding pollen','採種田：漏拔、仍在散粉的株數比例'),[[0,'0%'],[0.3,'0.3%'],[0.5,'0.5%'],[1,'1%'],[3,'3%']],C.mz.missed,v=>{C.mz.missed=+v});
+  hhRow(box,mk,T('Grade the seed lot','檢定這批種子'),hhL(seedLot(C.mz.missed)),[[T('Grade it','檢定'),true,()=>hhMzSeed()]]);
+  hhExplain(box,mk,T('Why the two resistances fail differently','為什麼兩種抗病失效的方式不同'),[
+   T('A matching Ht gene is a lock with one key. It stops the race that has no key for it dead: the fungus gets in, the plant recognises it, the cells around the entry die, and what is left is a yellow fleck that never makes a spore. But a race that carries the key walks straight through, and when it arrives the hybrid is as open as one with no gene at all. That is what happened to Ht1 across the maize belt.','對得上的 Ht 基因是一把一對一的鎖。遇到沒有鑰匙的小種就完全擋下來：病菌進來，植株認出它，入侵點周圍的細胞死掉，剩下的只是一個永遠不會產孢的黃斑。但帶著鑰匙的小種直接走過去，它一來，這個雜交種就和完全沒有基因的一樣門戶洞開。Ht1 在玉米帶發生的就是這件事。'),
+   T('Partial resistance has no lock. It makes the plant a worse place to live: fewer lesions take, they stay smaller, they make fewer spores, and the epidemic doubles more slowly. It never looks clean, so it is harder to sell and harder to select for, and that is also why it does not break: there is no single key to find.','部分抗病沒有鎖。它只是讓植株變成比較難住的地方：成功的病斑比較少、比較小、產孢比較少，流行擴張得比較慢。它從來不會看起來乾淨，所以比較難賣、也比較難選拔；而這也正是它不會被打破的原因：根本沒有一把鑰匙可以找。'),
+   T('Purdue Extension puts northern corn leaf blight at up to 30% of the yield when lesions are there before or at tasseling, and Ohio State at 30 to 50% in a wet year; from about six weeks after silking it costs almost nothing. Infection wants 64 to 81 F and 6 to 18 hours of water on the leaf, and new spores follow in 7 to 12 days.','普渡大學推廣部指出，在抽雄之前或當時就出現病斑時，北方葉枯病最多可拿走 30% 的產量；俄亥俄州立大學則說潮濕的年份是 30 到 50%。而從吐絲後約六週起，它幾乎不造成損失。感染需要 64 到 81 華氏度、葉面上 6 到 18 小時的水，之後 7 到 12 天長出新的一批孢子。'),
+   T('Gray leaf spot is the other half of the lesson, and it is not about genes at all. Its fungus has one host, maize, and it lives on last year\'s maize residue, abundantly through the first and second winters. So the tillage pass you chose above is the decision: plough the residue under and you take the inoculum with it, leave it on the surface and it is still there in spring. Purdue BP-56 asks for 90% humidity for 12 hours or more over 2 or 3 days at 75 to 95 F, and advises one year out of maize, two where the ground is not ploughed.','灰斑病是這一課的另一半，而它和基因完全無關。它的病菌只有玉米一個寄主，靠去年的玉米殘體過冬，而且在第一和第二個冬天都存活良好。所以上面整地那一段裡你選的那一趟作業，就是這裡的決定：把殘體翻埋，接種源跟著進土；留在地表，春天它就還在。普渡 BP-56 要求 75 到 95 華氏度下、90% 濕度維持 12 小時以上、連續兩三天；並建議輪作離開玉米一年，不翻耕的田則是兩年。'),
+   T('And the seed itself is a lesson. A hybrid is made by planting two inbred lines in alternating rows and pulling the tassels off the seed parent before it sheds, so every seed it sets is a cross. Miss some tassels and those plants pollinate themselves, and the bag gets selfed inbred seed that grows into small weak plants in a uniform field. The certified class allows at most 0.5% of other varieties, and the California standards ask for 660 feet of isolation from maize of the same type, 1,320 from a different one, and four field inspections.','種子本身也是一課。雜交種的做法是把兩個自交系隔行種，在種子親本散粉前把它的雄穗拔掉，它結的每一粒種子就都是雜交種。漏拔幾株，那些植株就自花授粉，袋子裡就混進自交種子，長出來是整齊田裡的小而弱的植株。檢定種最多容許 0.5% 的異品種，加州的標準要求與同類型玉米隔離 660 英尺、與不同類型隔離 1,320 英尺，並做四次田間檢查。')]);})}
+
+function hhTomatoSection(outer,mk,T,near){const C=hhCr(),now=hhGh().up?hhGhNow():null;
+ hhSection(outer,mk,'tom',T('Tomato: a resistance gene you can break with the thermostat','番茄：用溫控就能打破的抗病基因'),
+  C.tom.n?C.tom.n+T(' plants',' 株')+' · '+hhL(TOM_VARS[C.tom.variety]):T('none planted','還沒有種'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  if(!hhGh().up){p(T('Put the greenhouse up first: this is a glasshouse crop here, and the point of it is that the temperature is yours to set.','先把溫室搭起來：在這裡番茄是溫室作物，而它的重點就是溫度掌握在你手上。'));return}
+  p(T('Mi-1 is the gene that carries tomato against root-knot nematode, and it stops working above 28 C in the soil. Your heat setting decides whether it holds.','Mi-1 是讓番茄抵抗根瘤線蟲的基因，土溫超過 28 度它就失效。你設定的加溫溫度，決定它守不守得住。'),'bwiGuide');
+  if(now)p(T('House now: ','現在的溫室：')+Math.round(now.temp)+'°C · '+Math.round(now.rh)+'% RH · '+T('hours above 28 C so far: ','到目前超過 28 度的時數：')+C.tom.hot,'bwiGuide');
+  hhSelRow(box,mk,T('Variety','品種'),Object.entries(TOM_VARS).map(([k,v])=>[k,hhL(v)+(v.price?' · $'+v.price:'')]),C.tom.variety,v=>{C.tom.variety=v});
+  hhRow(box,mk,T('Plant twelve','種十二株'),C.tom.n?C.tom.n+T(' growing',' 株生長中'):T('the bench is empty','苗床是空的'),
+   [[T('Plant','種下'),near,()=>hhTomPlant()]]);
+  hhSelRow(box,mk,T('Wilt race in the house soil','溫室土裡的萎凋病小種'),[[1,T('race 1','race 1')],[2,T('race 2','race 2')],[3,T('race 3','race 3')]],C.tom.race,v=>{C.tom.race=+v});
+  hhRow(box,mk,T('Lift a plant and look at the roots','拔一株看根'),
+   C.tom.lifted?T('egg masses ','卵塊 ')+Math.round(C.tom.lifted.share*100)+T('% of a susceptible plant','% （相對於感病品種）')+(C.tom.lifted.wilt?T(' · wilting',' · 萎凋'):''):T('nothing lifted yet','還沒有拔過'),
+   [[T('Lift one','拔一株'),near&&C.tom.n>0,()=>hhTomLift()]]);
+  hhSelRow(box,mk,T('Days in the healing chamber','癒合箱天數'),[[3,'3'],[5,'5'],[6,'6'],[7,'7'],[9,'9']],C.tom.graftDays,v=>{C.tom.graftDays=+v});
+  hhRow(box,mk,T('Graft a bench of plants','接一批苗'),T('the chamber uses the house humidity, so the misting and the vents decide this','癒合箱用的是溫室本身的濕度，所以噴霧和通風決定這件事'),
+   [[T('Take them out','取出'),near,()=>hhTomGraft()]]);
+  hhExplain(box,mk,T('A gene with a temperature on it','有溫度上限的抗病基因'),[
+   T('Mi-1.2 came into cultivated tomato from a wild relative in the 1940s and still carries most of the world\'s fresh tomato against the root-knot nematodes. It has one well-known limit: above about 28 C in the soil it stops working. The paper that mapped a heat-stable gene beside it held plants at 25 and at 32 C: the resistant hybrid carried 0.6 to 3.5 egg masses a plant at 25 and 57 to 89 at 32, about half what the susceptible control carried, while a line with the heat-stable gene stayed at 1 to 3 and 5 to 8.','Mi-1.2 是 1940 年代從野生近緣種帶進栽培番茄的，到今天仍然撐著全世界大部分鮮食番茄對根瘤線蟲的抵抗力。它有一個很有名的限制：土溫超過約 28 度就失效。那篇在它旁邊定位出耐熱基因的論文，把植株分別放在 25 度和 32 度：抗病雜交種在 25 度每株 0.6 到 3.5 個卵塊，在 32 度是 57 到 89，大約是感病對照的一半；而帶耐熱基因的品系在兩個溫度下分別只有 1 到 3 和 5 到 8。'),
+   T('The breakdown was shown at 32 C held for 48 hours or more, and nothing between 25 and 32 was tested, so the slope the game draws between them is its own. What matters for you is the shape: this is not a gene that wears out because the pathogen changed. It is a gene that is switched off by the weather, and switched back on when the house cools.','失效是在 32 度持續 48 小時以上的條件下顯示的，25 到 32 度之間並沒有測，所以遊戲在兩點之間畫的那條斜線是自己的。對你來說重要的是它的形狀：這不是因為病原改變而失效的基因，而是被天氣關掉、等溫室降下來又會打開的基因。'),
+   T('Fusarium wilt is the opposite kind of failure, the ordinary one. Race 1 is stopped by the I gene, race 2 by I-2, race 3 by I-3, and a variety that holds one race can wilt to the next, so the race has to be identified before a variety is chosen. The chlamydospores sit in the soil for years, up to a decade, which is why rotation is 3 to 5 years and why growers in badly infested ground graft instead.','萎凋病則是另一種、也是比較常見的失效方式。race 1 由 I 基因擋，race 2 由 I-2，race 3 由 I-3，而能擋住一個小種的品種對下一個可能照樣萎凋，所以選品種之前要先鑑定小種。厚膜孢子會在土裡待上好幾年，最長可達十年，所以輪作是 3 到 5 年，也因此發病嚴重的田區農民改用嫁接。'),
+   T('A graft is not breeding and nothing is inherited: the root is one plant and the top is another, joined at a cut, so the graft has to be made again for every plant. What it buys is a division of labour. The rootstock answers what lives in the soil, and the top still decides the fruit and whatever arrives on the leaves. The join is made in a chamber at about 95% humidity, in low light, for 5 to 7 days, because the cut has no roots under it yet and the top will wilt without the moisture around it.','嫁接不是育種，也沒有任何東西會遺傳：根是一株、上部是另一株，接在一個切口上，所以每一株都要重新接一次。它換來的是分工。砧木負責土裡的病，上部仍然決定果實和葉子上遇到的一切。接合在大約 95% 濕度、弱光的癒合箱裡進行 5 到 7 天，因為切口下面還沒有根，周圍沒有足夠濕度的話上部就會萎凋。')]);})}
+
+function hhBananaSection(outer,mk,T,near){const C=hhCr();
+ const p0=tr4Entry({material:C.ban.source,vehicleWash:C.ban.wash,footbath:C.ban.bath,brushed:C.ban.brush,toolsCleaned:C.ban.tools,oneEntryPoint:C.ban.gate});
+ hhSection(outer,mk,'ban',T('Banana: nothing to spray, nothing resistant to plant','香蕉：沒有藥可噴，也沒有抗病品種可種'),
+  C.ban.n+T(' mats',' 叢')+' · '+T('risk this season ','本季風險 ')+Math.round(p0*100)+'%',box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  p(T('Every Cavendish banana in world trade is one clone. There is no seed to breed from, no resistant variety to plant, and no fungicide that works on the soil. The whole of the work is keeping tropical race 4 off the place, so what you see below is not control; it is exclusion.','世界貿易裡的每一根 Cavendish 香蕉都是同一個無性系。沒有種子可以育種、沒有抗病品種可種，也沒有對土壤有效的殺菌劑。全部的工作就是不讓熱帶第四小種進來，所以下面這些不是防治，是阻絕。'),'bwiGuide');
+  hhSelRow(box,mk,T('Planting material','種苗來源'),Object.entries(BAN_SOURCE).map(([k,v])=>[k,hhL(v)+(v.price?' · $'+v.price:'')]),C.ban.source,v=>{C.ban.source=v});
+  hhRow(box,mk,T('Plant twenty mats','種二十叢'),C.ban.n+T(' standing',' 叢在田裡')+(C.ban.lost?' · '+T('lost so far ','已損失 ')+C.ban.lost:''),
+   [[T('Plant','種下'),near,()=>hhBanPlant()]]);
+  for(const [k,label,cost] of BAN_STEPS)hhRow(box,mk,hhL(label),C.ban[k]?T('in place','已設置'):'$'+cost,
+   [[C.ban[k]?T('in place','已設置'):T('Set it up · $','設置 · $')+cost,near&&!C.ban[k],()=>hhBanStep(k,cost)]]);
+  hhRow(box,mk,T('Run a season','過一季'),T('the risk above is rolled once; nothing coming in is not the same as being safe','上面的風險會擲一次；沒有進來不等於安全'),
+   [[T('Run it','過一季'),near&&C.ban.n>0,()=>hhBanSeason()]]);
+  if(C.ban.season)p(T('Seasons run: ','已經過的季數：')+C.ban.season+(C.ban.hit?' · '+T('outbreaks ','爆發次數 ')+C.ban.hit:' · '+T('clean so far','目前都乾淨')),'bwiGuide');
+  hhExplain(box,mk,T('Why exclusion is the whole answer','為什麼答案全在阻絕'),[
+   T('Fusarium oxysporum f. sp. cubense tropical race 4 goes down a banana plant\'s water vessels and blocks them. The leaves yellow and collapse round the pseudostem like a skirt, the base splits, and a cut stem shows a ring of brown. The plant dies, and so does every plant of that clone that meets it, because they are the same plant.','香蕉鐮孢菌熱帶第四小種沿著香蕉的導管往上、把它們塞住。葉片黃化、像裙子一樣垂在假莖周圍，基部開裂，切開莖可以看到一圈褐色。這株會死，而這個無性系碰到它的每一株也都會死，因為牠們就是同一株。'),
+   T('FAO\'s guidance says plainly that eradication from the soil is not technically feasible: the chlamydospores stay there. So the measures are all about movement, because the fungus mostly moves the way people do. Infected planting material is the biggest way in, then soil on vehicles and machinery, then boots and tools; run-off and weevils do the rest, and those are not yours to close.','聯合國糧農組織的指引明講：要把它從土裡根除，技術上做不到——厚膜孢子會留在那裡。所以所有措施講的都是移動，因為這個病菌主要是跟著人移動。帶病的種苗是最大的入口，其次是車輛和機具上的土，再來是鞋子和工具；逕流和象鼻蟲負責剩下的，而那些不是你關得掉的。'),
+   T('Two details are worth having. A footbath over muddy boots does very little, because soil stops the disinfectant working; the brush and the water come first, and then the bath. And spray grids and dips do not clean a dirty vehicle, so heavily soiled machinery needs a wash-down bay. Twelve per cent DDAC at its label rate of 1,200 ppm is commonly used, and a study of 32 products found quaternary ammonium at 10% the most effective of them.','有兩個細節值得記住。踏在泥濘鞋底上的消毒墊作用很小，因為土會讓消毒劑失效；要先刷、先沖水，再踏消毒墊。另外，噴霧架和浸泡槽洗不乾淨髒車，所以沾滿泥的機具需要一個清洗區。常用的是 12% DDAC 以標示濃度 1,200 ppm 使用；一項比較 32 種產品的研究則發現 10% 的四級銨最有效。'),
+   T('When it does arrive, the plant is destroyed and so are the plants around it: OIRSA\'s contingency plan takes out about 7.5 m round the infected one, with the real size judged case by case, and the ground is fenced off rather than replanted. That is the cost of a crop that is one clone, and it is the argument for the laboratory you built: tissue-culture plantlets are named one of the most promising prevention measures there is, because they are the one source of planting material that carries nothing with it.','真的進來之後，病株要銷毀，周圍的植株也一起：OIRSA 的應變計畫是把感染株周圍約 7.5 公尺內清除，實際範圍視情況判斷，然後把那塊地圍起來，不再補種。這就是「整個作物只有一個無性系」的代價，也正是你蓋那間實驗室的理由：組培苗被指為最有希望的預防措施之一，因為它是唯一不會夾帶任何東西進來的種苗來源。')]);})}
 /* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
    The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
 function mIcon(name,size=30,col='#ffd98a'){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');
@@ -7066,13 +7246,13 @@ function hhSave(){return {v:2,inf:[...HH.inf].map(([k,v])=>[k,v.d,v.ph,v.t,v.scl
  geno:[...HH.geno].map(([k,g])=>[k,g.g,g.crop,g.gen,g.line,+g.env.toFixed(2)]),tags:[...HH.tags],crossed:[...HH.crossed].map(([k,c])=>[k,c.g,c.from]),pollen:HH.pollen,
  spray:HH.spray.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until,s.product||'multisite']),cover:HH.cover.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),seen:[...HH.seen],koch:HH.koch,ided:[...HH.ided],
  exam:HH.exam,foundSick:HH.foundSick,used:[...HH.used],lines:HH.lines,bst:HH.bst,ranks:[...HH.ranks],st:HH.st,clock:HH.clock,dirty:HH.dirty,
- product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz,lab:HH.lab,media:HH.media,cult:HH.cult,cultN:HH.cultN,gh:HH.gh,farm:HH.farm}}
+ product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz,lab:HH.lab,media:HH.media,cult:HH.cult,cultN:HH.cultN,gh:HH.gh,farm:HH.farm,cr:HH.cr}}
 function hhLoad(sv){const d=sv&&sv.hh;Object.assign(HH,hhFresh());
  if(d&&d.v===2){for(const [k,dd,ph,t,scl] of d.inf||[])HH.inf.set(k,{d:dd,ph,t,scl});for(const [k,t] of d.apo||[])HH.apo.set(k,t);for(const [k,t] of d.bio||[])HH.bio.set(k,t);
   for(const [k,g,crop,gen,line,env] of d.geno||[])HH.geno.set(k,{g,crop,gen,line,env});HH.tags=new Set(d.tags||[]);for(const [k,g,from] of d.crossed||[])HH.crossed.set(k,{g,from});HH.pollen=d.pollen||null;
   HH.spray=(d.spray||[]).map(([x,z,u,prod])=>({x,z,until:u,product:prod||'multisite'}));HH.cover=(d.cover||[]).map(([x,z,u])=>({x,z,until:u}));HH.seen=new Set(d.seen||[]);HH.koch=d.koch||{};HH.ided=new Set(d.ided||[]);
   HH.exam=d.exam|0;HH.foundSick=!!d.foundSick;HH.used=new Set(d.used||[]);HH.lines=d.lines||[];HH.lines.forEach(hhRegLine);Object.assign(HH.bst,d.bst||{});HH.ranks=new Set(d.ranks||[]);
-  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};HH.lab=d.lab||{};HH.media=d.media||{};HH.cult=d.cult||[];HH.cultN=d.cultN|0;HH.gh=d.gh||null;HH.farm=d.farm||null;
+  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};HH.lab=d.lab||{};HH.media=d.media||{};HH.cult=d.cult||[];HH.cultN=d.cultN|0;HH.gh=d.gh||null;HH.farm=d.farm||null;HH.cr=d.cr&&typeof d.cr==='object'?d.cr:null;
   Object.assign(HH.st,d.st||{});HH.clock=d.clock|0;HH.dirty=d.dirty|0;return}
  if(d)return;   // a world saved by an older version: keep it as it is
  hhLesson();

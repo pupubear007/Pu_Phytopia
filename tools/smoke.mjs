@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources,hhCr,hhMzWalk,hhTomPlant,hhTomLift,hhTomGraft,hhBanSeason,hhBanPlant};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js','crops.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -247,5 +247,36 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
  console.log('owned:',Object.keys(T.hhFld().own).join(',')||'nothing','· money left $'+T.BWS.money);
  console.log('the ledger:',T.hhFld().ledger.map(r=>r.what.en+' $'+Math.abs(r.amount)).join(' · '));
  T.INV.tab='farm';T.drawBwInv();}
+// -- the three new crops: maize in the field, tomato in the greenhouse, banana in the laboratory
+{const C=T.hhCr();T.BWS.money=20000;
+ // maize: the same race against four hybrids
+ C.mz.race=1;
+ for(const h of ['sus','ht1','ht23','part']){C.mz.hybrid=h;T.hhMzWalk();const w=T.hhCr().mz.walked;
+  console.log('maize '+h+' against race 1:',w.les.type,'· spores',w.les.spores.toFixed(2),'· yield lost',Math.round(w.loss*100)+'%');}
+ // the residue the player left decides the other disease
+ C.mz.humid=24;T.hhFld().crop='maize';T.hhFld().residue=1;T.hhMzWalk();const g1=T.hhCr().mz.walked.gls;
+ T.hhFld().residue=.05;T.hhMzWalk();const g2=T.hhCr().mz.walked.gls;
+ console.log('gray leaf spot risk: full residue',g1,'· after a moldboard plough',g2);
+ const CR=await import(path.join(work,'crops.js'));
+ console.log('seed lot:',[0.3,1,3].map(m=>m+'% missed -> '+CR.seedLot(m).selfedPct+'% selfed, '+(CR.seedLot(m).certified?'certified':'fails')).join(' · '));
+ T.INV.tab='farm';T.drawBwInv();
+ // tomato: the same variety, two thermostats
+ if(T.hhGh().up){C.tom.variety='mi1';T.hhTomPlant();
+  C.tom.hot=0;T.hhTomLift();const cool=T.hhCr().tom.lifted;
+  C.tom.hot=96;T.hhGh().set.heat=32;T.hhTomLift();const hot=T.hhCr().tom.lifted;
+  console.log('tomato with Mi-1: egg masses at',cool.soilC+'C',Math.round(cool.share*100)+'% · at',hot.soilC+'C',Math.round(hot.share*100)+'%');
+  C.tom.race=3;C.tom.variety='mi1';T.hhTomLift();const w1=T.hhCr().tom.lifted.wilt;
+  C.tom.variety='graft';T.hhTomLift();const w2=T.hhCr().tom.lifted.wilt;
+  console.log('wilt race 3: on the Mi-1 variety',w1?'wilts':'holds','· grafted on an I-3 rootstock',w2?'wilts':'holds');
+  T.INV.tab='gh';T.drawBwInv();}
+ // banana: twenty seasons each way
+ const run=(setup)=>{const c=T.hhCr();Object.assign(c.ban,{n:0,lost:0,hit:0,season:0},setup);c.ban.n=400;
+  for(let i=0;i<20;i++)T.hhBanSeason();return T.hhCr().ban.hit};
+ const CR2=await import(path.join(work,'crops.js'));
+ const bad=run({source:'suckers',wash:false,bath:false,brush:false,tools:false,gate:false});
+ const good=run({source:'tissue',wash:true,bath:true,brush:true,tools:true,gate:true});
+ console.log('banana over 20 seasons: suckers and no measures, outbreaks',bad,'· tissue-culture plantlets and every measure,',good);
+ console.log('each outbreak takes out',CR2.tr4Destroy(2.5).plants,'mats and',CR2.tr4Destroy(2.5).areaM2,'square metres of ground');
+ T.INV.tab='lab';T.drawBwInv();}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');
