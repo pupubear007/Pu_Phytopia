@@ -9,7 +9,7 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ "${NO_CHECK:-0}" != "1" ]] && command -v node >/dev/null 2>&1; then
   for f in "$ROOT"/src/*.js; do
-    node --check "$f" || { echo "The code check failed in $f (see above). Fix it, or run with NO_CHECK=1." >&2; exit 1; }
+    node --input-type=module --check < "$f" || { echo "The code check failed in $f (see above). Fix it, or run with NO_CHECK=1." >&2; exit 1; }
   done
   echo "code check: ok"
 fi

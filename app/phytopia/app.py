@@ -48,6 +48,11 @@ def browser_url(state: server.State) -> str:
 def serve_forever(state: server.State, open_browser: bool = False) -> int:
     url = browser_url(state)
     print(f"Phytopia:  {url}")
+    lan = getattr(state, "lan_url", None)
+    if lan:
+        print(f"On this network:  {lan}")
+        print("    Open that on the iPad's Safari, on the same Wi-Fi, then Share > Add to Home Screen to")
+        print("    play it full screen. Anyone on this network can open it, so stop the server when you are done.")
     print("Ctrl+C to stop.", flush=True)
     if open_browser:
         webbrowser.open(url)
