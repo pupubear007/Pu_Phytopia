@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -171,5 +171,36 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
  let after=0;for(let t=0;t<40;t++){T.HH.oak={'300,40,300':{day:0,how:'wound',leaf:0}};T.hhOakDay();if(T.HH.oak['306,40,300'])after++}
  console.log('with a trench dug between them:',after,'(expected 0)','trench reads as cut:',T.hhTrenched(300,40,300,306,40,300));
  T.HH.oak={}}
+// -- the tissue culture laboratory, driven through its own actions
+{T.INV.mode='creative';T.HH.lab={};T.HH.media={};T.HH.cult=[];T.HH.cultN=0;
+ for(let k=0;k<16;k++)T.INV.s[T.INV.s.length-1-k]=null;   // the run has filled the pack; free some slots
+ for(const k of ['autoclave','stillbox','hood','cshelf','dscope'])T.invAdd(k,1);
+ for(const k of ['agar','salts','sugar','auxin','cytok','bleachb','bottle'])T.invAdd(k,8);
+ T.invAdd('potato_bl',4);
+ const atBench=T.HH.lab;void atBench;
+ T.hhLabMedium('shoot');console.log('medium with no autoclave:',JSON.stringify(T.HH.media),'(expected none)');
+ for(const k of ['autoclave','stillbox','hood','cshelf','dscope'])T.hhLabInstall(k);
+ console.log('lab built:',Object.keys(T.HH.lab).join(','));
+ T.hhLabMedium('shoot');T.hhLabMedium('root');console.log('medium poured:',JSON.stringify(T.HH.media));
+ T.hhLabStart('potato_bl','bleach',10,'shoot');
+ console.log('cultures after one start:',T.HH.cult.length,T.HH.cult[0]?('clean='+!T.HH.cult[0].dirty+' kind='+T.HH.cult[0].kind):'(the explant browned or was lost)');
+ // a hundred starts: how many come through the dip, at 10 minutes and at 60
+ let ok10=0,ok60=0;for(let i=0;i<100;i++){T.HH.cult=[];T.HH.media.shoot=5;T.invAdd('potato_bl',1);T.invAdd('bleachb',1);T.hhLabStart('potato_bl','bleach',10,'shoot');if(T.HH.cult[0]&&!T.HH.cult[0].dirty)ok10++;
+  T.HH.cult=[];T.invAdd('potato_bl',1);T.invAdd('bleachb',1);T.hhLabStart('potato_bl','bleach',60,'shoot');if(T.HH.cult[0]&&!T.HH.cult[0].dirty)ok60++}
+ console.log('clean cultures of 100: 10 minutes in bleach',ok10,'· 60 minutes',ok60,'(the long dip should win far fewer)');
+ // meristem: clean plants out of a diseased tuber
+ let grew=0,clean=0;for(let i=0;i<100;i++){T.HH.cult=[];T.HH.media.shoot=5;T.invAdd('potato_bl',1);T.hhLabMeristem('potato_bl',0.4,false);
+  if(T.HH.cult[0]){grew++;if(!T.HH.cult[0].virus)clean++}}
+ console.log('meristem 0.4 mm, 100 tries: grew',grew,'of those clean',clean);
+ let grewH=0,cleanH=0;for(let i=0;i<100;i++){T.HH.cult=[];T.HH.media.shoot=5;T.invAdd('potato_bl',1);T.hhLabMeristem('potato_bl',0.8,true);
+  if(T.HH.cult[0]){grewH++;if(!T.HH.cult[0].virus)cleanH++}}
+ console.log('meristem 0.8 mm with heat, 100 tries: grew',grewH,'of those clean',cleanH);
+ // one culture through to plants in the pack
+ T.HH.cult=[];T.HH.media={shoot:20,root:20};T.invAdd('potato_bl',1);T.hhLabStart('potato_bl','bleach',10,'shoot');
+ const j=T.HH.cult[0];if(j){j.dirty=false;for(let i=0;i<3;i++)T.hhLabSub(j);const sh=j.shoots;T.hhLabRoot(j);j.dirty=false;
+  const before=T.invCount('potato_cert');T.hhLabHarden(j,14);
+  console.log('three subcultures gave',sh,'shoots; after hardening off, certified tubers in the pack',before,'->',T.invCount('potato_cert'))}
+ for(const tab of ['lab','manual']){T.INV.tab=tab;T.drawBwInv()}
+ T.HH.cult=[];}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');

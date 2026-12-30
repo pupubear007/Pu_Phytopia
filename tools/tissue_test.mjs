@@ -13,7 +13,9 @@ for(const [k,S] of Object.entries(STERILANTS)){
  ok(k+': the range is flagged',short.tooShort&&long.tooLong);
 }
 near('bleach at 10 minutes clears most of it',sterilise('bleach',10).clean,.8,.95);
-near('bleach at 10 minutes leaves most of it alive',sterilise('bleach',10).alive,.5,.75);
+near('bleach at 10 minutes leaves most of it alive',sterilise('bleach',10).alive,.7,.85);
+{let best=null;for(let m=0.5;m<=60;m+=.5){const r=sterilise('bleach',m,1);if(!best||r.both>best.v)best={m,v:r.both}}
+ near('the best time in bleach falls inside the published 5 to 30 minutes',best.m,5,30);}
 ok('mercuric chloride clears faster than bleach',sterilise('mercuric',5).clean>sterilise('bleach',5).clean);
 ok('a dirty explant needs longer',sterilise('bleach',10,3).clean<sterilise('bleach',10,1).clean);
 

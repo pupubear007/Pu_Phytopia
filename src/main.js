@@ -12,6 +12,7 @@ import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {pruneOak,graftChance,GRAFT,trenchLine,hazard,scabInfection} from './trees.js';
+import {MEDIUM,STERILANTS,sterilise,hormoneResult,meristem,BENCHES,transferRisk,SUBCULTURE,multiply,harden,rescue} from './tissue.js';
 import {IC as MIC,TABS as MTABS,PAGES as MPAGES,pagesOf as mPagesOf} from './manual.js';
 import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialChance,protection,spreadChance,latentSeconds,LAB_TESTS,labResult,kochSteps,seasonGrade} from './patho.js';
 import {SPRAYS,sprayEfficacy} from './patho.js';
@@ -3417,13 +3418,14 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  if(INV.sel!=null&&INV.s[INV.sel]&&!cr){const sr=scrapOf(INV.s[INV.sel].id);if(sr&&INV.s[INV.sel].n>=sr[2]){const sb=mk('button','bwiBtn',T('Scrap it (half of what it took comes back)','分解（拿回一半材料）'));sb.onclick=()=>bwScrap(INV.sel);left.append(sb)}}
  // right: crafting, or in Creative every block
  const right=mk('div','bwiRight');body.append(right);
- const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['manual','Manual','手冊'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
+ const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['lab','Lab','實驗室'],['manual','Manual','手冊'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
  if(!cr&&INV.tab==='all')INV.tab='craft';if(INV.tab==='trade'&&!(INV.trader&&!INV.trader.dead))INV.tab='craft';if(INV.tab==='furnace'&&!(FURN.cur&&BWP.furnace==='fuel'))INV.tab='craft';if(INV.tab==='chest'&&!CHST.cur)INV.tab='craft';right.append(tabs);
  if(INV.tab==='all'){const g=mk('div','bwiGrid wide');for(const id of [...Object.keys(BDEF).map(Number).filter(b=>b!==BK.WATER&&b!==BK.BEDROCK&&b!==BK.LAVA&&b!==BK.PORTAL&&b!==BK.DOORTOP&&b!==BK.BEDHEAD&&!NETHER_ONLY.has(b)),...Object.keys(BITEM).filter(k=>k!=='staff'&&!NETHER_ONLY.has(k))]){const s=mk('div','bwiSlot');s.append(slotFace({id,n:1,d:FOCUS[id]?FOCUS[id].dur:undefined}));s.title=bwName(id);
    s.onclick=()=>{invAdd(id,stackMax(id));bwHud(true)};g.append(s)}right.append(mk('p','bwiTip',T('Click a block to put a full stack in your pack.','點一下方塊，就會放一整疊進背包。')),g)}
  else if(INV.tab==='trade')drawTradeTab(right,mk,T,zh);
  else if(INV.tab==='brew')drawBrewTab(right,mk,T,zh,cr);
  else if(INV.tab==='clinic')drawClinicTab(right,mk,T,zh,cr);
+ else if(INV.tab==='lab')drawLabTab(right,mk,T,zh,cr);
  else if(INV.tab==='manual')drawManualTab(right,mk,T,zh);
  else if(INV.tab==='breed')drawBreedTab(right,mk,T,zh,cr);
  else if(INV.tab==='career')drawCareerTab(right,mk,T,zh,cr);
@@ -4748,7 +4750,13 @@ const VPROF={
  herbalist:{n:['Herbalist','藥草師'],col:0x4a8a3a,buy:[['herb',10,6],['spores',6,5],['bogslime',4,6]],sell:[['bottle',4,5],[()=>potId('heal',0,0,0),1,24],[()=>potId('night',0,0,0),1,18],[()=>potId('fireres',0,0,0),1,30]]},
  mason:{n:['Mason','石匠'],col:0x8a8a92,buy:[[BK.COBBLE,32,5],[BK.STONE,24,5]],sell:[[BK.STONEBRICK,8,6],[BK.GLASS,4,6],[BK.LAMP,2,9]]},
  smith:{n:['Tool-smith','工具匠'],col:0x8a2a2a,buy:[['iron',4,8],['gold',2,10]],sell:[['f3',1,40],['f4',1,120]]},
- scribe:{n:['Scribe','抄書人'],col:0x6a3a9a,buy:[['soul',4,8],['amber',2,10]],sell:[[BK.SHELF,1,20],['book_mend',1,90]]}};
+ scribe:{n:['Scribe','抄書人'],col:0x6a3a9a,buy:[['soul',4,8],['amber',2,10]],sell:[[BK.SHELF,1,20],['book_mend',1,90]]},
+ // the two the laboratory and the buildings need. Prices are the game's, in the proportion of the old scale.
+ supplier:{n:['Lab supplier','實驗器材商'],col:0x3a8a8a,buy:[['pda',8,6],['strip',4,8]],
+  sell:[['agar',4,16],['salts',4,22],['sugar',8,5],['auxin',2,14],['cytok',2,14],['bleachb',4,6],['bottle',4,5],
+   ['stillbox',1,145],['cshelf',1,310],['dscope',1,455],['autoclave',1,540],['hood',1,1080]]},
+ builder:{n:['Builder','建材商'],col:0x9a7a3a,buy:[[BK.LOG,16,5],[BK.COBBLE,32,4]],
+  sell:[[BK.PLANKS,16,6],[BK.GLASS,8,8],[BK.STONEBRICK,16,7],[BK.LAMP,2,9],[BK.FARMLAND,8,4]]}};
 const VPROF_K=Object.keys(VPROF);
 Object.assign(KIN,{villager:{name:'Villager',hp:60,spd:4.5,dmg:0,r:.5,cH:1.25,blood:0xc04040,eco:'prey',pack:1}});
 
@@ -5927,7 +5935,14 @@ Object.assign(BITEM,{soybean:['Soybeans','黃豆','seed:#e8d48a',64],soy_tol:['T
  pda:['Agar plate','培養皿','potion:#f0dca0',16],strip:['Virus test strip (antibody test)','病毒試紙（抗體檢測）','potion:#ffffff',16],
  spray:['Fungicide spray','殺菌劑噴霧','splash:#7ac8f0',16],cover:['Row cover (fine insect netting)','防蟲網','moss:#f4f4f4',16],
  sanitizer:['Hand and tool sanitizer','手和工具消毒劑','potion:#a8e8ff',16],biocon:['Biocontrol fungus (eats sclerotia)','生物防治真菌（會吃掉菌核）','dust:#8ad86a',16],
- tag:["Breeder's tag","育種標籤",'nug:#f0d040',1],brush:['Pollen brush','授粉刷','dust:#f8e070',1]});
+ tag:["Breeder's tag","育種標籤",'nug:#f0d040',1],brush:['Pollen brush','授粉刷','dust:#f8e070',1],
+ // the tissue culture laboratory: equipment you install at the bench, and what it runs on
+ autoclave:['Autoclave','高壓滅菌釜','nug:#b8bcc4',1],hood:['Laminar flow hood','層流無菌操作台','nug:#d8dce4',1],
+ stillbox:['Still-air box','靜止空氣箱','nug:#c8c0a8',1],cshelf:['Culture shelf with lights','附燈的培養架','nug:#8aa8c8',1],
+ dscope:['Stereo microscope','解剖顯微鏡','nug:#6a7a8a',1],
+ agar:['Agar powder','洋菜粉','dust:#f0e8d0',16],salts:['MS salt mixture','MS 鹽類','dust:#e8f0f8',16],sugar:['Sugar','糖','dust:#ffffff',16],
+ auxin:['Auxin (NAA)','生長素（NAA）','potion:#d8c070',16],cytok:['Cytokinin (BAP)','細胞分裂素（BAP）','potion:#a8d8f0',16],
+ bleachb:['Bleach for sterilising','消毒用漂白水','potion:#eaf8ff',16]});
 COMPV.soybean=.65;
 RECIPES.push(['table',238,1,[[BK.PLANKS,4],['bottle',1]]],['hand','lens',1,[[BK.GLASS,1],['stick',1]]],['hand','tag',1,[[BK.PLANKS,1],['stick',1]]],['hand','brush',1,[['feather',1],['stick',1]]]);
 // tiles 220-234: called from the atlas before this part runs, so it may only use its arguments
@@ -5967,6 +5982,7 @@ function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Ma
  // the sprayer carries one product at a time, and each pathogen counts how often it has met each group: that count
  // is what wears a single-site group out (SPRAYS in patho.js)
  product:'multisite',uses:{},abq:{},open:{},oak:{},haz:{},lastDay:null,
+ lab:{},media:{},cult:[],cultN:0,
  // what the laboratory last reported for each crop's soil, and the true count it does not show you
  soil:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
@@ -6019,6 +6035,15 @@ const hhLineOf=id=>{if(typeof id!=='string')return null;if(id.startsWith('ln'))r
 
 // -- field notes: each one shows once per world (unless the player turned them off) and stays readable in the clinic
 const HH_NOTES={
+ medium:['Four jars of medium','四瓶培養基',
+  'Salts, sugar, agar and the hormones, boiled, poured and autoclaved at 121 degrees Celsius for 15 minutes. From here on everything that touches it has been through a flame or an autoclave, and every time a jar is opened something can get in.',
+  '鹽類、糖、洋菜和荷爾蒙，煮好倒瓶，再用攝氏 121 度滅菌 15 分鐘。從這裡開始，碰到它的每樣東西都要過火或滅菌過，而每開一次瓶就可能有東西進去。'],
+ culture:['A culture started','開始培養了',
+  'Watch it for a week. What grows first tells you whether the dip worked: a clean jar shows a little green at the cut edge, a lost one goes cloudy around the explant or grows a fluff you did not plant.',
+  '看它一個禮拜。先長出來的東西會告訴你消毒成不成功：乾淨的瓶子會在切口邊緣出現一點綠色，失敗的則是培植體周圍變混濁，或長出你沒有種的絨毛。'],
+ meristem:['A meristem culture','分生組織培養',
+  'This is how a clean seed programme starts. One tip, cut small enough that the virus never reached it, grown up in a jar, multiplied, and then grown out in the field under inspection for a few generations. Everything downstream rests on that one plant being clean, which is why it is tested rather than assumed.',
+  '無病毒種苗制度就是這樣開始的。一個生長點，切得夠小、小到病毒還沒到達，在瓶子裡長成植株，繁殖，然後在檢查下田間繁殖幾代。後面所有的東西都建立在那一株是乾淨的，所以那一株要用檢測確認，不能用假設。'],
  oakprune:['Pruned in the safe months','在安全的月份修剪',
   'November to February is when the beetles are not flying and no fungal mats are forming under the bark of last year\'s dead oaks. A wound made now heals before anything can find it. April to July is the opposite: a fresh cut draws sap beetles within hours.',
   '十一月到二月，甲蟲不飛，去年枯死櫟樹的樹皮下也沒有菌墊形成。這時候造成的傷口，會在任何東西找到它之前癒合。四月到七月剛好相反：新鮮的切口幾小時內就會引來露尾蟲。'],
@@ -6071,7 +6096,7 @@ const HH_NOTES={
  marker:['DNA marker test','DNA 標記檢測','A DNA marker sits next to a gene, so testing the DNA tells you which plants carry the gene without waiting for disease. This is marker-assisted selection.','DNA 標記就在基因旁邊，所以檢測 DNA 就知道哪些植株帶這個基因，不用等病害出現。這叫標記輔助選拔。'],
  screen:['Disease screen','抗病篩選','Breeders test lines by growing seedlings with the pathogen in a greenhouse or a disease nursery, then keep only the lines that stay healthy.','育種家在溫室或病圃裡讓幼苗接種病原來測試品系，只留下保持健康的品系。'],
  release:['A new variety','新品種','You released a new variety: true-breeding, resistant and high-yielding. Real varieties take about 8 to 12 years of crossing, selecting and field trials in many places.','你發表了一個新品種：純系、抗病又高產。真實的品種要花大約 8 到 12 年雜交、選拔，再到許多地方做田間試驗。']};
-const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release','nemloss','soil','oakprune','oakwound','oakcut'];
+const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release','nemloss','soil','oakprune','oakwound','oakcut','medium','culture','meristem'];
 function hhCard(title,text,force){if(!force&&BWP.notes==='off')return;let el=$('#hhNote');if(!el){el=document.createElement('div');el.id='hhNote';el.className='hide';document.body.append(el)}
  el.textContent='';const h=document.createElement('h3');h.textContent=title;const p=document.createElement('p');p.textContent=text;const b=document.createElement('button');b.textContent=hhT('Got it','知道了');
  b.onclick=()=>el.classList.add('hide');el.append(h,p,b);el.classList.remove('hide');clearTimeout(HH.cardT);HH.cardT=setTimeout(()=>el.classList.add('hide'),18000)}
@@ -6346,6 +6371,203 @@ function hhOakDay(){const keys=Object.keys(HH.oak);if(!keys.length)return;
  bwSave()}
 function hhOakDrop(x,y,z,step){let n=0;for(let dy=0;dy<12&&n<14;dy++)for(let dx=-3;dx<=3&&n<14;dx++)for(let dz=-3;dz<=3&&n<14;dz++){
  const X=x+dx,Y=y+dy+2,Z=z+dz;if(vget(X,Y,Z)===BK.LEAVES&&Math.random()<.1*step){vset(X,Y,Z,BK.AIR);n++}}}
+/* ---------------- The tissue culture laboratory ----------------
+   Built one piece at a time, and each piece lets you do something you could not do before: an autoclave makes
+   sterile medium, a still-air box or a laminar flow hood lets a jar be opened without losing it, a lighted shelf
+   keeps cultures growing, a stereo microscope lets you cut a meristem you cannot see by eye.
+   The rules are in tissue.js and tested there; this is the part the player touches. */
+const LAB_GEAR=[
+ ['autoclave',{en:'Autoclave',zh:'高壓滅菌釜'},{en:'Sterile medium. Without it, everything you pour is already colonised.',zh:'做得出無菌培養基。沒有它，倒出來的每一瓶都已經長滿東西。'}],
+ ['stillbox',{en:'Still-air box',zh:'靜止空氣箱'},{en:'A box with armholes. It filters nothing and stops the draught, which is most of the battle.',zh:'有手孔的箱子。它不過濾任何東西，只擋住氣流，而大半的問題就出在氣流。'}],
+ ['hood',{en:'Laminar flow hood',zh:'層流無菌操作台'},{en:'Filtered air flows out past your hands, so the room never reaches the work.',zh:'過濾後的空氣從你手邊流出去，室內的東西到不了工作面。'}],
+ ['cshelf',{en:'Culture shelf with lights',zh:'附燈的培養架'},{en:'Somewhere for the jars to stand under light. Cultures on a dark bench stretch and die.',zh:'讓培養瓶站在燈下。放在暗處的培養物會徒長然後死掉。'}],
+ ['dscope',{en:'Stereo microscope',zh:'解剖顯微鏡'},{en:'A meristem is a third of a millimetre across. Without this you are cutting blind.',zh:'一個生長點只有三分之一毫米。沒有它等於閉著眼睛切。'}],
+];
+const LAB_MEDIA={
+ shoot:{en:'Shoot medium (cytokinin)',zh:'增殖培養基（細胞分裂素）',a:0.1,c:2,need:[['cytok',1]]},
+ callus:{en:'Callus medium (both)',zh:'癒傷組織培養基（兩者）',a:1,c:1,need:[['auxin',1],['cytok',1]]},
+ root:{en:'Rooting medium (auxin)',zh:'生根培養基（生長素）',a:2,c:0.1,need:[['auxin',1]]},
+};
+const LAB_BASE=[['bottle',1],['agar',1],['salts',1],['sugar',1]];
+// what a culture can be started from, and what comes out at the end
+const LAB_SRC=[
+ ['potato_bl',{en:'Potatoes from a blighted plant',zh:'晚疫病株收的馬鈴薯'},'potato_cert',true],
+ ['potato_cert',{en:'Certified seed potatoes',zh:'檢定種薯'},'potato_cert',false],
+ ['potato_wild',{en:'Wild potato tubers',zh:'野生馬鈴薯塊莖'},'potato_wild',false],
+ ['beet_seed',{en:'Sugar beet seeds',zh:'甜菜種子'},'beet_seed',false],
+ ['carrot',{en:'Carrot',zh:'胡蘿蔔'},'carrot',false],
+];
+function hhLabSources(){const out=[];
+ for(const [id,n,to,virus] of LAB_SRC)if(invCount(id)>0)out.push({id,n,to,virus});
+ for(const L of HH.lines)if(invCount('ln'+L.n)>0)out.push({id:'ln'+L.n,n:{en:bwName('ln'+L.n),zh:bwName('ln'+L.n)},to:'ln'+L.n,virus:false});
+ return out}
+const hhLabHas=k=>!!(HH.lab&&HH.lab[k]);
+const hhLabBench=()=>hhLabHas('hood')?'hood':hhLabHas('stillbox')?'still':'open';
+function hhLabInstall(k){if(!invCount(k)||!hhAtBench())return;invRemove(k,1);HH.lab=HH.lab||{};HH.lab[k]=true;
+ const G=LAB_GEAR.find(g=>g[0]===k);hhCard(hhL(G[1]),hhL(G[2]),true);HH.used.add('lab');bwSave();drawBwInv()}
+function hhLabMedium(kind){const M=LAB_MEDIA[kind],need=[...LAB_BASE,...M.need];
+ if(!hhAtBench()||!hhHas(need))return;
+ if(!hhLabHas('autoclave')){bwNote(LANG==='zh'?'沒有滅菌釜，倒出來的培養基在你放進培植體之前就已經長滿黴。':'With no autoclave the medium is mouldy before the explant goes in.');return}
+ hhTake(need);HH.media=HH.media||{};HH.media[kind]=(HH.media[kind]|0)+4;   // one batch pours four jars, a game figure
+ hhNote('medium');bwSave();drawBwInv()}
+/* Starting a culture: the dip is the whole thing. dirt is 1 for seed, 2 for a tuber that came out of soil. */
+function hhLabStart(srcId,agent,minutes,kind){const S=hhLabSources().find(x=>x.id===srcId);if(!S||!hhAtBench())return;
+ if(!(HH.media&&HH.media[kind]>0)){bwNote(LANG==='zh'?'沒有這種培養基。':'No jar of that medium.');return}
+ if(!invCount('bleachb')&&agent!=='ethanol'){bwNote(LANG==='zh'?'沒有消毒液了。':'No sterilant left.');return}
+ const dirt=/potato|carrot/.test(srcId)?2:1,R=sterilise(agent,minutes,dirt);
+ invRemove(srcId,1);if(agent!=='ethanol')invRemove('bleachb',1);HH.media[kind]--;
+ const alive=Math.random()<R.alive,clean=Math.random()<R.clean;
+ const H=hormoneResult(LAB_MEDIA[kind].a,LAB_MEDIA[kind].c);
+ if(!alive){hhCard(hhT('The explant browned','培植體褐化了'),hhL({
+   en:'Too long in the sterilant. It cleared everything on the surface and killed the tissue with it: '+R.en+' That is the whole problem of sterile technique in one jar.',
+   zh:'泡太久了。表面的東西是清乾淨了，組織也一起死了：'+R.zh+' 無菌操作的難處就在這一瓶裡。'}),true);bwSave();drawBwInv();return}
+ const j={n:++HH.cultN,src:srcId,to:S.to,kind:H.what,shoots:1,dirty:!clean,virus:!!S.virus,round:0,day:W.days|0};
+ HH.cult.push(j);
+ hhCard(hhT('Culture '+j.n,'培養瓶 '+j.n),hhL({
+  en:(clean?'Clean so far. ':'Contaminated: by the second day the medium around the explant has gone cloudy, and whatever is growing will outrun the plant. ')+R.en+' '+H.en,
+  zh:(clean?'目前乾淨。':'污染了：第二天培植體周圍的培養基就變混濁，長出來的東西會蓋過植物。')+R.zh+' '+H.zh}),true);
+ hhNote('culture');bwSave();drawBwInv()}
+function hhLabSub(j){if(!hhAtBench())return;
+ if(!(HH.media&&HH.media.shoot>0)){bwNote(LANG==='zh'?'沒有增殖培養基。':'No shoot medium.');return}
+ if(j.dirty){bwNote(LANG==='zh'?'這一瓶已經污染，繼代只會把它分成兩瓶污染。':'This jar is contaminated: cutting it up only makes two contaminated jars.');return}
+ HH.media.shoot--;j.round++;
+ const M=multiply(j.shoots,1);j.shoots=M.n;j.kind='shoot';
+ if(Math.random()<transferRisk(hhLabBench(),{flamed:true,opens:1}))j.dirty=true;
+ if(j.round>SUBCULTURE.variationAfter&&Math.random()<.04)j.vary=true;
+ bwNote(LANG==='zh'?('培養瓶 '+j.n+'：'+j.shoots+' 個芽'+(j.dirty?'，但這一次開瓶時有東西進去了。':'。')+(j.vary?' 繼代太多代，已經不保證和母株一致。':'')):
+  ('Culture '+j.n+': '+j.shoots+' shoots'+(j.dirty?', and something got in while the jar was open this time.':'.')+(j.vary?' So many rounds that it is no longer certain to be true to type.':'')));
+ bwSave();drawBwInv()}
+function hhLabRoot(j){if(!hhAtBench())return;
+ if(!(HH.media&&HH.media.root>0)){bwNote(LANG==='zh'?'沒有生根培養基。':'No rooting medium.');return}
+ if(j.dirty){bwNote(LANG==='zh'?'污染的瓶子不要再往下做。':'Do not carry a contaminated jar further.');return}
+ HH.media.root--;j.kind='root';
+ if(Math.random()<transferRisk(hhLabBench(),{flamed:true,opens:1}))j.dirty=true;
+ bwNote(LANG==='zh'?('培養瓶 '+j.n+' 移到生根培養基，'+j.shoots+' 個芽正在發根。'):('Culture '+j.n+' is on rooting medium: '+j.shoots+' shoots putting out roots.'));
+ bwSave();drawBwInv()}
+function hhLabHarden(j,days){if(!hhAtBench())return;
+ if(j.kind!=='root'){bwNote(LANG==='zh'?'還沒生根的苗種下去不會活。':'A shoot with no roots will not take.');return}
+ if(j.dirty){bwNote(LANG==='zh'?'污染的瓶子不要再往下做。':'Do not carry a contaminated jar further.');return}
+ const H=harden(days);let got=0;for(let i=0;i<j.shoots;i++)if(Math.random()<H.live)got++;
+ HH.cult=HH.cult.filter(x=>x!==j);
+ if(got)invAdd(j.to,got);
+ hhCard(hhT('Out of the jar','出瓶'),hhL({
+  en:got+' of '+j.shoots+' plantlets came through '+days+' days of hardening off and went into your pack as '+bwName(j.to)+'. '+H.en+(j.vary?' Some may not be true to type after that many rounds of subculture.':''),
+  zh:j.shoots+' 株小苗中有 '+got+' 株撐過 '+days+' 天的馴化，以「'+bwName(j.to)+'」進了背包。'+H.zh+(j.vary?' 繼代了那麼多代，有些可能已經和母株不一致。':'')}),true);
+ bwSave();drawBwInv()}
+/* Meristem culture: the one thing in the laboratory that takes a virus out of a line. */
+function hhLabMeristem(srcId,size,heat){const S=hhLabSources().find(x=>x.id===srcId);if(!S||!hhAtBench())return;
+ if(!hhLabHas('dscope')){bwNote(LANG==='zh'?'沒有解剖顯微鏡，看不到要切的東西。':'Without a stereo microscope you cannot see what you are cutting.');return}
+ if(!(HH.media&&HH.media.shoot>0)){bwNote(LANG==='zh'?'沒有增殖培養基。':'No shoot medium.');return}
+ const R=meristem(size,{heat});invRemove(srcId,1);HH.media.shoot--;
+ const alive=Math.random()<R.alive,clean=Math.random()<R.clean;
+ if(!alive){hhCard(hhT('The tip did not grow','生長點沒有長起來'),hhL({
+   en:'A tip of '+size+' mm is a dome of cells with nothing to live on: '+R.en+' Cut a little larger and more of them live, and more of them keep the virus.',
+   zh:size+' 公釐的生長點只是一團細胞，沒有養分可用：'+R.zh+' 切大一點活的比較多，但帶著病毒的也比較多。'}),true);bwSave();drawBwInv();return}
+ const j={n:++HH.cultN,src:srcId,to:S.to,kind:'shoot',shoots:1,dirty:false,virus:S.virus&&!clean,round:0,day:W.days|0,mer:size};
+ HH.cult.push(j);
+ hhCard(hhT('Meristem culture '+j.n,'分生組織培養 '+j.n),hhL({
+  en:(S.virus?(clean?'It grew, and it tests clean: the virus never reached the dome at the tip, because the tip has no mature phloem and grows faster than the virus moves. ':'It grew, and it still has the virus: this tip was large enough to carry infected tissue with it. ')
+   :'It grew. ')+R.en+(heat?'':' Four weeks at 35 degrees Celsius before cutting would have taken about a third off the chance of carrying it.'),
+  zh:(S.virus?(clean?'它長起來了，而且檢測乾淨：病毒沒有到達頂端的分生組織，因為那裡沒有成熟的韌皮部，而且生長速度比病毒移動快。':'它長起來了，但還帶著病毒：這個生長點切得夠大，連帶把帶毒的組織也帶上了。')
+   :'它長起來了。')+R.zh+(heat?'':' 切之前先在攝氏 35 度處理四週，可以再去掉大約三分之一帶毒的機會。')}),true);
+ hhNote('meristem');bwSave();drawBwInv()}
+function drawLabTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic');right.append(box);
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ HH.lab=HH.lab||{};HH.media=HH.media||{};HH.cult=HH.cult||[];
+ p(near?T('You are at the lab bench.','你在實驗桌旁。'):T('Stand within 4 m of a lab bench. Everything here is done there.','要站在實驗桌 4 公尺內，這裡的操作都在那裡進行。'),'bwiGuide');
+ // what is built, and what each piece lets you do
+ const built=LAB_GEAR.filter(g=>hhLabHas(g[0])).length;
+ hhSection(box,mk,'labgear',T('The laboratory, piece by piece','實驗室，一件一件蓋'),built+T(' of 5 installed',' / 5 件已安裝'),box=>{
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ for(const [k,n,why] of LAB_GEAR){const have=hhLabHas(k);
+  hhRow(box,mk,hhL(n)+(have?' ✓':''),hhL(why),
+   [[have?T('installed','已安裝'):T('Install','安裝'),!have&&near&&invCount(k)>0,()=>hhLabInstall(k)]])}
+ p(T('The supplier in the hamlet sells all five, and the agar, salts, sugar and hormones they run on.','村子裡的實驗器材商五件都賣，也賣要用到的洋菜粉、鹽類、糖和荷爾蒙。'),'bwiGuide');});
+ // medium
+ hhSection(box,mk,'labmed',T('Pour the medium','配製培養基'),Object.keys(LAB_MEDIA).map(k=>hhL(LAB_MEDIA[k]).split(/[ （(]/)[0]+' '+(HH.media[k]|0)).join(' · '),box=>{
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ for(const [k,M] of Object.entries(LAB_MEDIA)){const need=[...LAB_BASE,...M.need],H=hormoneResult(M.a,M.c);
+  hhRow(box,mk,hhL(M)+' ×'+(HH.media[k]|0),hhL(H).split(/[.。]/)[0],
+   [[T('Pour 4 jars','倒 4 瓶'),near&&hhHas(need)&&hhLabHas('autoclave'),()=>hhLabMedium(k)]])}
+ p(T('Each batch needs a bottle, agar, MS salts and sugar, plus the hormone that decides what grows.','每一批要一個瓶子、洋菜粉、MS 鹽類和糖，再加上決定長什麼的荷爾蒙。'),'bwiGuide');
+ hhExplain(box,mk,T('What is in the jar','瓶子裡裝的是什麼'),[
+  hhL(MEDIUM.note),
+  ...MEDIUM.parts.map(x=>hhL(x)+' — '+hhL(x.why)),
+  T('And the hormones decide what the piece of plant becomes. Skoog and Miller showed in 1957 that it is the ratio that decides, not the amount: more auxin than cytokinin gives roots, more cytokinin than auxin gives shoots, the two in balance give callus, an unorganised lump.','荷爾蒙則決定那塊植物組織會變成什麼。Skoog 與 Miller 在 1957 年證明，決定的是比例而不是用量：生長素多於細胞分裂素就生根，細胞分裂素多於生長素就長芽，兩者相當則形成癒傷組織，也就是一團無組織的細胞。')]);});
+ // starting a culture
+ const srcs=hhLabSources();
+ hhSection(box,mk,'labstart',T('Start a culture','起始培養'),T('the dip, and what grows after it','那一泡，以及之後長出什麼'),box=>{
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ if(!srcs.length)p(T('Nothing in your pack to start one from. Seeds, tubers and your own breeding lines all work.','背包裡沒有可以當培植體的東西。種子、塊莖和你自己的育種品系都可以。'));
+ else{const st=HH.labForm=HH.labForm||{src:srcs[0].id,agent:'bleach',min:10,kind:'shoot'};
+  if(!srcs.find(x=>x.id===st.src))st.src=srcs[0].id;
+  const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto auto auto auto';
+  const sel=(opts,val,fn)=>{const s2=mk('select',null);for(const [v,label] of opts){const o=mk('option',null,label);o.value=v;if(String(val)===String(v))o.selected=true;s2.append(o)}s2.onchange=()=>{fn(s2.value);bwSave();drawBwInv()};return s2};
+  row.append(sel(srcs.map(x=>[x.id,hhL(x.n)]),st.src,v=>st.src=v),
+   sel(Object.keys(STERILANTS).map(k=>[k,hhL(STERILANTS[k])]),st.agent,v=>st.agent=v),
+   sel([1,3,5,10,15,20,30].map(m=>[m,m+' min']),st.min,v=>st.min=+v),
+   sel(Object.keys(LAB_MEDIA).map(k=>[k,hhL(LAB_MEDIA[k])]),st.kind,v=>st.kind=v));
+  box.append(row);
+  const R=sterilise(st.agent,st.min,/potato|carrot/.test(st.src)?2:1);
+  p(hhL(R)+' '+hhL(STERILANTS[st.agent]&&STERILANTS[st.agent].note),'bwiGuide');
+  hhRow(box,mk,T('Dip it, cut it and put it in','消毒、切下、放進培養基'),T('uses one explant, one jar of medium and one dose of sterilant','用掉一個培植體、一瓶培養基和一劑消毒液'),
+   [[T('Start','開始'),near&&(HH.media[st.kind]|0)>0,()=>hhLabStart(st.src,st.agent,st.min,st.kind)]]);
+  hhExplain(box,mk,T('Why the dip is the whole thing','為什麼關鍵在那一泡'),[
+   T('Everything that lives on the outside of a plant will outgrow the plant on a medium made of sugar and salts. So the surface has to be cleared before the piece goes in, and the only thing that clears it is something that would kill the plant too, given long enough. Sterile technique is choosing where on that curve to stand.','長在植物表面的所有東西，在糖和鹽做成的培養基上都會長得比植物快。所以培植體放進去之前必須先把表面清乾淨，而能清乾淨的東西，泡久了也會把植物殺掉。無菌操作就是在這條曲線上選一個位置站。'),
+   T('The published ranges: ethanol 70 to 95 per cent for a few seconds to five minutes, which mostly wets the waxy surface for what comes next; sodium hypochlorite at half a per cent to five per cent for 5 to 30 minutes, which is household bleach at 10 to 20 per cent and the usual choice; hydrogen peroxide 3 to 12 per cent for 5 to 15 minutes; mercuric chloride a tenth of a per cent to one per cent for 2 to 10 minutes, which clears almost anything and is a poison that stays a poison. Rinse three times in sterile water afterwards.','公開發表的範圍：酒精 70% 到 95%，幾秒到五分鐘，主要是把蠟質表面潤濕讓下一步進得去；次氯酸鈉 0.5% 到 5%、5 到 30 分鐘，也就是家用漂白水稀釋到 10% 到 20%，是最常用的；過氧化氫 3% 到 12%、5 到 15 分鐘；氯化汞 0.1% 到 1%、2 到 10 分鐘，幾乎什麼都清得掉，而且是不會分解的劇毒。之後要用無菌水沖洗三次。'),
+   T('A tuber that came out of soil carries more than a seed does, so it needs longer, and longer costs survival. Source: the explant sterilisation table published by Sigma-Aldrich.','從土裡挖出來的塊莖帶的東西比種子多，所以要泡久一點，而泡久一點就折損存活率。資料來源：Sigma-Aldrich 公開的培植體消毒對照表。')]);}});
+ // the jars
+ hhSection(box,mk,'labjars',T('On the shelf','培養架上'),HH.cult.length?(HH.cult.length+T(' jars',' 瓶')+(HH.cult.some(j=>j.dirty)?T(', some contaminated','，有些已污染'):'')):T('no jars yet','還沒有培養瓶'),box=>{
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ if(!HH.cult.length)p(T('No cultures yet.','還沒有培養瓶。'));
+ if(HH.cult.length&&!hhLabHas('cshelf'))p(T('No lighted shelf yet, so the jars stand on the bench in the dark and the shoots stretch and pale.','還沒有附燈的培養架，瓶子只能擺在暗處的桌上，芽會徒長、變白。'),'bwiGuide');
+ for(const j of HH.cult){const state=[j.dirty?T('contaminated','已污染'):T('clean','乾淨'),
+   j.kind==='shoot'?T('shoots','增殖中'):j.kind==='root'?T('rooting','生根中'):T('callus','癒傷組織'),
+   j.shoots+T(' shoots',' 個芽'),j.mer?T('from a ','來自 ')+j.mer+T(' mm tip',' 公釐生長點'):'',j.virus?T('still carries the virus','仍然帶毒'):''].filter(Boolean).join(' · ');
+  hhRow(box,mk,T('Culture ','培養瓶 ')+j.n+' · '+bwName(j.to),state,
+   [[T('Subculture','繼代'),near&&!j.dirty&&(HH.media.shoot|0)>0,()=>hhLabSub(j)],
+    [T('To rooting','轉生根'),near&&!j.dirty&&j.kind==='shoot'&&(HH.media.root|0)>0,()=>hhLabRoot(j)],
+    [T('Harden off 14 d','馴化 14 天'),near&&!j.dirty&&j.kind==='root',()=>hhLabHarden(j,14)],
+    [T('Discard','丟棄'),near,()=>{HH.cult=HH.cult.filter(x=>x!==j);bwSave();drawBwInv()}]])}
+ if(HH.cult.length){const B=BENCHES[hhLabBench()];
+  p(T('You open jars ','你現在是在')+hhL(B)+T(': about ','開瓶：大約每 ')+Math.round(1/transferRisk(hhLabBench()))+T(' transfers before one is lost. ',' 次繼代會壞掉一次。')+hhL(B.note),'bwiGuide');
+  hhExplain(box,mk,T('Opening a jar is the risk','開瓶就是風險'),[
+  T('Nothing gets into a sealed jar. Everything that gets in, gets in while it is open, so the number that matters is how many times you open it and where. On an open bench a fifth of transfers are lost. In a still-air box, which filters nothing and only stops the draught, a fifteenth. In a laminar flow hood with tools passed through a flame between cuts, about one in seventy.','封好的瓶子不會有東西進去。所有進去的東西都是在開瓶的時候進去的，所以真正的數字是你開了幾次、在哪裡開。在一般桌面上，每五次繼代會壞掉一次。在靜止空氣箱裡，它什麼都不過濾、只是擋住氣流，大約十五次壞一次。在層流操作台、工具每切一次就過火，大約七十次才壞一次。'),
+  T('And a culture that has been cut up and moved on for a year is not quite the plant you started with. Cells dividing that long accumulate changes, which is somaclonal variation: for multiplying a variety it is a fault, and for finding something new it is occasionally the point.','還有，繼代了一年的培養物，已經不完全是你一開始那一株了。細胞分裂那麼久會累積變異，這就是體細胞變異：對繁殖品種來說是缺點，對找新東西的人來說偶爾正是目的。')])}});
+ // meristem culture
+ hhSection(box,mk,'labmer',T('Meristem culture: taking a virus out','分生組織培養：把病毒去掉'),hhLabHas('dscope')?T('cut small, and it has never had the virus','切得夠小，那一塊從來沒帶過病毒'):T('needs the stereo microscope','需要解剖顯微鏡'),box=>{
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ if(!hhLabHas('dscope'))p(T('This needs the stereo microscope. A meristem is a third of a millimetre across.','這需要解剖顯微鏡。一個生長點只有三分之一毫米。'));
+ else if(!srcs.length)p(T('Nothing in your pack to cut a tip from.','背包裡沒有可以切生長點的材料。'));
+ else{const mt=HH.merForm=HH.merForm||{src:srcs[0].id,size:0.4,heat:false};
+  if(!srcs.find(x=>x.id===mt.src))mt.src=srcs[0].id;
+  const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto auto auto';
+  const sel=(opts,val,fn)=>{const s2=mk('select',null);for(const [v,label] of opts){const o=mk('option',null,label);o.value=v;if(String(val)===String(v))o.selected=true;s2.append(o)}s2.onchange=()=>{fn(s2.value);bwSave();drawBwInv()};return s2};
+  row.append(sel(srcs.map(x=>[x.id,hhL(x.n)]),mt.src,v=>mt.src=v),
+   sel([0.2,0.3,0.4,0.5,0.8,1.2].map(v=>[v,v+' mm']),mt.size,v=>mt.size=+v),
+   sel([['no',T('no heat treatment','不做熱處理')],['yes',T('4 weeks at 35°C first','先在 35°C 四週')]],mt.heat?'yes':'no',v=>mt.heat=v==='yes'));
+  box.append(row);
+  const R=meristem(mt.size,{heat:mt.heat});p(hhL(R),'bwiGuide');
+  hhRow(box,mk,T('Cut the tip and put it in','切下生長點放進培養基'),T('uses the explant and one jar of shoot medium','用掉培植體和一瓶增殖培養基'),
+   [[T('Cut','切'),near&&(HH.media.shoot|0)>0,()=>hhLabMeristem(mt.src,mt.size,mt.heat)]]);
+  hhExplain(box,mk,T('Why the smallest piece is the clean one','為什麼切得越小越乾淨'),[
+   T('A virus moves cell to cell and, over distance, through the phloem. The dome at the very tip of a shoot has no mature phloem yet and divides faster than the virus can follow, so the virus lags behind the growing point. Cut small enough and the piece you take has never had it.','病毒一個細胞一個細胞移動，長距離則走韌皮部。芽最頂端的那一團分生組織還沒有成熟的韌皮部，而且分裂速度比病毒跟得上的快，所以病毒落在生長點後面。切得夠小，取下的那一塊就從來沒有帶過病毒。'),
+   T('Which is also why it dies. A dome of a few hundred cells has no leaf to feed it and no root to water it. In sweetpotato, tips of 0.3 to 0.5 mm gave about four fifths that grew and about 85 per cent of those tested clean, while tips under 0.3 mm did not survive at all.','這也正是它會死的原因。幾百個細胞的分生組織沒有葉子供養、也沒有根吸水。在甘藷上，0.3 到 0.5 公釐的生長點大約五分之四會長起來，其中約 85% 檢測為無病毒；小於 0.3 公釐的則完全不存活。'),
+   T('Heat first and the odds change. Four weeks at 35 degrees Celsius slows the virus more than it slows the plant, so a bigger, more survivable tip comes out clean more often: in potato, 15 per cent clean without heat against 44 per cent with it, at the cost of about a sixth of survival.','先加熱，機率會改變。在攝氏 35 度處理四週，病毒受到的抑制比植物大，所以可以切得大一點、比較容易活，又比較常是乾淨的：在馬鈴薯上，不做熱處理有 15% 無毒，做了則有 44%，代價是大約六分之一的存活率。'),
+   T('This is how a seed potato programme starts: one clean plant, multiplied in jars, then grown out under inspection for a few generations.','種薯制度就是這樣開始的：一株乾淨的植株，在瓶子裡繁殖，再在檢查下田間繁殖幾代。')]);}});
+ // embryo rescue, which is the breeding half of the laboratory
+ hhSection(box,mk,'labres',T('Embryo rescue','胚拯救'),T('when a cross fails for want of an endosperm','當雜交敗在胚乳'),box=>{
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ {const rt=HH.resForm=HH.resForm||{day:18};
+  const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto 1fr';
+  const s2=mk('select',null);for(const d of [6,10,14,18,22,26,34]){const o=mk('option',null,d+T(' days after pollination',' 天（授粉後）'));o.value=d;if(rt.day===d)o.selected=true;s2.append(o)}
+  s2.onchange=()=>{rt.day=+s2.value;bwSave();drawBwInv()};
+  row.append(mk('b',null,T('Cut it out on','取出時間')),s2);box.append(row);
+  p(hhL(rescue(rt.day)),'bwiGuide');
+  hhExplain(box,mk,T('When a cross fails for want of an endosperm','當雜交是敗在胚乳'),[
+   T('In many wide crosses the pollen grows, the egg is fertilised, and the seed still fails, because the endosperm, the tissue that feeds the embryo, does not develop. The embryo is alive for a while inside a seed that is starving it.','很多遠緣雜交裡，花粉發芽了、卵也受精了，種子還是失敗，因為供養胚的胚乳發育不起來。胚在一顆正在餓死它的種子裡，還活著一段時間。'),
+   T('So it is cut out and put on a medium that feeds it instead. Timing is the whole thing: too early and it is a few cells with no reserves and nothing to handle it by, too late and it has already died. That window is why wild relatives can be crossed in at all.','所以把胚取出來，放到能供養它的培養基上。時機就是一切：太早，它只有幾個細胞、沒有儲藏養分、也沒地方下鑷子；太遲，它已經死了。有這個時間窗，野生近緣種才進得來。')]);}});
+}
 /* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
    The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
 function mIcon(name,size=30,col='#ffd98a'){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');
@@ -6547,13 +6769,13 @@ function hhSave(){return {v:2,inf:[...HH.inf].map(([k,v])=>[k,v.d,v.ph,v.t,v.scl
  geno:[...HH.geno].map(([k,g])=>[k,g.g,g.crop,g.gen,g.line,+g.env.toFixed(2)]),tags:[...HH.tags],crossed:[...HH.crossed].map(([k,c])=>[k,c.g,c.from]),pollen:HH.pollen,
  spray:HH.spray.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until,s.product||'multisite']),cover:HH.cover.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),seen:[...HH.seen],koch:HH.koch,ided:[...HH.ided],
  exam:HH.exam,foundSick:HH.foundSick,used:[...HH.used],lines:HH.lines,bst:HH.bst,ranks:[...HH.ranks],st:HH.st,clock:HH.clock,dirty:HH.dirty,
- product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz}}
+ product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz,lab:HH.lab,media:HH.media,cult:HH.cult,cultN:HH.cultN}}
 function hhLoad(sv){const d=sv&&sv.hh;Object.assign(HH,hhFresh());
  if(d&&d.v===2){for(const [k,dd,ph,t,scl] of d.inf||[])HH.inf.set(k,{d:dd,ph,t,scl});for(const [k,t] of d.apo||[])HH.apo.set(k,t);for(const [k,t] of d.bio||[])HH.bio.set(k,t);
   for(const [k,g,crop,gen,line,env] of d.geno||[])HH.geno.set(k,{g,crop,gen,line,env});HH.tags=new Set(d.tags||[]);for(const [k,g,from] of d.crossed||[])HH.crossed.set(k,{g,from});HH.pollen=d.pollen||null;
   HH.spray=(d.spray||[]).map(([x,z,u,prod])=>({x,z,until:u,product:prod||'multisite'}));HH.cover=(d.cover||[]).map(([x,z,u])=>({x,z,until:u}));HH.seen=new Set(d.seen||[]);HH.koch=d.koch||{};HH.ided=new Set(d.ided||[]);
   HH.exam=d.exam|0;HH.foundSick=!!d.foundSick;HH.used=new Set(d.used||[]);HH.lines=d.lines||[];HH.lines.forEach(hhRegLine);Object.assign(HH.bst,d.bst||{});HH.ranks=new Set(d.ranks||[]);
-  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};
+  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};HH.lab=d.lab||{};HH.media=d.media||{};HH.cult=d.cult||[];HH.cultN=d.cultN|0;
   Object.assign(HH.st,d.st||{});HH.clock=d.clock|0;HH.dirty=d.dirty|0;return}
  if(d)return;   // a world saved by an older version: keep it as it is
  hhLesson();

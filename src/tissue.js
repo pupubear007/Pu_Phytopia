@@ -26,9 +26,9 @@ export const MEDIUM = {
    kill and hurt are the game's own shape: how fast each one clears the surface, and how fast it damages the
    tissue. Both are guesses, chosen so that the published middle of each range is the best place to stand. */
 export const STERILANTS = {
-  ethanol: { en: 'Ethanol 70%', zh: '酒精 70%', min: 0.1, max: 5, kill: 1.1, hurt: 0.35,
+  ethanol: { en: 'Ethanol 70%', zh: '酒精 70%', min: 0.1, max: 5, kill: 1.1, hurt: 0.2,
     note: { en: 'A quick dip. It wets the waxy surface so the next sterilant can reach it, and on its own it does not clear much.', zh: '快速浸一下。它讓蠟質表面變得容易沾濕，下一種消毒劑才進得去；單獨使用清不掉多少東西。' } },
-  bleach: { en: 'Sodium hypochlorite 1% (household bleach at 20%)', zh: '次氯酸鈉 1%（家用漂白水稀釋到 20%）', min: 5, max: 30, kill: 0.22, hurt: 0.045,
+  bleach: { en: 'Sodium hypochlorite 1% (household bleach at 20%)', zh: '次氯酸鈉 1%（家用漂白水稀釋到 20%）', min: 5, max: 30, kill: 0.22, hurt: 0.025,
     note: { en: 'The usual one. A drop of detergent helps it wet the surface. Rinse three times in sterile water afterwards, or what is left goes on killing the explant.', zh: '最常用的。加一滴清潔劑幫助潤濕表面。之後要用無菌水沖洗三次，不然殘留會繼續殺死培植體。' } },
   peroxide: { en: 'Hydrogen peroxide 6%', zh: '過氧化氫 6%', min: 5, max: 15, kill: 0.18, hurt: 0.05,
     note: { en: 'Gentler on soft tissue than bleach and it breaks down to water and oxygen, so what is left does less harm.', zh: '對柔軟組織比漂白水溫和，而且會分解成水和氧，殘留的傷害比較小。' } },
