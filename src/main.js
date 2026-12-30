@@ -12,6 +12,9 @@ import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialChance,protection,spreadChance,latentSeconds,LAB_TESTS,labResult,kochSteps,seasonGrade} from './patho.js';
+import {SPRAYS,sprayEfficacy} from './patho.js';
+import {NEMATODES,NEMATODE_ORDER,nematodeFor,SAMPLING,band,BAND_NAME,labCount,countError,yieldLoss as nemLoss,nextCount,reading as nemReading} from './nematodes.js';
+import {ABIOTIC,ABIOTIC_ORDER,PATTERNS,QUESTIONS as ABQ,triage,fits as abFits} from './abiotic.js';
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
@@ -5956,7 +5959,12 @@ const HH_SICKOF={236:'wm',237:'wm',239:'rust',240:'blight',241:'rot',242:'ctv'};
 const HH_MAIN={soy:'soybean',wheat:'wheat',potato:'potato',carrot:'carrot',beet:'beetroot'};
 function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Map(),tags:new Set(),crossed:new Map(),pollen:null,spray:[],cover:[],seen:new Set(),koch:{},ided:new Set(),
  exam:0,foundSick:false,used:new Set(),lines:[],bst:{saved:0,f1:0,selF2:0,tested:0,released:0},ranks:new Set(),st:{healthy:0,sick:0,sprays:0},clock:0,dirty:0,lab:null,
- t:0,lensT:0,cardT:0,lensOn:false,trial:{},res:{},met:[],fth:{}}}
+ t:0,lensT:0,cardT:0,lensOn:false,trial:{},res:{},met:[],fth:{},
+ // the sprayer carries one product at a time, and each pathogen counts how often it has met each group: that count
+ // is what wears a single-site group out (SPRAYS in patho.js)
+ product:'multisite',uses:{},
+ // what the laboratory last reported for each crop's soil, and the true count it does not show you
+ soil:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
 const hhT=(en,zh)=>LANG==='zh'?zh:en,hhL=o=>o?(LANG==='zh'?o.zh:o.en):'';
 /* How a block of explanation shows, following the Explanations preference (the pack's Preferences tab): folded behind
@@ -5969,11 +5977,28 @@ function hhExplain(box,mk,title,paras,cls='bwiTip'){const how=BWP.explain||'fold
  const d=mk('details',null);d.append(mk('summary',null,title));for(const t of ps)d.append(mk('p',cls,t));box.append(d);return d}
 function hhCropAt(x,y,z){const c=CROPS[vget(x,y,z)];return c?c:null}
 function hhKind(c){if(!c)return null;const k=c[0];return HH_HOST[k]?k:null}     // a healthy host crop kind, or null
-function hhZone(list,x,z,r){for(const s of list)if(s.until>HH.clock&&Math.hypot(s.x-x-.5,s.z-z-.5)<=r)return true;return false}
+// the nearest spray or cover still in force at this spot, or null. A spray remembers which product made it, so a
+// field sprayed with the wrong group for the pathogen it has is not protected at all.
+function hhZone(list,x,z,r){for(const s of list)if(s.until>HH.clock&&Math.hypot(s.x-x-.5,s.z-z-.5)<=r)return s;return null}
 function hhSoil(x,y,z,to){const u=vget(x,y,z);if((to===230&&u===BK.FARMLAND)||(to===BK.FARMLAND&&hhIsSoil(u))){vset(x,y,z,to);HH.apo.delete(hk(x,y,z));return true}return false}
 function hhGeno(k,kind){let g=HH.geno.get(k);if(!g){const base={soy:'soybean',wheat:'wheat_seed',potato:'potato',carrot:'carrot',beet:'beet_seed'}[kind];if(!base)return null;g={g:BASE_SEEDS[base].g,crop:kind,gen:'P',line:base,env:1};HH.geno.set(k,g)}return g}
+/* The soil under a crop's plot. true is the count the laboratory would find if it counted every egg; read is what
+   the last sample reported. The starting counts are game settings: soybean starts with a population worth finding,
+   because that is the lesson, and the rest start low. */
+const HH_SOIL0={soy:3500,beet:300,potato:40,carrot:150,wheat:0};
+function hhNemSoil(crop){let S=HH.soil[crop];if(!S){S=HH.soil[crop]={true:HH_SOIL0[crop]|0,read:null,cores:0};}return S}
+function hhSoilLoss(crop){const ns=nematodeFor(crop);if(!ns.length)return 0;const S=hhNemSoil(crop);
+ return nemLoss(ns[0],S.true)}   // a resistant variety is a later stage's work; for now the count alone decides
+function hhSoilSample(crop,cores){const ns=nematodeFor(crop);if(!ns.length||!hhAtBench())return;
+ const S=hhNemSoil(crop);S.read=labCount(S.true,cores);S.cores=cores;
+ const r=nemReading(ns[0],S.read,cores);
+ hhCard(hhT(NEMATODES[ns[0]].en,NEMATODES[ns[0]].zh),hhL(r)+' '+hhL(NEMATODES[ns[0]].manage),true);
+ hhNote('soil');HH.used.add('soil');bwSave();drawBwInv()}
+const hhUses=(d,prod)=>(HH.uses[d+'|'+prod]|0);
+function hhUsed(d,prod){const k=d+'|'+prod;HH.uses[k]=(HH.uses[k]|0)+1}
 function hhProt(k,x,z,d,kind){const g=hhGeno(k,kind),ph=g?phenotype(kind,g.g,g.env):{hasR:false,partial:0};
- return protection(d,{sprayed:hhZone(HH.spray,x,z,4.5),covered:hhZone(HH.cover,x,z,1.6),hasR:ph.hasR,partial:ph.partial})}
+ const sp=hhZone(HH.spray,x,z,4.5),prod=sp&&sp.product||null;
+ return protection(d,{sprayed:!!sp,spray:prod,uses:prod?hhUses(d,prod):0,covered:!!hhZone(HH.cover,x,z,1.6),hasR:ph.hasR,partial:ph.partial})}
 
 // -- seed lines: each one is its own item, so you can plant, cross and test it
 const hhLineName=L=>{const C=CROP_INFO[L.crop];return L.rel?[`${C.en} '${L.rel}' (new variety)`,`${C.zh}「${L.rel}」（新品種）`]:[`${C.en} line ${L.n} (${L.gen})`,`${C.zh}品系 ${L.n}（${L.gen}）`]};
@@ -5983,6 +6008,12 @@ const hhLineOf=id=>{if(typeof id!=='string')return null;if(id.startsWith('ln'))r
 
 // -- field notes: each one shows once per world (unless the player turned them off) and stays readable in the clinic
 const HH_NOTES={
+ nemloss:['The yield that never arrived','沒有出現的那些產量',
+  'This plant weighed less than its genes and the weather can account for, and nothing on it looks ill. Something below ground is feeding on the roots. Send a soil sample from the Plant clinic tab: nematodes are found by counting, not by looking.',
+  '這株的重量比它的基因和天氣能解釋的還少，而且地上部看不出有病。地下有東西在吃它的根。到「植物診所」分頁送一個土壤樣本：線蟲是用數的，不是用看的。'],
+ soil:['A soil sample','土壤樣本',
+  'A count is a sample of a sample. Nematodes lie in patches, so one core says nothing: take 10 to 20 cores, 15 to 20 cm deep, close to the plants, and mix them into one. The report tells you how wide the error is for the number of cores you took.',
+  '一個蟲口數字是樣本的樣本。線蟲分布成塊，一個土心什麼都說不了：靠近植株取 10 到 20 個土心、深 15 到 20 公分，混成一個樣本。報告會告訴你，以你取的土心數來說，誤差有多大。'],
  welcome:['Welcome to Phytopia','歡迎來到 Phytopia',
   'This farm has five crops and five diseases, plus an empty breeding plot. Hold the hand lens and right-click plants to examine them. Press E: the Plant clinic, Breeding and Careers tabs guide you. Signs at each plot say what it shows.',
   '這座農場有五種作物、五種病害，還有一塊空的育種田。拿著放大鏡對植物按右鍵檢查。按 E：「植物診所」、「育種」和「職涯」分頁會帶著你走。每塊田的牌子寫著它在展示什麼。'],
@@ -6020,7 +6051,7 @@ const HH_NOTES={
  marker:['DNA marker test','DNA 標記檢測','A DNA marker sits next to a gene, so testing the DNA tells you which plants carry the gene without waiting for disease. This is marker-assisted selection.','DNA 標記就在基因旁邊，所以檢測 DNA 就知道哪些植株帶這個基因，不用等病害出現。這叫標記輔助選拔。'],
  screen:['Disease screen','抗病篩選','Breeders test lines by growing seedlings with the pathogen in a greenhouse or a disease nursery, then keep only the lines that stay healthy.','育種家在溫室或病圃裡讓幼苗接種病原來測試品系，只留下保持健康的品系。'],
  release:['A new variety','新品種','You released a new variety: true-breeding, resistant and high-yielding. Real varieties take about 8 to 12 years of crossing, selecting and field trials in many places.','你發表了一個新品種：純系、抗病又高產。真實的品種要花大約 8 到 12 年雜交、選拔，再到許多地方做田間試驗。']};
-const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release'];
+const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release','nemloss','soil'];
 function hhCard(title,text,force){if(!force&&BWP.notes==='off')return;let el=$('#hhNote');if(!el){el=document.createElement('div');el.id='hhNote';el.className='hide';document.body.append(el)}
  el.textContent='';const h=document.createElement('h3');h.textContent=title;const p=document.createElement('p');p.textContent=text;const b=document.createElement('button');b.textContent=hhT('Got it','知道了');
  b.onclick=()=>el.classList.add('hide');el.append(h,p,b);el.classList.remove('hide');clearTimeout(HH.cardT);HH.cardT=setTimeout(()=>el.classList.add('hide'),18000)}
@@ -6064,10 +6095,23 @@ function hhExamine(a){const T=hhT;
 function hhUse(it,a){const id=it.id,cr=INV.mode==='creative',T=hhT,P=player.pos;
  const once=s=>{if(BWS.placeT>0)return false;BWS.placeT=s;return true};
  if(id==='lens'){if(once(.5))hhExamine(a);return true}
- if(id==='spray'){if(!once(.8))return true;HH.spray.push({x:P.x,z:P.z,until:HH.clock+90});HH.st.sprays++;HH.used.add('spray');if(!cr)invTake(BWS.slot,1);
+ if(id==='spray'){if(!once(.8))return true;const prod=HH.product||'multisite';HH.spray.push({x:P.x,z:P.z,until:HH.clock+90,product:prod});HH.st.sprays++;HH.used.add('spray');if(!cr)invTake(BWS.slot,1);
+  // every pathogen in the sprayed area has now met this group once more, and that count is what selects for resistance
+  {const met=new Set();for(const [k,v] of HH.inf){const [x,,z]=hkp(k);if(Math.hypot(x+.5-P.x,z+.5-P.z)<6)met.add(v.d)}for(const d of met)hhUsed(d,prod);}
   for(let i=0;i<14;i++)burst(new V3(P.x+(Math.random()-.5)*8,P.y+.7,P.z+(Math.random()-.5)*8),0xbfe8ff,2,.6,.9,1);sfx('splash',P,.5);
   let fun=0,other=0;for(const [k,v] of HH.inf){const [x,,z]=hkp(k);if(v.ph<2&&Math.hypot(x+.5-P.x,z+.5-P.z)<6){if(DISEASES[v.d].fungicide)fun++;else other++}}
-  if(other&&!fun)hhNote('spraywrong');else hhNote('spray');bwHud(true);return true}
+  if(other&&!fun)hhNote('spraywrong');else hhNote('spray');
+  {const SP=SPRAYS[prod],zh=LANG==='zh';let hit=0,miss=0;const seen=new Map();
+   for(const [k,v] of HH.inf){const [x,,z]=hkp(k);if(v.ph<2&&Math.hypot(x+.5-P.x,z+.5-P.z)<6){const e=sprayEfficacy(prod,v.d,hhUses(v.d,prod));if(e>.05)hit++;else miss++;seen.set(v.d,e)}}
+   let msg=(zh?'噴了'+SP.zh+'。':'Sprayed '+SP.en+'. ');
+   if(!hit&&!miss)msg+=zh?'附近沒有感染中的植株；保護性藥劑本來就該在感染前噴。':'No infected plants nearby, which is when a protectant is meant to go on.';
+   else if(!hit)msg+=zh?'這一組對這裡的病原沒有作用。':'This group does nothing to the pathogen here.';
+   else{const worn=[...seen].filter(([d,e])=>e>.05&&e<(SP.eff[d]||0)*.6);
+    msg+=zh?hit+' 株在它作用得到的範圍內':hit+' infected plant'+(hit===1?'':'s')+' within reach';
+    if(miss)msg+=zh?('，'+miss+' 株不是'):(', '+miss+' not');
+    msg+=worn.length?(zh?('。這一組用在'+worn.map(([d])=>DISEASES[d].zh).join('、')+'上太多次了，效果只剩一部分。'):'. This group has been used so often here that only part of its effect is left.'):'.';}
+   bwNote(msg)}
+  bwHud(true);return true}
  if(id==='cover'){if(!a)return true;if(!once(.6))return true;HH.cover.push({x:a.x+.5,z:a.z+.5,until:HH.clock+300});HH.used.add('cover');if(!cr)invTake(BWS.slot,1);
   for(let i=0;i<10;i++)burst(new V3(a.x+.5+(Math.random()-.5)*3,a.y+1.2,a.z+.5+(Math.random()-.5)*3),0xf4f4f4,2,.3,.8,1);hhNote('cover');bwHud(true);return true}
  if(id==='sanitizer'){if(!once(.6))return true;const was=HH.dirty>0;HH.dirty=0;HH.used.add('sanitize');if(!cr)invTake(BWS.slot,1);burst(center(player),0xa8e8ff,10,1,.6,1);
@@ -6239,6 +6283,37 @@ function drawClinicTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk(
  if(HH.lab)p(T('Last result: ','上次結果：')+hhL(LAB_TESTS[HH.lab.test])+' · '+hhL(HH.lab.r),'bwiGuide');
  hhExplain(box,mk,T('Which test for which pathogen','哪一種病原用哪一種檢測'),[
   T('Fungi and water molds show under the microscope; bacteria stream out in the ooze test and rot a potato slice; viruses need the antibody test strip. Agar plates use up a plate, strips use up a strip, and the slice test uses up a potato.','真菌和水黴在顯微鏡下看得到；細菌在溢出測試裡會流出來，也會讓馬鈴薯切片腐爛；病毒要用抗體試紙。培養會用掉一個培養皿，試紙會用掉一張，切片測試會用掉一顆馬鈴薯。')]);
+ // -- nematodes: the pathogens you cannot see, found by sampling soil and counting.
+ // Each crop's plot carries a true count that the player never sees; a sample reads it with the error that comes of
+ // how many cores went in. The starting counts are game settings, chosen so that one plot is already losing yield.
+ h(T('Soil sample for nematodes','線蟲土壤檢測'));
+ {const crops=['soy','beet','potato','carrot','wheat'];
+  for(const crop of crops){const ns=nematodeFor(crop);if(!ns.length)continue;
+   const S=hhNemSoil(crop),N=NEMATODES[ns[0]];
+   const had=S.read!=null;
+   const line=had?hhL(nemReading(ns[0],S.read,S.cores)):T('Never sampled.','還沒檢測過。');
+   hhRow(box,mk,T(CROP_INFO[crop].en,CROP_INFO[crop].zh)+' · '+T(N.en,N.zh),line,
+    [[T('15 cores','取 15 個土心'),near,()=>hhSoilSample(crop,15)],[T('5 cores (quick)','取 5 個（快速）'),near,()=>hhSoilSample(crop,5)]]);}
+  hhExplain(box,mk,T('Why a count, and not a look','為什麼要用數的，不是用看的'),[
+   T('A nematode is a roundworm the width of a hair. There is no lesion to point at: a bad infestation looks like a patch that did not do as well as it should have, which is also what compaction, a dry knoll or a nitrogen shortage look like. The only way to know is to send soil to a laboratory and have the eggs counted.','線蟲是頭髮粗細的線形動物。沒有病斑可以指認：嚴重發生時看起來就是一塊長得不太好的田，而壓實、乾燥的土丘或缺氮看起來也是這樣。唯一知道的方法是送土到實驗室數卵。'),
+   T('Take 10 to 20 cores 15 to 20 cm deep across the area, close to the plants, and mix them into one sample. Sample the same spots each year, so this year can be compared with last. Five cores costs less and tells you much less, and the report says how much less.','在那塊區域靠近植株取 10 到 20 個土心，深 15 到 20 公分，混成一個樣本。每年取同樣的位置，今年才能和去年比。取 5 個比較省事，但能說的少很多，報告裡會寫少多少。'),
+   T('What you do about a count takes a year or more: rotate to a crop it cannot feed on, grow a resistant variety, or sow a trap crop. Sample again afterwards to see whether it worked. That loop, over years, is nematode management.','知道蟲口之後能做的事都要一年以上：輪作到它不能取食的作物、種抗病品種，或種誘捕作物。之後再檢測一次，看有沒有效。這個以年為單位的循環，就是線蟲管理。')]);}
+ // -- what the sprayer is loaded with. One product at a time, and the choice matters: a group only works on the
+ // pathogens that have its target, and a single-site group loses its grip where it is used over and over.
+ h(T('Load the sprayer','噴霧器裝什麼藥'));
+ {const row=mk('div','bwiRec');row.style.gridTemplateColumns='auto 1fr';
+  const sel=mk('select',null);sel.style.maxWidth='100%';
+  for(const k of Object.keys(SPRAYS)){const o=mk('option',null,hhL(SPRAYS[k])+' · '+SPRAYS[k].frac);o.value=k;if((HH.product||'multisite')===k)o.selected=true;sel.append(o)}
+  sel.onchange=()=>{HH.product=sel.value;bwSave();drawBwInv()};
+  row.append(mk('b',null,T('In the tank','桶裡裝的')),sel);box.append(row);
+  const P0=SPRAYS[HH.product||'multisite'];p(hhL(P0.note));
+  // what it would do to each disease now, with the wear it has picked up. Icons first, the words behind a click.
+  const line=mk('p','bwiGuide',DISEASE_ORDER.map(d=>{const e=sprayEfficacy(HH.product||'multisite',d,hhUses(d,HH.product||'multisite'));
+   return (e>=.6?'●':e>=.25?'◐':'○')+' '+T(DISEASES[d].en,DISEASES[d].zh)+' '+Math.round(e*100)+'%'}).join('  '));
+  box.append(line);
+  hhExplain(box,mk,T('Why one spray is not another','為什麼噴劑不能一概而論'),[
+   T('A product works by stopping one process in the pathogen, and the group code says which. A demethylation inhibitor blocks the making of ergosterol, a sterol in fungal membranes, so it does nothing to a water mold like late blight, which makes none. A phenylamide is made for water molds and does nothing to a true fungus. Nothing in a sprayer touches a virus, and only copper touches a bacterium, and then only on the surface.','藥劑是靠阻斷病原體內的某一個生理作用發揮效果，作用機制代碼就是在說它擋的是哪一個。去甲基化抑制劑阻斷麥角固醇合成，那是真菌細胞膜裡的固醇，所以對晚疫病這種水黴沒有效，因為水黴不合成麥角固醇。苯醯胺類是為水黴設計的，對真正的真菌沒有效。沒有任何噴劑碰得到病毒；只有銅劑碰得到細菌，而且只在表面。'),
+   T('A group that hits one target can be beaten by one change in the pathogen, so the few that survive multiply and the product fades. That is why a phenylamide is sold mixed with a multi-site partner and used only a few times a season, and why the multi-site groups, which hit many processes at once, have held for decades. The percentages above fall as you use one group over and over on the same disease.','只打一個作用點的藥劑，病原只要變一個地方就能擋住，少數活下來的就大量繁殖，藥效逐漸消失。所以苯醯胺類都和多作用點藥劑混合販售，一季只用幾次；而同時打擊很多作用點的多作用點藥劑，幾十年來都還有效。上面的百分比會隨著你一直用同一組藥打同一種病而下降。')]);}
  // Koch's postulates
  h(T("Prove the cause: Koch's postulates","證明病因：柯霍氏法則"));
  const kd=DISEASE_ORDER.filter(d=>HH.ided.has(d)||HH.koch[d]);
@@ -6324,13 +6399,15 @@ function hhLesson(){for(let cz=0;cz<=1;cz++)for(let cx=-1;cx<=1;cx++)chunkAt(cx,
  WX.front='wet';WX.storm=false;WX.t=150}   // rain is on its way
 function hhSave(){return {v:2,inf:[...HH.inf].map(([k,v])=>[k,v.d,v.ph,v.t,v.scl]),apo:[...HH.apo].map(([k,t])=>[k,Math.round(t)]),bio:[...HH.bio],
  geno:[...HH.geno].map(([k,g])=>[k,g.g,g.crop,g.gen,g.line,+g.env.toFixed(2)]),tags:[...HH.tags],crossed:[...HH.crossed].map(([k,c])=>[k,c.g,c.from]),pollen:HH.pollen,
- spray:HH.spray.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),cover:HH.cover.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),seen:[...HH.seen],koch:HH.koch,ided:[...HH.ided],
- exam:HH.exam,foundSick:HH.foundSick,used:[...HH.used],lines:HH.lines,bst:HH.bst,ranks:[...HH.ranks],st:HH.st,clock:HH.clock,dirty:HH.dirty}}
+ spray:HH.spray.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until,s.product||'multisite']),cover:HH.cover.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),seen:[...HH.seen],koch:HH.koch,ided:[...HH.ided],
+ exam:HH.exam,foundSick:HH.foundSick,used:[...HH.used],lines:HH.lines,bst:HH.bst,ranks:[...HH.ranks],st:HH.st,clock:HH.clock,dirty:HH.dirty,
+ product:HH.product,uses:HH.uses,soil:HH.soil}}
 function hhLoad(sv){const d=sv&&sv.hh;Object.assign(HH,hhFresh());
  if(d&&d.v===2){for(const [k,dd,ph,t,scl] of d.inf||[])HH.inf.set(k,{d:dd,ph,t,scl});for(const [k,t] of d.apo||[])HH.apo.set(k,t);for(const [k,t] of d.bio||[])HH.bio.set(k,t);
   for(const [k,g,crop,gen,line,env] of d.geno||[])HH.geno.set(k,{g,crop,gen,line,env});HH.tags=new Set(d.tags||[]);for(const [k,g,from] of d.crossed||[])HH.crossed.set(k,{g,from});HH.pollen=d.pollen||null;
-  HH.spray=(d.spray||[]).map(([x,z,u])=>({x,z,until:u}));HH.cover=(d.cover||[]).map(([x,z,u])=>({x,z,until:u}));HH.seen=new Set(d.seen||[]);HH.koch=d.koch||{};HH.ided=new Set(d.ided||[]);
+  HH.spray=(d.spray||[]).map(([x,z,u,prod])=>({x,z,until:u,product:prod||'multisite'}));HH.cover=(d.cover||[]).map(([x,z,u])=>({x,z,until:u}));HH.seen=new Set(d.seen||[]);HH.koch=d.koch||{};HH.ided=new Set(d.ided||[]);
   HH.exam=d.exam|0;HH.foundSick=!!d.foundSick;HH.used=new Set(d.used||[]);HH.lines=d.lines||[];HH.lines.forEach(hhRegLine);Object.assign(HH.bst,d.bst||{});HH.ranks=new Set(d.ranks||[]);
+  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};
   Object.assign(HH.st,d.st||{});HH.clock=d.clock|0;HH.dirty=d.dirty|0;return}
  if(d)return;   // a world saved by an older version: keep it as it is
  hhLesson();
@@ -6407,7 +6484,10 @@ HH_NOTE_ORDER.splice(HH_NOTE_ORDER.indexOf('screen')+1,0,'quality','trial');
 {const _ch=bwCropHarvest;bwCropHarvest=function(b,x,y,z){const c=CROPS[b];
  if(c){const a=x!=null?{x,y,z}:BWS.aim,k=a?hk(a.x,a.y,a.z):null,g=k&&HH.geno.get(k),sick=!!HH_SICKOF[b]||b===243;
   if(g&&g.line&&YIELD[g.crop]&&(sick||(hhKind(c)&&c[1]===3))){const r=HH.trial[g.line]||(HH.trial[g.line]={crop:g.crop,w:[],sick:0});
-   r.w.push(+plantYield(g.crop,g.g,g.env,sick).toFixed(g.crop==='wheat'?2:1));if(sick)r.sick++;if(r.w.length>80){r.w.shift()}hhNote('trial')}}
+   // what the soil's nematodes take, before anything above ground is counted: the loss nobody sees
+   const nem=hhSoilLoss(g.crop);
+   r.w.push(+(plantYield(g.crop,g.g,g.env,sick)*(1-nem)).toFixed(g.crop==='wheat'?2:1));if(sick)r.sick++;if(r.w.length>80){r.w.shift()}hhNote('trial');
+   if(nem>.05&&!HH.seen.has('nemloss'))hhNote('nemloss')}}
  return _ch(b,x,y,z)}}
 
 // -- bench tests on a seed line: the standard disease assay (2 seeds) and the quality lab test (1 seed)
