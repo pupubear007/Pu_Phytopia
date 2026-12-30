@@ -12,6 +12,9 @@ import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {pruneOak,graftChance,GRAFT,trenchLine,hazard,scabInfection} from './trees.js';
+import {IMPLEMENTS,IMPL_ORDER,keepMid,residueDisease,sclerotiaAfter,compaction,compactionCost,DRAINAGE,SOILTEST,phSay} from './tillage.js';
+import {CUSTOM,MACHINES,ownCost,breakEvenAcres,planterSet,gpa,DROPLETS,sprayQuality,lossSay,combineSet,storageRisk,dryCost,carryOver} from './machinery.js';
+import {BUDGETS,variableCost,fixedCost,totalCost,margin,breakeven,sprayWorth,insure,INSURANCE,season} from './econ.js';
 import {climate,GH_GEAR,botrytis,cardSay,pestWeek,dayCost} from './greenhouse.js';
 import {MEDIUM,STERILANTS,sterilise,hormoneResult,meristem,BENCHES,transferRisk,SUBCULTURE,multiply,harden,rescue} from './tissue.js';
 import {IC as MIC,TABS as MTABS,PAGES as MPAGES,pagesOf as mPagesOf} from './manual.js';
@@ -3419,7 +3422,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  if(INV.sel!=null&&INV.s[INV.sel]&&!cr){const sr=scrapOf(INV.s[INV.sel].id);if(sr&&INV.s[INV.sel].n>=sr[2]){const sb=mk('button','bwiBtn',T('Scrap it (half of what it took comes back)','分解（拿回一半材料）'));sb.onclick=()=>bwScrap(INV.sel);left.append(sb)}}
  // right: crafting, or in Creative every block
  const right=mk('div','bwiRight');body.append(right);
- const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['lab','Lab','實驗室'],['gh','Greenhouse','溫室'],['manual','Manual','手冊'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
+ const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['lab','Lab','實驗室'],['gh','Greenhouse','溫室'],['farm','Field work','田間作業'],['manual','Manual','手冊'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
  if(!cr&&INV.tab==='all')INV.tab='craft';if(INV.tab==='trade'&&!(INV.trader&&!INV.trader.dead))INV.tab='craft';if(INV.tab==='furnace'&&!(FURN.cur&&BWP.furnace==='fuel'))INV.tab='craft';if(INV.tab==='chest'&&!CHST.cur)INV.tab='craft';right.append(tabs);
  if(INV.tab==='all'){const g=mk('div','bwiGrid wide');for(const id of [...Object.keys(BDEF).map(Number).filter(b=>b!==BK.WATER&&b!==BK.BEDROCK&&b!==BK.LAVA&&b!==BK.PORTAL&&b!==BK.DOORTOP&&b!==BK.BEDHEAD&&!NETHER_ONLY.has(b)),...Object.keys(BITEM).filter(k=>k!=='staff'&&!NETHER_ONLY.has(k))]){const s=mk('div','bwiSlot');s.append(slotFace({id,n:1,d:FOCUS[id]?FOCUS[id].dur:undefined}));s.title=bwName(id);
    s.onclick=()=>{invAdd(id,stackMax(id));bwHud(true)};g.append(s)}right.append(mk('p','bwiTip',T('Click a block to put a full stack in your pack.','點一下方塊，就會放一整疊進背包。')),g)}
@@ -3428,6 +3431,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  else if(INV.tab==='clinic')drawClinicTab(right,mk,T,zh,cr);
  else if(INV.tab==='lab')drawLabTab(right,mk,T,zh,cr);
  else if(INV.tab==='gh')drawGhTab(right,mk,T,zh,cr);
+ else if(INV.tab==='farm')drawFarmTab(right,mk,T,zh,cr);
  else if(INV.tab==='manual')drawManualTab(right,mk,T,zh);
  else if(INV.tab==='breed')drawBreedTab(right,mk,T,zh,cr);
  else if(INV.tab==='career')drawCareerTab(right,mk,T,zh,cr);
@@ -5991,7 +5995,7 @@ function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Ma
  // the sprayer carries one product at a time, and each pathogen counts how often it has met each group: that count
  // is what wears a single-site group out (SPRAYS in patho.js)
  product:'multisite',uses:{},abq:{},open:{},oak:{},haz:{},lastDay:null,
- lab:{},media:{},cult:[],cultN:0,gh:null,
+ lab:{},media:{},cult:[],cultN:0,gh:null,farm:null,
  // what the laboratory last reported for each crop's soil, and the true count it does not show you
  soil:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
@@ -6034,7 +6038,12 @@ const hhUses=(d,prod)=>(HH.uses[d+'|'+prod]|0);
 function hhUsed(d,prod){const k=d+'|'+prod;HH.uses[k]=(HH.uses[k]|0)+1}
 function hhProt(k,x,z,d,kind){const g=hhGeno(k,kind),ph=g?phenotype(kind,g.g,g.env):{hasR:false,partial:0};
  const sp=hhZone(HH.spray,x,z,4.5),prod=sp&&sp.product||null;
- return protection(d,{sprayed:!!sp,spray:prod,uses:prod?hhUses(d,prod):0,covered:!!hhZone(HH.cover,x,z,1.6),hasR:ph.hasR,partial:ph.partial})}
+ /* protection() gives what the spray, the cover and the plant's own genes keep off. The field work is the
+    other half: residue left on the surface carries over the pathogens that overwinter in it, and a compacted
+    field holds the water the soil-borne ones need. A spray that was put on badly protects proportionally. */
+ const keep=protection(d,{sprayed:!!sp,spray:prod,uses:prod?hhUses(d,prod):0,covered:!!hhZone(HH.cover,x,z,1.6),hasR:ph.hasR,partial:ph.partial});
+ const cov=sp?hhCover():1, sprayPart=sp?1-(1-keep)*cov:keep;
+ return Math.min(1.6,Math.max(0,sprayPart)*hhFieldMult(d))}
 
 // -- seed lines: each one is its own item, so you can plant, cross and test it
 const hhLineName=L=>{const C=CROP_INFO[L.crop];return L.rel?[`${C.en} '${L.rel}' (new variety)`,`${C.zh}「${L.rel}」（新品種）`]:[`${C.en} line ${L.n} (${L.gen})`,`${C.zh}品系 ${L.n}（${L.gen}）`]};
@@ -6219,7 +6228,7 @@ function hhTick(dt){if(!BW.on)return;const it=invHeld(),lens=!!(it&&it.id==='len
  for(const [x,y,z] of soils){const b=vget(x,y,z),k=hk(x,y,z);
   if(HH.bio.has(k)){const t=HH.bio.get(k)-1;if(R()<.5)burst(new V3(x+.5,y+1.05,z+.5),0x8ad86a,2,.4,.5,1);if(t<=0){HH.bio.delete(k);hhSoil(x,y,z,BK.FARMLAND);hhNote('biodone');continue}HH.bio.set(k,t)}
   if(b===230){const old=(px,pz)=>{const c=hhCropAt(px,y+1,pz);return !!c&&((c[0]==='soy'&&c[1]>=2)||c[0]==='soywm'||c[0]==='soydead')};
-   if(R()<apothecialChance({closed:canopyClosed(old(x,z),HH_N4.filter(([dx,dz])=>old(x+dx,z+dz)).length),rain,hydrated:bwHydrated(x,y,z),night})){vset(x,y,z,231);const [lo,hi]=WHITE_MOLD.apoLife;HH.apo.set(k,lo+R()*(hi-lo));hhNote('apo')}}
+   if(R()<apothecialChance({closed:canopyClosed(old(x,z),HH_N4.filter(([dx,dz])=>old(x+dx,z+dz)).length),rain,hydrated:bwHydrated(x,y,z),night})*hhSclerotiaMult()){vset(x,y,z,231);const [lo,hi]=WHITE_MOLD.apoLife;HH.apo.set(k,lo+R()*(hi-lo));hhNote('apo')}}
   else if(b===231){let life=HH.apo.get(k);if(life==null)life=60;life--;if(R()<.6)burst(new V3(x+.5,y+1.1,z+.5),0xd8b880,3,.8,.8,2);
    const wet=fav('wm',x,y+1,z);for(const h of hosts.wm){if(!h[3]||Math.abs(h[1]-y-1)>1)continue;const dd=Math.max(Math.abs(h[0]-x),Math.abs(h[2]-z));if(dd<=WHITE_MOLD.reach)tryInfect('wm',h,WHITE_MOLD.infectBase*wet/(1+dd))}
    if(life<=0){HH.apo.delete(k);vset(x,y,z,R()<WHITE_MOLD.spentAfterCups?BK.FARMLAND:230)}else HH.apo.set(k,life)}}
@@ -6383,6 +6392,59 @@ function hhOakDay(){const keys=Object.keys(HH.oak);if(!keys.length)return;
  bwSave()}
 function hhOakDrop(x,y,z,step){let n=0;for(let dy=0;dy<12&&n<14;dy++)for(let dx=-3;dx<=3&&n<14;dx++)for(let dz=-3;dz<=3&&n<14;dz++){
  const X=x+dx,Y=y+dy+2,Z=z+dz;if(vget(X,Y,Z)===BK.LEAVES&&Math.random()<.1*step){vset(X,Y,Z,BK.AIR);n++}}}
+/* ---------------- The field: tillage, machinery and the year's accounts ----------------
+   The rules are in tillage.js, machinery.js and econ.js, and tested there. What the player sets here is what
+   the ground is like when the seed goes in, what machines they own or hire, how the sprayer and the combine
+   are set, and what all of that costs. The links back into the rest of the game are four:
+   residue cover raises the diseases that overwinter on residue, burial takes sclerotia out of play for a
+   season, compaction holds water for the soil-borne ones, and the sprayer's coverage multiplies what a spray
+   is worth. The farm is 40 acres, a game setting, so that the published per-acre budgets mean something. */
+const FARM_ACRES=40;
+function hhFarmFresh(){return {passes:[],residue:1,ploughedLast:false,deep:0,compact:0,wetWork:0,own:{},
+ cal:{gpm:.3,mph:10,spacing:20,droplet:'medium'},plant:{rateK:34,depthCm:4,speed:5},
+ comb:{mph:4,drum:.5,concave:.5},moisture:16,drain:false,beds:false,ph:6.4,tested:false,ledger:[],crop:'soy'}}
+const hhFld=()=>HH.farm||(HH.farm=hhFarmFresh());
+function hhLedger(what,amount){const F=hhFld();F.ledger.push({what,amount:+amount.toFixed(2),day:W.days|0});
+ if(F.ledger.length>60)F.ledger.shift();moneyAdd(-amount)}
+// the soil is wet when it has rained lately, which is when a pass does the damage that lasts
+const hhSoilWet=()=>(WX.w&&WX.w.rain>.08)||WX.front==='wet';
+function hhTillPass(id){const F=hhFld();if(!hhAtBench())return;
+ const rate=(CUSTOM[id]&&CUSTOM[id].rate)||20,own=F.own[id==='moldboard'||id==='chisel'?'chiselp':'tractor'];
+ const cost=own?(ownCost(own===true?'chiselp':'chiselp',FARM_ACRES).total*FARM_ACRES):(rate*FARM_ACRES);
+ if(money()<cost){bwNote(LANG==='zh'?('這一趟要 $'+Math.round(cost)+'，錢不夠。'):('That pass costs $'+Math.round(cost)+' and you are short.'));return}
+ hhLedger({en:(IMPLEMENTS[id]?IMPLEMENTS[id].en:id)+(own?' (own machine)':' (custom hire)'),zh:(IMPLEMENTS[id]?IMPLEMENTS[id].zh:id)+(own?'（自有機具）':'（代耕）')},cost);
+ F.passes.push(id);F.residue*=keepMid(id,F.crop==='soy');
+ const D=IMPLEMENTS[id].depth;F.deep=Math.max(F.deep,D);
+ const wet=hhSoilWet();const C=compaction(F.compact,{wet,depthCm:D,heavy:id==='moldboard'});F.compact=C.level;if(wet)F.wetWork++;
+ hhCard(hhT(IMPLEMENTS[id].en,IMPLEMENTS[id].zh),hhL(IMPLEMENTS[id].note)+' '+hhL(C)+' '+hhL(residueDisease(F.residue)),true);
+ HH.used.add('till');bwSave();drawBwInv()}
+function hhFarmSeason(){const F=hhFld();F.ploughedLast=F.deep>=20;F.passes=[];F.residue=1;F.deep=0;
+ F.compact=Math.max(0,F.compact-.12);                      // a winter of freezing and thawing lifts a little of it
+ bwSave()}
+// what the field work has done to each disease, used on every infection attempt
+function hhFieldMult(d){const F=hhFld();let m=1;
+ if(d==='rust'||d==='blight')m*=residueDisease(F.residue).mult;
+ if(d==='rot'||d==='blight')m*=compactionCost(F.compact).water;
+ if(F.drain&&(d==='rot'||d==='blight'))m*=.7;
+ return m}
+function hhSclerotiaMult(){const F=hhFld();return sclerotiaAfter(F.deep,{ploughedLastYear:F.ploughedLast}).active}
+function hhCover(){const F=hhFld();return sprayQuality({droplet:F.cal.droplet,systemic:false,windMph:4,gpaSet:gpa(F.cal)}).cover}
+function hhBuy(id){const F=hhFld();const M=MACHINES[id];if(!M||F.own[id]||!hhAtBench())return;
+ if(money()<M.price){bwNote(LANG==='zh'?('這台要 $'+M.price.toLocaleString('en-US')+'，錢不夠。買不起的時候，代耕就是答案。'):('That machine costs $'+M.price.toLocaleString('en-US')+' and you are short. When you cannot buy, hiring the job done is the answer.'));return}
+ hhLedger({en:'Bought a '+M.en,zh:'買了'+M.zh},M.price);F.own[id]=true;
+ const be=breakEvenAcres(id,id==='combine'?CUSTOM.combineBean.rate:id==='sprayer'?CUSTOM.spray.rate:id==='planter'?CUSTOM.plant.rate:CUSTOM.chisel.rate);
+ hhCard(hhT('Bought: '+M.en,'買下：'+M.zh),hhL({
+  en:`It costs $${ownCost(id,FARM_ACRES).total} an acre on ${FARM_ACRES} acres, against $${(id==='combine'?CUSTOM.combineBean.rate:id==='sprayer'?CUSTOM.spray.rate:id==='planter'?CUSTOM.plant.rate:CUSTOM.chisel.rate)} to hire the job done. It pays for itself at about ${be===Infinity?'no':be.toLocaleString('en-US')} acres, and this farm has ${FARM_ACRES}.`,
+  zh:`在 ${FARM_ACRES} 英畝的規模下，每英畝成本 $${ownCost(id,FARM_ACRES).total}，代耕則是 $${(id==='combine'?CUSTOM.combineBean.rate:id==='sprayer'?CUSTOM.spray.rate:id==='planter'?CUSTOM.plant.rate:CUSTOM.chisel.rate)}。大約要 ${be===Infinity?'無限多':be.toLocaleString('en-US')} 英畝才划得來，而這座農場只有 ${FARM_ACRES} 英畝。`}),true);
+ bwSave();drawBwInv()}
+function hhSoilTest(){const F=hhFld();if(!hhAtBench()||money()<SOILTEST.cost)return;
+ hhLedger({en:'Soil test',zh:'土壤檢測'},SOILTEST.cost);F.tested=true;
+ F.ph=+(5.4+Math.random()*2.6).toFixed(1);
+ hhCard(hhT('Soil test','土壤檢測'),hhL(SOILTEST.note)+' pH '+F.ph+'. '+hhL(phSay(F.ph)),true);bwSave();drawBwInv()}
+function hhDrain(){const F=hhFld();if(F.drain||!hhAtBench())return;const cost=DRAINAGE.cost;
+ if(money()<cost){bwNote(LANG==='zh'?('埋排水管要 $'+cost+'，錢不夠。'):('Tile drainage costs $'+cost+' and you are short.'));return}
+ hhLedger({en:'Tile drainage',zh:'埋設排水管'},cost);F.drain=true;
+ hhCard(hhT('Tile drainage','地下排水'),hhL(DRAINAGE.note),true);bwSave();drawBwInv()}
 /* ---------------- The greenhouse ----------------
    A frame, and then whatever you fit it with. You set the climate and live with what it favours: the rules are
    in greenhouse.js and tested there. What the player sets is a night temperature, whether the vents run, the
@@ -6632,7 +6694,7 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
  const sel=(opts,val,fn)=>{const s2=mk('select',null);for(const [v,label] of opts){const o=mk('option',null,label);o.value=String(v);if(String(val)===String(v))o.selected=true;s2.append(o)}
   s2.onchange=()=>{fn(s2.value);bwSave();drawBwInv()};return s2};
- const setRow=(label,node)=>{const r=mk('div','bwiRec');r.style.gridTemplateColumns='auto 1fr';r.append(mk('b',null,label),node);box.append(r)};
+ const setRow=(bx,label,node)=>{const r=mk('div','bwiRec');r.style.gridTemplateColumns='auto 1fr';r.append(mk('b',null,label),node);bx.append(r)};
  if(!G.up){p(T('No greenhouse yet. The builder in the hamlet sells the frame and the glazing, and then each piece of equipment separately.','還沒有溫室。村裡的建材商賣骨架和覆蓋材，設備則是一件一件分開賣。'));
   hhRow(box,mk,T('Put up the frame','搭起骨架'),T('needs the frame and glazing, and you have to be at the bench','需要骨架與覆蓋材，而且要在實驗桌旁'),
    [[T('Build','搭建'),near&&invCount('ghframe')>0,()=>hhGhBuild()]]);
@@ -6650,12 +6712,12 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
   for(const [item,key] of GH_PARTS){const have=hhGhHas(key),g=GH_GEAR[key];
    hhRow(box,mk,hhL(g)+(have?' ✓':''),hhL(g.note),
     [[have?T('fitted','已裝'):T('Fit','安裝'),!have&&near&&invCount(item)>0,()=>hhGhFit(item,key)]])}
-  if(hhGhHas('heat'))setRow(T('Night temperature','夜溫'),sel([0,10,14,16,18,21].map(v=>[v,v?v+'°C':T('heater off','不加溫')]),G.set.heat,v=>G.set.heat=+v));
-  if(hhGhHas('vent'))setRow(T('Vent and heat cycles','換氣與加溫循環'),sel([['on',T('running at dusk and dawn','黃昏與清晨運轉')],['off',T('off','關閉')]],G.set.vent?'on':'off',v=>G.set.vent=v==='on'));
-  if(hhGhHas('shade'))setRow(T('Shade screen','遮陰網'),sel([['on',T('drawn','拉上')],['off',T('open','收起')]],G.set.shade?'on':'off',v=>G.set.shade=v==='on'));
-  if(hhGhHas('lights'))setRow(T('Grow lights','補光燈'),sel([['on',T('on','開')],['off',T('off','關')]],G.set.lights?'on':'off',v=>G.set.lights=v==='on'));
-  if(hhGhHas('irrig'))setRow(T('Water at','給水時間'),sel([['morning',T('early in the day','一早')],['evening',T('late in the day','傍晚')]],G.set.water,v=>G.set.water=v));
-  if(hhGhHas('haf'))setRow(T('Air circulation fans','循環風扇'),sel([['on',T('running','運轉')],['off',T('off','關閉')]],G.set.haf?'on':'off',v=>G.set.haf=v==='on'));
+  if(hhGhHas('heat'))setRow(box,T('Night temperature','夜溫'),sel([0,10,14,16,18,21].map(v=>[v,v?v+'°C':T('heater off','不加溫')]),G.set.heat,v=>G.set.heat=+v));
+  if(hhGhHas('vent'))setRow(box,T('Vent and heat cycles','換氣與加溫循環'),sel([['on',T('running at dusk and dawn','黃昏與清晨運轉')],['off',T('off','關閉')]],G.set.vent?'on':'off',v=>G.set.vent=v==='on'));
+  if(hhGhHas('shade'))setRow(box,T('Shade screen','遮陰網'),sel([['on',T('drawn','拉上')],['off',T('open','收起')]],G.set.shade?'on':'off',v=>G.set.shade=v==='on'));
+  if(hhGhHas('lights'))setRow(box,T('Grow lights','補光燈'),sel([['on',T('on','開')],['off',T('off','關')]],G.set.lights?'on':'off',v=>G.set.lights=v==='on'));
+  if(hhGhHas('irrig'))setRow(box,T('Water at','給水時間'),sel([['morning',T('early in the day','一早')],['evening',T('late in the day','傍晚')]],G.set.water,v=>G.set.water=v));
+  if(hhGhHas('haf'))setRow(box,T('Air circulation fans','循環風扇'),sel([['on',T('running','運轉')],['off',T('off','關閉')]],G.set.haf?'on':'off',v=>G.set.haf=v==='on'));
   const bill=dayCost({out:C.temp-6,heat:hhGhHas('heat')?G.set.heat:0,vent:hhGhHas('vent')&&G.set.vent,hours:14,lights:hhGhHas('lights')&&G.set.lights});
   p(T('At this setting a day costs about $','照這個設定，一天大約花 $')+bill.total.toFixed(2)+T(': heating $','：加溫 $')+bill.heating.toFixed(2)+T(', venting $',' 、換氣 $')+bill.venting.toFixed(2)+(bill.lights?T(', lights $',' 、燈 $')+bill.lights.toFixed(2):'')+'.','bwiGuide');
   hhExplain(box,mk,T('Why venting and heating go together','為什麼換氣要和加溫一起'),[
@@ -6693,6 +6755,115 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
    T('Thrips are a millimetre and a half long and they live inside flowers and folded leaves, so by the time a plant looks damaged there are thousands. A yellow card catches the adults as they fly between plants, and the count on it each week is the only thing that tells you whether the population is going up or down.','薊馬只有一點五毫米，住在花裡和捲起來的葉片中，等到植株看得出受害時已經有好幾千隻。黃色黏板會黏住在植株之間飛行的成蟲，每週的數字是唯一能告訴你族群在增加還是減少的東西。'),
    T('Rutgers Cooperative Extension gives a starting threshold of 15 adults a card a week for one card to a thousand square feet, and says plainly that the figure is arbitrary: under 10 on a sensitive crop, 18 to 30 on a moderately sensitive one, 40 or more on a poinsettia once its leaves have matured, 2 while predatory mites are being released, and 1 where a tospovirus is about, because there every thrips is carrying a virus from plant to plant.','羅格斯大學推廣部給的起始閾值是每千平方英尺一張板、每週 15 隻成蟲，而且明講這個數字是任意訂的：敏感作物低於 10 隻，中度敏感的 18 到 30 隻，聖誕紅葉片成熟後 40 隻以上，釋放捕食蟎期間 2 隻，而有番茄斑萎病毒類存在時是 1 隻，因為那時每一隻薊馬都在把病毒從一株帶到另一株。'),
    T('A screen on the vents stops what is trying to get in and does nothing about what is already inside, and a mesh fine enough for thrips cuts the airflow badly, so the vents have to be made bigger to match.','通風口的防蟲網擋的是想進來的，對已經在裡面的沒有作用；而細到能擋薊馬的網目會嚴重阻礙氣流，所以通風口必須相應加大。')]);});
+}
+function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic'),F=hhFld();right.append(box);
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ const sel=(opts,val,fn)=>{const s2=mk('select',null);for(const [v,label] of opts){const o=mk('option',null,label);o.value=String(v);if(String(val)===String(v))o.selected=true;s2.append(o)}
+  s2.onchange=()=>{fn(s2.value);bwSave();drawBwInv()};return s2};
+ const setRow=(bx,label,node)=>{const r=mk('div','bwiRec');r.style.gridTemplateColumns='auto 1fr';r.append(mk('b',null,label),node);bx.append(r)};
+ p(T('This farm is ','這座農場 ')+FARM_ACRES+T(' acres, so every price on this page is what it costs to do the whole field.',' 英畝，所以這一頁的每個價格都是整塊田做一次的費用。')+(near?'':T(' Stand at the lab bench to order work.',' 要在實驗桌旁才能安排作業。')),'bwiGuide');
+ // -- tillage
+ hhSection(box,mk,'till',T('Tillage and land preparation','整地與土地準備'),
+  Math.round(F.residue*100)+T('% residue left',' % 殘體覆蓋')+' · '+T('compaction ','壓實 ')+Math.round(F.compact*100)+'%',box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  p(hhL(residueDisease(F.residue))+(F.deep?' '+hhL(sclerotiaAfter(F.deep,{ploughedLast:F.ploughedLast})):''),'bwiGuide');
+  if(F.compact>.15)p(hhL(compactionCost(F.compact)));
+  if(hhSoilWet())p(T('The ground is wet. A pass now seals the pores and leaves a pan that takes years to undo.','現在土是濕的。這時候下田會把孔隙壓死，留下要好幾年才能恢復的壓實層。'));
+  for(const id of IMPL_ORDER){const I=IMPLEMENTS[id],rate=(CUSTOM[id]&&CUSTOM[id].rate)||20,nt=id==='notill';
+   hhRow(box,mk,hhL(I)+' · '+Math.round(keepMid(id,F.crop==='soy')*100)+T('% residue left','% 殘體留存'),
+    hhL(I.note),[[nt?T('no pass to make','不需整地'):T('Run it · $','作業 · $')+Math.round(rate*FARM_ACRES),near&&!nt,()=>hhTillPass(id)]])}
+  hhRow(box,mk,T('Soil test','土壤檢測'),F.tested?('pH '+F.ph+' · '+hhL(phSay(F.ph))):hhL(SOILTEST.note),
+   [[T('Send one · $','送驗 · $')+SOILTEST.cost,near,()=>hhSoilTest()]]);
+  hhRow(box,mk,T('Tile drainage','地下排水管'),F.drain?T('laid','已埋設'):hhL(DRAINAGE.note),
+   [[F.drain?T('laid','已埋設'):T('Lay it · $','埋設 · $')+DRAINAGE.cost,near&&!F.drain,()=>hhDrain()]]);
+  hhRow(box,mk,T('Start a new season','開始新的一季'),T('the passes reset, and what you buried deep last year comes back up if you plough again','整地紀錄歸零；如果再翻耕，去年埋下去的會重新翻上來'),
+   [[T('New season','新的一季'),near,()=>{hhFarmSeason();bwNote(LANG==='zh'?'新的一季開始了。':'A new season.');drawBwInv()}]]);
+  hhExplain(box,mk,T('What tillage does to disease','整地對病害做了什麼'),[
+   T('Residue is where last year\'s pathogens are. A leaf spot that overwinters in maize stalks or wheat straw starts next spring from the straw lying on the surface, so burying it cuts the inoculum, and leaving it keeps it. The published figures are how much is left after one pass: a moldboard plough leaves under a tenth, a chisel plough half to two thirds, a no-till planter nearly all of it.','殘體就是去年病原所在的地方。在玉米稈或麥稈上越冬的葉斑病，明年春天就從地表的殘稈開始，所以把它埋掉就減少接種源，留著就留住它。公開的數據是每做一趟之後還剩多少：鏵式犁留下不到十分之一，鑿式犁留下一半到三分之二，免耕播種機幾乎全留。'),
+   T('That is one side. The other is that the residue is also the cover that stops the soil washing away and the mulch that holds the water, and the field that is ploughed clean every year loses both. Whether to bury the residue is a choice between two real costs, not a question with one right answer.','這是一面。另一面是，殘體同時也是防止土壤流失的覆蓋，和保住水分的敷蓋，而每年翻得乾乾淨淨的田兩樣都失去。要不要把殘體埋掉，是在兩種真實代價之間取捨，不是只有一個正確答案的題目。'),
+   T('Sclerotia are a special case. They germinate near the surface, so ploughing them deep stops them for a season. Plough again next year and you bring last year\'s back up, which is why the benefit only holds for the farm that buries once and then stops. And a pass on wet ground seals the pores and leaves a pan below the working depth, where roots stop and water stands, which is exactly what the soil-borne pathogens of wet ground want.','菌核是特例。它們只能在接近地表時發芽，所以深埋可以讓它們一季失效。但明年再翻一次，就把去年埋下去的翻上來，所以這個好處只屬於「埋一次然後停手」的田。另外，在土濕時作業會把孔隙壓死，在作業深度下方留下一層壓實層，根到那裡就停、水也積在那裡，而這正是濕土型土壤傳播病原要的。')]);});
+ // -- machinery
+ hhSection(box,mk,'mach',T('Machinery: own it or hire it','農機：自購或代耕'),
+  Object.keys(F.own).length?Object.keys(F.own).length+T(' machines owned',' 台自有'):T('all work hired in','全部代耕'),box=>{
+  for(const id of Object.keys(MACHINES)){const M=MACHINES[id],have=F.own[id];
+   const rate=id==='combine'?CUSTOM.combineBean.rate:id==='sprayer'?CUSTOM.spray.rate:id==='planter'?CUSTOM.plant.rate:CUSTOM.chisel.rate;
+   const oc=ownCost(id,FARM_ACRES),be=breakEvenAcres(id,rate);
+   hhRow(box,mk,hhL(M)+(have?' ✓':''),
+    T('owning costs $','自有每英畝 $')+oc.total+T(' an acre here, hiring $',' ，代耕 $')+rate+T(' · pays off at ',' · 約 ')+(be===Infinity?'—':be.toLocaleString('en-US'))+T(' acres',' 英畝才划算'),
+    [[have?T('owned','已擁有'):T('Buy · $','購買 · $')+M.price.toLocaleString('en-US'),!have&&near,()=>hhBuy(id)]])}
+  hhExplain(box,mk,T('Why a small farm hires','為什麼小農場用代耕'),[
+   T('A machine costs the same whether it works one acre or three thousand. Depreciation, the interest on the money tied up in it, insurance and a shed fall on every acre you farm, so the cost an acre is the fixed cost divided by your acres. That is the whole arithmetic, and it is why the same combine is twelve dollars an acre on one farm and two hundred on another.','一台機器不管做一英畝還是三千英畝，固定成本都一樣。折舊、押在上面的資金利息、保險和倉庫都要攤在你耕作的每一英畝上，所以每英畝成本就是固定成本除以你的面積。全部的算術就是這樣，所以同一台聯合收穫機在一個農場是每英畝十二美元，在另一個農場是兩百美元。'),
+   T('Against that is the custom rate, what a contractor charges to come and do the job. The acres where the two are equal is the break-even, and below it hiring is simply cheaper. The rates here are the averages from the University of Wisconsin Extension survey of 2025 farm operations, with the spraying figures from its 2024 survey.','另一邊是代耕費率，也就是請人來做一趟要多少錢。兩者相等的面積就是損益平衡點，在那以下，代耕就是比較便宜。這裡的費率取自威斯康辛大學推廣部 2025 年農場作業調查的平均值，噴藥則取自該調查的 2024 年資料。'),
+   T('There is one thing hiring does not buy, and it matters here: timeliness. The contractor comes when the contractor can, and a fungicide that goes on four days late is a fungicide that was not worth buying.','代耕買不到一樣東西，而這件事在這裡很要緊：時效。代耕業者什麼時候有空什麼時候來，而晚四天才噴下去的殺菌劑，等於白買。')]);});
+ // -- planting and calibration
+ hhSection(box,mk,'cal',T('Setting the machines','機具設定'),
+  T('planter ','播種機 ')+F.plant.rateK+T('k seeds · sprayer ','千粒 · 噴藥機 ')+gpa(F.cal).toFixed(0)+T(' gal/acre',' 加侖/英畝'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  const ps=planterSet({...F.plant,soilWet:hhSoilWet()});
+  setRow(box,T('Seeding rate','播種量'),sel([24,28,32,34,38,42].map(v=>[v,v+T('k seeds/acre','千粒/英畝')]),F.plant.rateK,v=>F.plant.rateK=+v));
+  setRow(box,T('Depth','深度'),sel([1.5,2.5,4,5,8].map(v=>[v,v+' cm']),F.plant.depthCm,v=>F.plant.depthCm=+v));
+  setRow(box,T('Planting speed','播種速度'),sel([4,5,6,8,11].map(v=>[v,v+' mph']),F.plant.speed,v=>F.plant.speed=+v));
+  p(hhL(ps),'bwiGuide');
+  setRow(box,T('Nozzle output','噴頭流量'),sel([.2,.3,.4,.5,.8].map(v=>[v,v+' gpm']),F.cal.gpm,v=>F.cal.gpm=+v));
+  setRow(box,T('Sprayer speed','噴藥速度'),sel([6,8,10,12,15].map(v=>[v,v+' mph']),F.cal.mph,v=>F.cal.mph=+v));
+  setRow(box,T('Nozzle spacing','噴頭間距'),sel([15,20,30].map(v=>[v,v+' in']),F.cal.spacing,v=>F.cal.spacing=+v));
+  setRow(box,T('Droplet size','霧滴大小'),sel(Object.keys(DROPLETS).map(k=>[k,hhL(DROPLETS[k])]),F.cal.droplet,v=>F.cal.droplet=v));
+  const q=sprayQuality({droplet:F.cal.droplet,windMph:4,gpaSet:gpa(F.cal)});
+  p(T('That is ','這樣是 ')+gpa(F.cal).toFixed(1)+T(' gallons an acre. ',' 加侖/英畝。')+hhL(q)+T(' Your sprays in the field are worth that much of what the label promises.',' 你在田裡噴的藥，效果就是標示承諾的這個比例。'),'bwiGuide');
+  hhExplain(box,mk,T('The 5940 formula, and why speed is in it','5940 公式，以及為什麼速度在裡面'),[
+   T('Gallons an acre equals 5,940 times the gallons a minute from one nozzle, divided by the speed in miles an hour times the nozzle spacing in inches. The 5,940 is the unit conversion and nothing else. The formula is the same on every extension sheet in the country.','每英畝加侖數 = 5,940 × 單一噴頭每分鐘加侖數 ÷（英里時速 × 噴頭間距英吋）。5,940 只是單位換算，沒有別的意思。全國每一份推廣資料上的公式都一樣。'),
+   T('Speed is in the denominator, so a sprayer that speeds up and changes nothing else puts out less per acre and is no longer applying the rate on the label. That is an illegal application and an underdose that selects for resistance, from one change nobody wrote down.','速度在分母，所以噴藥機只要加快、其他都不改，每英畝的藥量就變少，也就不再是標示上的施用量了。這是違法施用，也是一次會篩選出抗藥性的低劑量施用，而起因只是一個沒人記下來的改動。'),
+   T('Droplet size is the other half. Fine droplets cover the leaf best and drift furthest; coarse droplets stay where they are put and cover worst. A contact product lives or dies by coverage; a systemic one moves inside the plant, so it can be put on coarse into a breeze.','霧滴大小是另一半。細霧滴覆蓋最好，也飄得最遠；粗霧滴留在原地，覆蓋最差。接觸型藥劑成敗全看覆蓋；系統型藥劑會在植物體內移動，所以在有風時可以用粗霧滴噴。')]);});
+ // -- harvest
+ hhSection(box,mk,'harv',T('Harvest and storage','收穫與貯藏'),
+  T('loss ','損失 ')+combineSet({...F.comb,crop:F.crop}).perSqFt+T(' seeds/sq ft · moisture ',' 粒/平方英尺 · 含水率 ')+F.moisture+'%',box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  setRow(box,T('Ground speed','行走速度'),sel([2.5,3,4,5,7].map(v=>[v,v+' mph']),F.comb.mph,v=>F.comb.mph=+v));
+  setRow(box,T('Drum speed','滾筒轉速'),sel([[.1,T('slow','慢')],[.3,T('slower than standard','偏慢')],[.5,T('standard','標準')],[.7,T('faster than standard','偏快')],[.95,T('fast','快')]],F.comb.drum,v=>F.comb.drum=+v));
+  setRow(box,T('Concave','凹板間隙'),sel([[.1,T('tight','緊')],[.3,T('tighter','偏緊')],[.5,T('standard','標準')],[.7,T('looser','偏鬆')],[.9,T('loose','鬆')]],F.comb.concave,v=>F.comb.concave=+v));
+  const C=combineSet({...F.comb,crop:F.crop}),B=BUDGETS[F.crop]||BUDGETS.soy;
+  p(hhL(C)+' '+hhL(lossSay(F.crop==='soy'?'soy':F.crop==='wheat'?'wheat':'soy',C.perSqFt,B.yield)),'bwiGuide');
+  setRow(box,T('Harvest moisture','收穫含水率'),sel([11,13,15,16,18,21].map(v=>[v,v+'%']),F.moisture,v=>F.moisture=+v));
+  const S=storageRisk(F.crop==='soy'?'soy':F.crop==='wheat'?'wheat':'potato',F.moisture,12);
+  p(hhL(S)+(S.over?' '+T('Drying it down costs about $','烘乾大約要 $')+dryCost(B.yield*FARM_ACRES,F.moisture,F.moisture-S.over)+T(' for this field.',' 。'):''));
+  hhRow(box,mk,T('Wash the machine down before the next field','進下一塊田之前先洗機具'),hhL(carryOver({washed:!!F.washed,order:F.cleanFirst?'cleanFirst':'dirtyFirst'})),
+   [[T('Wash it','清洗'),near,()=>{F.washed=true;bwNote(LANG==='zh'?'洗掉了機具上的土。土壤傳播的病原就是搭這些土旅行的。':'Washed the soil off. Soil-borne pathogens travel on that soil and nothing else.');bwSave();drawBwInv()}],
+    [F.cleanFirst?T('clean fields first ✓','先做乾淨田 ✓'):T('Work clean fields first','改成先做乾淨的田'),!F.cleanFirst,()=>{F.cleanFirst=true;bwSave();drawBwInv()}]]);
+  hhExplain(box,mk,T('Counting loss instead of guessing it','用數的，不要用猜的'),[
+   T('Loss is counted on the ground behind the machine, in a frame of a known size. The published conversions: two maize kernels a square foot, four soybean seeds a square foot for medium seed, about twenty wheat kernels a square foot, each equal to one bushel an acre. Extension puts acceptable loss at 2 to 4 per cent and says ten per cent and more is not unusual, which is the real point: the machine will not tell you.','損失要在機器後面的地上，用一個已知面積的框來數。公開的換算：玉米每平方英尺 2 粒、中粒大豆每平方英尺 4 粒、小麥每平方英尺約 20 粒，各等於每英畝 1 蒲式耳。推廣單位認為可接受的損失是 2% 到 4%，並說 10% 以上並不罕見，而這才是重點：機器不會告訴你。'),
+   T('Where the loss comes from decides what to change. Seeds on the ground in front of the machine came off the header, and the cure is to slow down and set the reel and the cutterbar. Seeds behind it went through the machine, and the cure is the drum speed and the concave. Run the drum too fast and the grain stops being lost and starts being cracked instead, which the elevator docks and the storage moulds get into.','損失從哪裡來，決定你要改什麼。機器前方地上的穀粒是割台掉的，對策是放慢速度、調整撥禾輪和割刀。機器後方的是從機器裡漏出去的，對策是滾筒轉速和凹板間隙。滾筒轉太快，穀粒就不是掉了，而是被打破，糧商會扣錢，貯藏黴菌也從破口進去。'),
+   T('And what goes in the bin is alive. Grain respires, and above the moisture that keeps, the storage fungi grow on it: 15 per cent for maize, 13 for soybeans, 13.5 for wheat. Warm and wet and the bin is a culture flask.','還有，進倉的穀物是活的。它會呼吸，而含水率高過可安全貯藏的界線，貯藏真菌就長在上面：玉米 15%、大豆 13%、小麥 13.5%。又熱又濕的穀倉就是一個培養瓶。')]);});
+ // -- the year's accounts
+ hhSection(box,mk,'econ',T("This season's accounts",'這一季的帳'),
+  T('spent $','已花 $')+Math.abs(season(F.ledger).spend).toFixed(0)+T(' so far',' '),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  const crop=F.crop,B=BUDGETS[crop];
+  setRow(box,T('Budget for','預算作物'),sel(Object.keys(BUDGETS).map(c=>[c,hhL(BUDGETS[c])]),crop,v=>F.crop=v));
+  const tbl=mk('table','hhRisk');const tr=(a,b2,tag='td')=>{const r=mk('tr',null);for(const c of [a,b2]){const e=mk(tag,null);e.textContent=c;r.append(e)}tbl.append(r)};
+  tr(T('Line','項目'),T('$ an acre','每英畝 $'),'th');
+  tr(T('Seed','種子'),B.seed);tr(T('Fertiliser','肥料'),B.fert);tr(T('Chemicals','農藥'),B.chem);
+  tr(T('Machinery fuel and repairs','機具燃油與維修'),B.machine);tr(T('Other variable','其他變動成本'),B.other);
+  tr(T('Variable cost','變動成本小計'),variableCost(crop));
+  tr(T('Labour, machinery ownership, land','人工、機具折舊、地租'),fixedCost(crop));
+  tr(T('Total cost','總成本'),totalCost(crop));
+  tr(T('Revenue at ','收入（')+B.yield+' '+B.unit+' × $'+B.price+'）',margin(crop).revenue);
+  box.append(tbl);
+  const be=breakeven(crop);p(hhL(be),'bwiGuide');
+  p(T('Source: ','資料來源：')+B.source+(B.guess?T(' — these three are the game\'s own figures, not a published budget.',' — 這三種是遊戲自己的數字，不是公開預算。'):''),'bwiGuide');
+  const w=sprayWorth({crop,cost:Math.round(CUSTOM.sprayFung.rate+18),saveShare:.08});
+  p(T('A fungicide pass at $','噴一次殺菌劑 $')+Math.round(CUSTOM.sprayFung.rate+18)+T(' an acre: ',' /英畝：')+hhL(w));
+  const lv=F.insure||0.75,I=insure(crop,lv);
+  setRow(box,T('Revenue insurance','收入保險'),sel(INSURANCE.levels.map(l=>[l,Math.round(l*100)+'%']),lv,v=>F.insure=+v));
+  p(hhL(I));
+  const S=season(F.ledger);
+  if(F.ledger.length){const t2=mk('table','hhRisk');const r2=(a,b2,tag='td')=>{const r=mk('tr',null);for(const c of [a,b2]){const e=mk(tag,null);e.textContent=c;r.append(e)}t2.append(r)};
+   r2(T('What you actually spent','你實際花的'),'$','th');
+   for(const row of F.ledger.slice(-10))r2(hhL(row.what),'-$'+Math.abs(row.amount).toFixed(0));
+   r2(T('Total','合計'),'-$'+Math.abs(S.spend).toFixed(0));box.append(t2)}
+  hhExplain(box,mk,T('Reading a budget','怎麼看一份預算'),[
+   T('A published budget is an average of other people\'s farms in one place in one year, at whatever the futures market said on the day it was written. It is a yardstick, not your field. The numbers above come from the Purdue crop cost and return guide for 2026 and the North Dakota State University projected 2026 budgets; potato, sugar beet and carrot are the game\'s own figures and say so.','公開預算是某地、某一年、別人農場的平均值，價格則是寫那份資料當天期貨市場的數字。它是一把尺，不是你的田。上面的數字取自 2026 年普渡大學作物成本與收益指南，以及北達科他州立大學 2026 年預估預算；馬鈴薯、甜菜和胡蘿蔔是遊戲自己的數字，而且有標明。'),
+   T('Two figures are worth carrying in your head. The breakeven yield is how much has to come off the field to cover every cost at today\'s price. The breakeven price is what it has to sell for at the yield you expect. A disease that takes ten per cent in a year when you are five per cent above breakeven is not a yield problem, it is the whole margin.','有兩個數字值得記在腦子裡。損益平衡產量，是在今天的價格下，田裡要收多少才能打平全部成本。損益平衡價格，是在你預期的產量下，要賣到多少錢。在你只比損益平衡高 5% 的那一年，拿走 10% 的病害不是產量問題，那是你全部的利潤。'),
+   T('And every decision in the field is a partial budget: what it adds, what it saves, what it costs and what it gives up. A fungicide does not have to work. It has to save more than it costs, at this price, on this crop, and above the point where the four numbers meet it does and below it does not, however good the product is.','而且田裡的每一個決定都是一份部分預算：它增加什麼、省下什麼、花掉什麼、放棄什麼。殺菌劑不是「有效」就夠了，它必須在這個價格、這個作物上省下的比花掉的多。四個數字相交的那一點之上它划算，之下就不划算，不管藥本身有多好。')]);});
 }
 /* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
    The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
@@ -6895,13 +7066,13 @@ function hhSave(){return {v:2,inf:[...HH.inf].map(([k,v])=>[k,v.d,v.ph,v.t,v.scl
  geno:[...HH.geno].map(([k,g])=>[k,g.g,g.crop,g.gen,g.line,+g.env.toFixed(2)]),tags:[...HH.tags],crossed:[...HH.crossed].map(([k,c])=>[k,c.g,c.from]),pollen:HH.pollen,
  spray:HH.spray.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until,s.product||'multisite']),cover:HH.cover.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),seen:[...HH.seen],koch:HH.koch,ided:[...HH.ided],
  exam:HH.exam,foundSick:HH.foundSick,used:[...HH.used],lines:HH.lines,bst:HH.bst,ranks:[...HH.ranks],st:HH.st,clock:HH.clock,dirty:HH.dirty,
- product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz,lab:HH.lab,media:HH.media,cult:HH.cult,cultN:HH.cultN,gh:HH.gh}}
+ product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz,lab:HH.lab,media:HH.media,cult:HH.cult,cultN:HH.cultN,gh:HH.gh,farm:HH.farm}}
 function hhLoad(sv){const d=sv&&sv.hh;Object.assign(HH,hhFresh());
  if(d&&d.v===2){for(const [k,dd,ph,t,scl] of d.inf||[])HH.inf.set(k,{d:dd,ph,t,scl});for(const [k,t] of d.apo||[])HH.apo.set(k,t);for(const [k,t] of d.bio||[])HH.bio.set(k,t);
   for(const [k,g,crop,gen,line,env] of d.geno||[])HH.geno.set(k,{g,crop,gen,line,env});HH.tags=new Set(d.tags||[]);for(const [k,g,from] of d.crossed||[])HH.crossed.set(k,{g,from});HH.pollen=d.pollen||null;
   HH.spray=(d.spray||[]).map(([x,z,u,prod])=>({x,z,until:u,product:prod||'multisite'}));HH.cover=(d.cover||[]).map(([x,z,u])=>({x,z,until:u}));HH.seen=new Set(d.seen||[]);HH.koch=d.koch||{};HH.ided=new Set(d.ided||[]);
   HH.exam=d.exam|0;HH.foundSick=!!d.foundSick;HH.used=new Set(d.used||[]);HH.lines=d.lines||[];HH.lines.forEach(hhRegLine);Object.assign(HH.bst,d.bst||{});HH.ranks=new Set(d.ranks||[]);
-  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};HH.lab=d.lab||{};HH.media=d.media||{};HH.cult=d.cult||[];HH.cultN=d.cultN|0;HH.gh=d.gh||null;
+  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};HH.lab=d.lab||{};HH.media=d.media||{};HH.cult=d.cult||[];HH.cultN=d.cultN|0;HH.gh=d.gh||null;HH.farm=d.farm||null;
   Object.assign(HH.st,d.st||{});HH.clock=d.clock|0;HH.dirty=d.dirty|0;return}
  if(d)return;   // a world saved by an older version: keep it as it is
  hhLesson();
