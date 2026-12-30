@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled};\n'+src.slice(end);
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK};\n'+src.slice(end);
 fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
@@ -155,5 +155,21 @@ console.log('goal now:',T.hhNextGoal());
 // save and load
 const sv=JSON.parse(JSON.stringify({hh:T.hhSave()}));const n0=T.HH.inf.size,l0=T.HH.lines.length,t0=Object.keys(T.HH.trial).length;T.hhLoad(sv);console.log('save/load trial lines',t0,'->',Object.keys(T.HH.trial).length,'field trials',sv.hh.met.length,'->',T.HH.met.length,'line records',Object.keys(sv.hh.fth||{}).length,'->',Object.keys(T.HH.fth||{}).length,'(wheat line with 3 trials:',(T.HH.fth[T.HH.met[1].entries.find(e=>!e.role).id]||[]).length+')','lab results',Object.keys(T.HH.res).length);
 console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.lines.length,'item for line 1:',T.BITEM.ln1&&T.BITEM.ln1[0]);
+// -- oak wilt: a grove built in the air, a cut made in each month, then the fungus through the roots
+{const plant=(x,z)=>{for(let y=40;y<46;y++)T.vset(x,y,z,T.BK.LOG);for(let y=46;y<49;y++)for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)T.vset(x+dx,y,z+dz,T.BK.LEAVES)};
+ const reset=()=>{T.HH.oak={};};
+ const months=[];for(let m=1;m<=12;m++){reset();T.W.days=(m-1)*3;let got=0;
+  for(let i=0;i<60;i++){const x=200+i*4;plant(x,200);T.HH.oak={};T.vset(x,45,200,T.BK.AIR);T.hhOnDig(x,45,200,T.BK.LOG);if(Object.keys(T.HH.oak).length)got++}
+  months.push(m+':'+got)}
+ console.log('oak wilt from a cut, by month (of 60 cuts):',months.join(' '));
+ // root spread, with and without a trench
+ reset();T.W.days=0;for(let x=290;x<=345;x++)for(let z=295;z<=305;z++)for(let y=36;y<40;y++)T.vset(x,y,z,T.BK.DIRT);plant(300,300);plant(306,300);plant(340,300);
+ T.HH.oak['300,40,300']={day:0,how:'wound',leaf:0};
+ let spread=0,far=0;for(let t=0;t<40;t++){T.HH.oak={'300,40,300':{day:0,how:'wound',leaf:0}};T.hhOakDay();if(T.HH.oak['306,40,300'])spread++;if(T.HH.oak['340,40,300'])far++}
+ console.log('root graft in 40 days, neighbour 6 m away:',spread,'(expected some)','40 m away:',far,'(expected 0)');
+ for(let y=38;y<42;y++)T.vset(303,y,300,T.BK.AIR);   // a trench between them
+ let after=0;for(let t=0;t<40;t++){T.HH.oak={'300,40,300':{day:0,how:'wound',leaf:0}};T.hhOakDay();if(T.HH.oak['306,40,300'])after++}
+ console.log('with a trench dug between them:',after,'(expected 0)','trench reads as cut:',T.hhTrenched(300,40,300,306,40,300));
+ T.HH.oak={}}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');

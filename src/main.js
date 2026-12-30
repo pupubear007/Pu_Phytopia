@@ -11,11 +11,12 @@ import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
 import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {pruneOak,graftChance,GRAFT,trenchLine,hazard,scabInfection} from './trees.js';
 import {IC as MIC,TABS as MTABS,PAGES as MPAGES,pagesOf as mPagesOf} from './manual.js';
 import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialChance,protection,spreadChance,latentSeconds,LAB_TESTS,labResult,kochSteps,seasonGrade} from './patho.js';
 import {SPRAYS,sprayEfficacy} from './patho.js';
-import {NEMATODES,NEMATODE_ORDER,nematodeFor,SAMPLING,band,BAND_NAME,labCount,countError,yieldLoss as nemLoss,nextCount,reading as nemReading} from './nematodes.js';
-import {ABIOTIC,ABIOTIC_ORDER,PATTERNS,QUESTIONS as ABQ,triage,fits as abFits} from './abiotic.js';
+import {NEMATODES,nematodeFor,labCount,yieldLoss as nemLoss,reading as nemReading} from './nematodes.js';
+import {QUESTIONS as ABQ,triage,fits as abFits} from './abiotic.js';
 import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,canRelease} from './breed.js';
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
@@ -3212,6 +3213,7 @@ function bwTick(dt){if(!BW.on)return;if(S.mode!=='world'||S.state==='menu'){bwEx
   bwAnim(true);bwFxDig(a,prog,f.col,performance.now()/1000);if(Math.random()<dt*14)burst(new V3(a.x+.5,a.y+.5,a.z+.5).addScaledVector(new V3(...(a.face||[0,1,0])),.55),0xb89a70,2,1.5,.4,1);
   if(prog>=1){if(player.mana<cost){if(BWS.warned!==key+'m'){BWS.warned=key+'m';floatNum(new V3(a.x+.5,a.y+1.3,a.z+.5),zh?'體力不足':'not enough energy','word')}}
    else{player.mana-=cost;vset(a.x,a.y,a.z,BK.AIR);const c=new V3(a.x+.5,a.y+.5,a.z+.5);
+    hhOnDig(a.x,a.y,a.z,a.b);
     if(!cr&&!weak)bwDigDrops(a.b,f);
     if(!cr)W.food=Math.max(0,(W.food??80)-.3);
     if(!cr&&f.item&&bwWear(f.item)){f.item.d--;if(f.item.d<=0){invRemoveStack(f.item);banner(zh?BITEM[f.item.id][1]+'碎了':'Your '+BITEM[f.item.id][0]+' shatters','',1600);sfx('fizz',P,.8)}}
@@ -5964,7 +5966,7 @@ function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Ma
  t:0,lensT:0,cardT:0,lensOn:false,trial:{},res:{},met:[],fth:{},
  // the sprayer carries one product at a time, and each pathogen counts how often it has met each group: that count
  // is what wears a single-site group out (SPRAYS in patho.js)
- product:'multisite',uses:{},abq:{},open:{},
+ product:'multisite',uses:{},abq:{},open:{},oak:{},haz:{},lastDay:null,
  // what the laboratory last reported for each crop's soil, and the true count it does not show you
  soil:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
@@ -6017,6 +6019,15 @@ const hhLineOf=id=>{if(typeof id!=='string')return null;if(id.startsWith('ln'))r
 
 // -- field notes: each one shows once per world (unless the player turned them off) and stays readable in the clinic
 const HH_NOTES={
+ oakprune:['Pruned in the safe months','在安全的月份修剪',
+  'November to February is when the beetles are not flying and no fungal mats are forming under the bark of last year\'s dead oaks. A wound made now heals before anything can find it. April to July is the opposite: a fresh cut draws sap beetles within hours.',
+  '十一月到二月，甲蟲不飛，去年枯死櫟樹的樹皮下也沒有菌墊形成。這時候造成的傷口，會在任何東西找到它之前癒合。四月到七月剛好相反：新鮮的切口幾小時內就會引來露尾蟲。'],
+ oakwound:['A wound at the wrong time of year','在錯誤的季節留下傷口',
+  'Nothing found this one, this time. The risk is not in every cut, it is in enough of them: cut oaks through the spring and one of the wounds will be the one the beetles reach. The calendar is the control, not the odds on a single cut.',
+  '這一次沒有東西找到這個傷口。風險不在每一刀上，而在累積：整個春天一直修剪櫟樹，其中一個傷口就會被甲蟲找到。防治靠的是日曆，不是單獨一刀的機率。'],
+ oakcut:['This oak is already infected','這棵櫟樹已經感染',
+  'Cutting it does not cure it, and the wood under bark more than four inches thick carries the fungus, so firewood from it moves the disease. What stops it reaching the oaks nearby is cutting the root connection: dig a trench between this tree and the healthy ones, beyond the last tree showing symptoms.',
+  '砍它治不好它，而且厚度超過四英吋的樹皮底下會帶菌，所以用它當柴薪會把病帶走。要阻止它傳到旁邊的櫟樹，得切斷根系連結：在這棵樹和健康樹之間開一道溝，位置要在最後一棵發病樹之外。'],
  nemloss:['The yield that never arrived','沒有出現的那些產量',
   'This plant weighed less than its genes and the weather can account for, and nothing on it looks ill. Something below ground is feeding on the roots. Send a soil sample from the Plant clinic tab: nematodes are found by counting, not by looking.',
   '這株的重量比它的基因和天氣能解釋的還少，而且地上部看不出有病。地下有東西在吃它的根。到「植物診所」分頁送一個土壤樣本：線蟲是用數的，不是用看的。'],
@@ -6060,7 +6071,7 @@ const HH_NOTES={
  marker:['DNA marker test','DNA 標記檢測','A DNA marker sits next to a gene, so testing the DNA tells you which plants carry the gene without waiting for disease. This is marker-assisted selection.','DNA 標記就在基因旁邊，所以檢測 DNA 就知道哪些植株帶這個基因，不用等病害出現。這叫標記輔助選拔。'],
  screen:['Disease screen','抗病篩選','Breeders test lines by growing seedlings with the pathogen in a greenhouse or a disease nursery, then keep only the lines that stay healthy.','育種家在溫室或病圃裡讓幼苗接種病原來測試品系，只留下保持健康的品系。'],
  release:['A new variety','新品種','You released a new variety: true-breeding, resistant and high-yielding. Real varieties take about 8 to 12 years of crossing, selecting and field trials in many places.','你發表了一個新品種：純系、抗病又高產。真實的品種要花大約 8 到 12 年雜交、選拔，再到許多地方做田間試驗。']};
-const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release','nemloss','soil'];
+const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release','nemloss','soil','oakprune','oakwound','oakcut'];
 function hhCard(title,text,force){if(!force&&BWP.notes==='off')return;let el=$('#hhNote');if(!el){el=document.createElement('div');el.id='hhNote';el.className='hide';document.body.append(el)}
  el.textContent='';const h=document.createElement('h3');h.textContent=title;const p=document.createElement('p');p.textContent=text;const b=document.createElement('button');b.textContent=hhT('Got it','知道了');
  b.onclick=()=>el.classList.add('hide');el.append(h,p,b);el.classList.remove('hide');clearTimeout(HH.cardT);HH.cardT=setTimeout(()=>el.classList.add('hide'),18000)}
@@ -6079,6 +6090,10 @@ function hhExamine(a){const T=hhT;
  if(a.b===230){t=T('Sclerotia in the soil','土裡的菌核');x=T('Small, hard black lumps hide in this soil: sclerotia, the resting bodies of the white mold fungus. They can wait for years for a soybean crop.','這塊土裡藏著又小又硬的黑色顆粒：菌核，白黴病真菌的休眠體。它們可以等好幾年，等黃豆再種回來。')}
  else if(a.b===231){t=T('Spore cups (apothecia)','孢子小杯（子囊盤）');x=T('Tiny tan cups, a few millimetres wide, have grown from sclerotia. They shoot spores while the soil under the canopy stays cool and wet.','從菌核長出了幾毫米寬的褐色小杯。冠層下的土保持涼爽潮濕時，它們會一直射出孢子。')}
  else if(a.b===BK.FARMLAND){t=T('Clean farmland','乾淨的耕地');x=T('No sclerotia seen in this soil.','這塊土裡看不到菌核。')+(bwHydrated(a.x,a.y,a.z)?T(' Water is close, so this soil stays wet.',' 附近有水，這塊土一直是濕的。'):'')}
+ else if(a.b===BK.LOG){const [bx,by,bz]=hhOakBase(a.x,a.y,a.z),ok=HH.oak[bx+','+by+','+bz],P=pruneOak(hhMonth());
+  t=T('Oak','櫟樹')+' · '+hhMonthName();
+  x=ok?T('This oak has oak wilt. It was infected ','這棵櫟樹得了櫟樹萎凋病，感染於 ')+((W.days|0)-ok.day)+T(' days ago, ',' 天前，')+(ok.how==='graft'?T('through roots joined to a tree nearby.','經由和旁邊的樹癒合在一起的根系。'):T('through a wound cut in the beetle season.','經由甲蟲季節留下的傷口。'))+T(' Dig a trench between it and the healthy oaks before it reaches them.',' 在它和健康櫟樹之間開一道溝，趕在它傳過去之前。')
+   :hhL(P)+T(' Red oaks die within weeks of wilting; the fungus also travels through roots joined between trees.',' 紅櫟類從萎凋到死亡只要幾週；真菌也會經由樹與樹之間癒合的根系傳播。')}
  else if(HH_SICKOF[a.b]&&a.b!==237){const d=HH_SICKOF[a.b],D=DISEASES[d];HH.exam++;HH.foundSick=true;t=T(D.en,D.zh)+' · '+D.pathogen+' ('+hhL(GROUPS[D.group])+')';
   x=T('Symptoms: ','症狀：')+hhL(D.symptoms)+T(' Signs: ',' 病徵：')+hhL(D.signs)+T(' Dig it for a lab sample.',' 挖下它取得實驗樣本。');hhSickNote(d)}
  else if(a.b===237||a.b===243){t=T('Dead plant','枯死的植株');x=inf&&inf.d==='rot'?T('Rotted by soft rot bacteria. Touching it puts bacteria on your hands.','被軟腐病細菌爛掉了。碰它會讓細菌沾到你手上。'):a.b===237?T('Killed by white mold. The bleached stem is full of sclerotia that fall into the soil when it is cut.','被白黴病殺死。變白的莖裡全是菌核，割下時會掉進土裡。'):T('Killed by disease. Remove it so it stops being a source.','被病害殺死了。把它清掉，才不會繼續當病源。')}
@@ -6152,6 +6167,7 @@ function hhInfect(k,d){if(HH.inf.has(k))return false;HH.inf.set(k,{d,ph:0,t:late
 
 // -- once a second: every disease cycle in the chunks round you
 function hhTick(dt){if(!BW.on)return;const it=invHeld(),lens=!!(it&&it.id==='lens');
+ if(HH.lastDay==null)HH.lastDay=W.days|0;else if((W.days|0)!==HH.lastDay){HH.lastDay=W.days|0;hhOakDay()}
  if(lens!==HH.lensOn){HH.lensOn=lens;if(lens){hhNote('lens');floatNum(center(player).add(new V3(0,1.5,0)),hhT('hand lens: right-click to examine','放大鏡：按右鍵檢查'),'word')}}
  if(lens){HH.lensT-=dt;if(HH.lensT<=0){HH.lensT=.45;hhReveal()}}
  HH.t-=dt;if(HH.t>0)return;HH.t=1;HH.clock++;if(HH.dirty>0)HH.dirty--;
@@ -6278,6 +6294,58 @@ function hhRelease(id){const L=hhLineOf(id);if(!L||!L.n||L.rel)return;const r=ca
 function hhRow(box,mk,title,small,btns){const row=mk('div','bwiRec');row.style.gridTemplateColumns='1fr auto';const txt=mk('div',null);txt.append(mk('b',null,title));if(small)txt.append(mk('small',null,' — '+small));
  const bs=mk('div',null);bs.style.display='flex';bs.style.gap='4px';bs.style.flexWrap='wrap';bs.style.justifyContent='flex-end';
  for(const [label,ok,fn] of btns){const b=mk('button','bwiBtn',label);b.disabled=!ok;b.onclick=fn;bs.append(b)}row.append(txt,bs);if(btns.length&&btns.every(x=>!x[1]))row.classList.add('no');box.append(row)}
+/* -- oak wilt in the world. The oak here is the plain log tree; the lesson is the calendar, so the game needs
+   months: a year is 36 days, three days to a month, which is a game setting and not a real figure.
+   An oak is held by the position of its lowest log. A fresh wound in the beetle season can be infected, from a
+   diseased oak within flight range or from somewhere off the map; from then on the fungus also travels through
+   roots to oaks nearby, unless a trench between them has cut the connection. */
+const OAK_YEAR=36,OAK_MONTHDAYS=3;
+function hhMonth(){return ((W.days|0)%OAK_YEAR/OAK_MONTHDAYS|0)+1}
+const MONTHN=[['January','一月'],['February','二月'],['March','三月'],['April','四月'],['May','五月'],['June','六月'],['July','七月'],['August','八月'],['September','九月'],['October','十月'],['November','十一月'],['December','十二月']];
+function hhMonthName(){const m=MONTHN[hhMonth()-1];return LANG==='zh'?m[1]:m[0]}
+function hhOakBase(x,y,z){let b=y;while(vget(x,b-1,z)===BK.LOG)b--;return [x,b,z]}
+function hhOakStanding(x,y,z){return vget(x,y,z)===BK.LOG||vget(x,y+1,z)===BK.LOG}
+// every oak trunk whose base is within r blocks of this spot
+function hhOaksNear(x,z,r){const out=[];for(const k of Object.keys(HH.oak)){const [ox,oy,oz]=k.split(',').map(Number);
+ if(Math.hypot(ox-x,oz-z)<=r)out.push([k,ox,oy,oz])}return out}
+function hhOakFind(x,z,r){const out=[];for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+ const X=x+dx,Z=z+dz;if(Math.hypot(dx,dz)>r)continue;
+ for(let y=hhOakTop(X,Z);y>0;y--)if(vget(X,y,Z)===BK.LOG&&vget(X,y-1,Z)!==BK.LOG){out.push([X,y,Z]);break}}
+ return out}
+function hhOakTop(x,z){for(let y=90;y>2;y--)if(vget(x,y,z)===BK.LOG)return y;return 0}
+/* A trench between two trees: anywhere along the line, the ground is cut at least two blocks below the lower of
+   the two trunk bases. That is the vibratory plough line, drawn with a spade. */
+function hhTrenched(ax,ay,az,bx,by,bz){const base=Math.min(ay,by),n=Math.ceil(Math.hypot(bx-ax,bz-az));
+ for(let i=1;i<n;i++){const t=i/n,X=Math.round(ax+(bx-ax)*t),Z=Math.round(az+(bz-az)*t);
+  let open=0;for(let y=base;y>base-4;y--){const v=vget(X,y,Z);if(v===BK.AIR||v===BK.WATER)open++;else break}
+  if(open>=2)return true}
+ return false}
+function hhOakInfect(k,how){if(HH.oak[k])return false;HH.oak[k]={day:W.days|0,how,leaf:0};bwSave();return true}
+// a wound made by cutting a log: the month decides whether the beetles are flying
+function hhOnDig(x,y,z,b){if(!BW.on||b!==BK.LOG)return;
+ const [bx,by,bz]=hhOakBase(x,y,z);if(!hhOakStanding(bx,by,bz))return;   // the whole tree came down: no wound left
+ const k=bx+','+by+','+bz,P=pruneOak(hhMonth());
+ if(HH.oak[k]){hhNote('oakcut');return}
+ if(P.ok){if(!HH.seen.has('oakprune'))hhNote('oakprune');return}
+ // inoculum: a diseased oak the beetles could have come from, or, more rarely, one off the map
+ const src=hhOaksNear(bx,bz,60).length?.55:.12, p=P.level==='risk'?src:src*.2;
+ if(Math.random()<p&&hhOakInfect(k,'wound'))hhCard(hhT('Oak wilt','櫟樹萎凋病'),hhL({
+  en:'You cut this oak in '+hhMonthName()+'. Sap beetles found the wound, and they had come from the fungal mats under the bark of an oak that died of this last year. The tree is infected, and its roots are joined to its neighbours.',
+  zh:'你在'+hhMonthName()+'修剪了這棵櫟樹。露尾蟲找到了傷口，而牠們是從去年死於這個病的櫟樹樹皮下的菌墊飛來的。這棵樹感染了，而它的根和旁邊的樹連在一起。'}),true);
+ else hhNote('oakwound')}
+// once a day: wilting, and the fungus moving through the roots
+function hhOakDay(){const keys=Object.keys(HH.oak);if(!keys.length)return;
+ for(const k of keys){const o=HH.oak[k],[x,y,z]=k.split(',').map(Number);
+  if(vget(x,y,z)!==BK.LOG){delete HH.oak[k];continue}                       // the tree was taken out
+  o.leaf=(o.leaf||0)+1;if(o.leaf<=4)hhOakDrop(x,y,z,o.leaf);                 // the crown browns and thins
+  for(const [ox,oy,oz] of hhOakFind(x,z,GRAFT.farM)){const kk=ox+','+oy+','+oz;
+   if(HH.oak[kk]||(ox===x&&oz===z))continue;
+   const d=Math.hypot(ox-x,oz-z);if(d<1)continue;
+   if(hhTrenched(x,y,z,ox,oy,oz))continue;
+   if(Math.random()<graftChance(d)/6)hhOakInfect(kk,'graft')}}              // /6: the chance is for the whole outbreak, this is one day of it
+ bwSave()}
+function hhOakDrop(x,y,z,step){let n=0;for(let dy=0;dy<12&&n<14;dy++)for(let dx=-3;dx<=3&&n<14;dx++)for(let dz=-3;dz<=3&&n<14;dz++){
+ const X=x+dx,Y=y+dy+2,Z=z+dz;if(vget(X,Y,Z)===BK.LEAVES&&Math.random()<.1*step){vset(X,Y,Z,BK.AIR);n++}}}
 /* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
    The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
 function mIcon(name,size=30,col='#ffd98a'){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');
@@ -6355,6 +6423,27 @@ function drawClinicTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk(
    T('A nematode is a roundworm the width of a hair. There is no lesion to point at: a bad infestation looks like a patch that did not do as well as it should have, which is also what compaction, a dry knoll or a nitrogen shortage look like. The only way to know is to send soil to a laboratory and have the eggs counted.','線蟲是頭髮粗細的線形動物。沒有病斑可以指認：嚴重發生時看起來就是一塊長得不太好的田，而壓實、乾燥的土丘或缺氮看起來也是這樣。唯一知道的方法是送土到實驗室數卵。'),
    T('Take 10 to 20 cores 15 to 20 cm deep across the area, close to the plants, and mix them into one sample. Sample the same spots each year, so this year can be compared with last. Five cores costs less and tells you much less, and the report says how much less.','在那塊區域靠近植株取 10 到 20 個土心，深 15 到 20 公分，混成一個樣本。每年取同樣的位置，今年才能和去年比。取 5 個比較省事，但能說的少很多，報告裡會寫少多少。'),
    T('What you do about a count takes a year or more: rotate to a crop it cannot feed on, grow a resistant variety, or sow a trap crop. Sample again afterwards to see whether it worked. That loop, over years, is nematode management.','知道蟲口之後能做的事都要一年以上：輪作到它不能取食的作物、種抗病品種，或種誘捕作物。之後再檢測一次，看有沒有效。這個以年為單位的循環，就是線蟲管理。')]);}});
+ // -- the trees around the farm. They are not the crop, and that is the point: a shade tree is managed by the
+ // calendar and the saw, not by a sprayer, and most of what kills one was let in by a cut at the wrong time.
+ hhSection(box,mk,'trees',T('Trees around the farm','農場周圍的樹'),hhMonthName()+' · '+hhL(pruneOak(hhMonth())).split(/[:：]/)[0],box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  const P=pruneOak(hhMonth()),sick=Object.keys(HH.oak).length;
+  p(T('It is ','現在是 ')+hhMonthName()+'. '+hhL(P),'bwiGuide');
+  if(sick)p(T('Oaks with oak wilt within the world you have walked: ','你走過的範圍內得櫟樹萎凋病的櫟樹：')+sick+T('. Dig a trench between them and the healthy oaks: along the line, two blocks down is enough to cut the roots. Leave it beyond the last tree showing symptoms, because the roots have reached further than the symptoms have.','。在它們和健康櫟樹之間開一道溝：沿著那條線往下挖兩格就能切斷根系。位置要留在最後一棵發病樹之外，因為根走得比症狀遠。'));
+  p(T('Root grafts usually reach about ','根系癒合通常可達大約 ')+GRAFT.usualM+T(' m, sometimes ',' 公尺，有時到 ')+GRAFT.farM+T(' m, so with trees ',' 公尺，所以樹距 ')+'8'+T(' m apart a trench is put at least ',' 公尺時，隔離溝至少要開在 ')+trenchLine(8)+T(' m out.',' 公尺之外。'));
+  // apple scab, as a forecast rather than a calendar: the wet hours needed fall as it warms
+  p(T('Apple scab needs this many hours of leaf wetness to infect: ','蘋果黑星病感染需要的葉片潤濕時數：')+[6,10,15,20].map(t=>t+'°C '+scabInfection(t,99).need+' h').join(' · '));
+  // a hazard rating, the arborist's three questions
+  {const sel=(label,key)=>{const r=mk('div','bwiRec');r.style.gridTemplateColumns='auto 1fr';const s2=mk('select',null);
+    for(const v of [1,2,3,4]){const o=mk('option',null,String(v));o.value=v;if((HH.haz&&HH.haz[key])===v)o.selected=true;s2.append(o)}
+    s2.onchange=()=>{HH.haz=HH.haz||{};HH.haz[key]=+s2.value;bwSave();drawBwInv()};r.append(mk('b',null,label),s2);box.append(r)};
+   sel(T('Likely to fail (1-4)','倒塌可能性（1-4）'),'failure');sel(T('Something under it (1-4)','下方有目標物（1-4）'),'target');sel(T('How bad if it fell (1-4)','倒下來的後果（1-4）'),'consequence');
+   const H=hazard(HH.haz||{});p(T('Hazard rating: ','風險評級：')+H.value+' · '+hhL(H),'bwiGuide');}
+  hhExplain(box,mk,T('Why a tree is not a crop','為什麼樹不能當作物管理'),[
+   T('A crop is replanted every year, so a mistake costs one season. A tree is the same individual for fifty years, so a cut made in May stays made, and the fungus that gets in has the rest of the tree\'s life to work with. Nothing you spray cures a vascular wilt once it is in the trunk.','作物每年重種，所以失誤只賠一季。樹是同一個個體活五十年，所以五月下的那一刀就是下了，進去的真菌有這棵樹剩下的一生可以用。維管束萎凋病一旦進到主幹，噴什麼都治不好。'),
+   T('So the controls are the calendar, the saw and the trench. Prune oaks between November and February. Remove dead and dying elms promptly, because they are where the beetles breed. Cut a canker out of a pine branch four inches beyond it, and never take more than a third of the live canopy in one year. Keep firewood from a diseased oak where it is, or covered.','所以手段是日曆、鋸子和隔離溝。櫟樹在十一月到二月修剪。死亡和垂死的榆樹要及時移除，因為那是小蠹繁殖的地方。松樹枝條上的潰瘍，在外側四英吋處下刀，而且一年內移除的活枝不超過樹冠三分之一。病櫟樹的木柴留在原地，或覆蓋起來。'),
+   T('And the question for a decayed tree is never how much decay there is. It is how likely that part is to fail, whether anything is under it, and how bad it would be. A hollow tree in a field is habitat; the same tree over a path is a hazard.','還有，腐朽樹的問題從來不是腐朽有多嚴重，而是那個部位倒塌的可能性、下方有沒有東西、以及後果多嚴重。長在田裡的空心樹是棲地；同一棵長在步道上就是危險樹木。'),
+   T('Sources: University of Minnesota Extension on oak wilt and on white pine blister rust; the apple scab wetness figures are the shape of the Mills table.','資料來源：明尼蘇達大學推廣部的櫟樹萎凋病與白松泡鏽病資料；蘋果黑星病的潤濕時數取自 Mills 表的形式。')]);});
  // -- what the sprayer is loaded with. One product at a time, and the choice matters: a group only works on the
  // pathogens that have its target, and a single-site group loses its grip where it is used over and over.
  hhSection(box,mk,'spray',T('Load the sprayer','噴霧器裝什麼藥'),T(SPRAYS[HH.product||'multisite'].en,SPRAYS[HH.product||'multisite'].zh),box=>{const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
@@ -6458,13 +6547,13 @@ function hhSave(){return {v:2,inf:[...HH.inf].map(([k,v])=>[k,v.d,v.ph,v.t,v.scl
  geno:[...HH.geno].map(([k,g])=>[k,g.g,g.crop,g.gen,g.line,+g.env.toFixed(2)]),tags:[...HH.tags],crossed:[...HH.crossed].map(([k,c])=>[k,c.g,c.from]),pollen:HH.pollen,
  spray:HH.spray.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until,s.product||'multisite']),cover:HH.cover.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),seen:[...HH.seen],koch:HH.koch,ided:[...HH.ided],
  exam:HH.exam,foundSick:HH.foundSick,used:[...HH.used],lines:HH.lines,bst:HH.bst,ranks:[...HH.ranks],st:HH.st,clock:HH.clock,dirty:HH.dirty,
- product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open}}
+ product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz}}
 function hhLoad(sv){const d=sv&&sv.hh;Object.assign(HH,hhFresh());
  if(d&&d.v===2){for(const [k,dd,ph,t,scl] of d.inf||[])HH.inf.set(k,{d:dd,ph,t,scl});for(const [k,t] of d.apo||[])HH.apo.set(k,t);for(const [k,t] of d.bio||[])HH.bio.set(k,t);
   for(const [k,g,crop,gen,line,env] of d.geno||[])HH.geno.set(k,{g,crop,gen,line,env});HH.tags=new Set(d.tags||[]);for(const [k,g,from] of d.crossed||[])HH.crossed.set(k,{g,from});HH.pollen=d.pollen||null;
   HH.spray=(d.spray||[]).map(([x,z,u,prod])=>({x,z,until:u,product:prod||'multisite'}));HH.cover=(d.cover||[]).map(([x,z,u])=>({x,z,until:u}));HH.seen=new Set(d.seen||[]);HH.koch=d.koch||{};HH.ided=new Set(d.ided||[]);
   HH.exam=d.exam|0;HH.foundSick=!!d.foundSick;HH.used=new Set(d.used||[]);HH.lines=d.lines||[];HH.lines.forEach(hhRegLine);Object.assign(HH.bst,d.bst||{});HH.ranks=new Set(d.ranks||[]);
-  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};
+  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};
   Object.assign(HH.st,d.st||{});HH.clock=d.clock|0;HH.dirty=d.dirty|0;return}
  if(d)return;   // a world saved by an older version: keep it as it is
  hhLesson();
