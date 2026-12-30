@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -225,5 +225,27 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
  console.log('30 days of 24 plants · nothing running: left',r1.left,'bill $'+r1.bill,'thrips',r1.thrips);
  console.log('30 days of 24 plants · heat, vents, morning water, fans: left',r2.left,'bill $'+r2.bill,'thrips',r2.thrips);
  T.INV.tab='gh';T.drawBwInv();}
+// -- the field: tillage, the machines and the accounts
+{const F=T.hhFld();T.BWS.money=200000;
+ console.log('field at the start: residue',Math.round(F.residue*100)+'%','rust multiplier',T.hhFieldMult('rust').toFixed(2),'sclerotia',T.hhSclerotiaMult().toFixed(2));
+ T.WX.front='clear';T.WX.w.rain=0;
+ T.hhTillPass('chisel');T.hhTillPass('cultivator');
+ console.log('after chisel and a cultivator pass: residue',Math.round(T.hhFld().residue*100)+'%','rust multiplier',T.hhFieldMult('rust').toFixed(2),'compaction',Math.round(T.hhFld().compact*100)+'%');
+ T.hhFld().residue=1;T.hhFld().deep=0;T.hhTillPass('moldboard');
+ console.log('after a moldboard plough: residue',Math.round(T.hhFld().residue*100)+'%','rust multiplier',T.hhFieldMult('rust').toFixed(2),'sclerotia',T.hhSclerotiaMult().toFixed(2));
+ T.hhFarmSeason();T.hhTillPass('moldboard');
+ console.log('ploughed again the next season: sclerotia',T.hhSclerotiaMult().toFixed(2),'(the burial of last year comes back up)');
+ // working wet
+ T.WX.front='wet';T.WX.w.rain=.5;const c0=T.hhFld().compact;T.hhTillPass('disk');
+ console.log('one disk pass on wet ground: compaction',Math.round(c0*100)+'% ->',Math.round(T.hhFld().compact*100)+'%','· soil-borne multiplier',T.hhFieldMult('rot').toFixed(2));
+ // the spray calibration reaches the field
+ T.hhFld().cal={gpm:.3,mph:10,spacing:20,droplet:'medium'};const cov1=T.hhCover();
+ T.hhFld().cal={gpm:.3,mph:10,spacing:20,droplet:'ultra'};const cov2=T.hhCover();
+ console.log('spray coverage: medium droplets',cov1.toFixed(2),'· ultra coarse',cov2.toFixed(2));
+ T.hhFld().cal={gpm:.3,mph:10,spacing:20,droplet:'medium'};
+ T.hhSoilTest();T.hhDrain();T.hhBuy('combine');T.hhBuy('sprayer');
+ console.log('owned:',Object.keys(T.hhFld().own).join(',')||'nothing','· money left $'+T.BWS.money);
+ console.log('the ledger:',T.hhFld().ledger.map(r=>r.what.en+' $'+Math.abs(r.amount)).join(' · '));
+ T.INV.tab='farm';T.drawBwInv();}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');
