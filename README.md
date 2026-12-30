@@ -5,7 +5,13 @@ The name joins *phyto* (Greek for plant, as in phytopathology, the study of plan
 A block-world farm in the browser where you learn plant pathology (the science of plant diseases) and plant breeding.
 You find, diagnose and stop five crop diseases, cross and select plants to breed a resistant variety, and see how people
 become plant pathologists and plant breeders. It grew out of the block world of Hedge Wizards: you still dig and build,
-farm, keep animals and visit villages, but the fighting game, the Nether and the monsters are gone.
+farm, keep animals and visit villages, but the fighting game, the Nether and the monsters are gone, and you play a
+plant scientist in a lab coat rather than a wizard. The old magic now has real counterparts with the same use in play:
+a hand sprayer for the staff, spades for the digging foci, electric circuits (relay, inverter, signal lamp, powered door,
+fan) for the rune circuits, a tool bench with upgrades for the enchanting table, tungsten, fluorite and sulfur for the
+fantasy ores, grow lights for spirit lamps, and energy for mana. The start screen shows a field station: raised trial
+plots, a greenhouse, a weather station and a scientist with a clipboard. Item ids in saves did not change, so old saves
+load.
 
 ## Play it
 
@@ -92,7 +98,9 @@ Plant clinic tab.
   comes from, and the analysis (least significant difference, heritability, stability).
 - `src/careers.js`: the two career paths, in English and Chinese.
 - `assets/`: character animations. Put your own `girl.glb` and `wand.glb` here (before building the app) to use your
-  character model; without them the game draws a wizard.
+  character model; without them the game draws its own scientist (`makeScientist` in `src/main.js`): an open white lab
+  coat, blue nitrile gloves, safety glasses and a small hand sprayer. **My character** in the menu also loads your own
+  .vrm, .glb or .pmx model.
 - `app/phytopia/`: the Mac app: a small web server on 127.0.0.1 that serves only the game files, shown in a native
   window with pywebview. `python3 -m phytopia --help` (with `PYTHONPATH=app`) lists the options.
 - `packaging/`: the PyInstaller spec, its entry script and the app icon (`phytopia_icon.png`).
