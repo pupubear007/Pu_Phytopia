@@ -8,7 +8,7 @@ let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
 src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});

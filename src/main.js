@@ -11,6 +11,7 @@ import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
 import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {IC as MIC,TABS as MTABS,PAGES as MPAGES,pagesOf as mPagesOf} from './manual.js';
 import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialChance,protection,spreadChance,latentSeconds,LAB_TESTS,labResult,kochSteps,seasonGrade} from './patho.js';
 import {SPRAYS,sprayEfficacy} from './patho.js';
 import {NEMATODES,NEMATODE_ORDER,nematodeFor,SAMPLING,band,BAND_NAME,labCount,countError,yieldLoss as nemLoss,nextCount,reading as nemReading} from './nematodes.js';
@@ -3414,13 +3415,14 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  if(INV.sel!=null&&INV.s[INV.sel]&&!cr){const sr=scrapOf(INV.s[INV.sel].id);if(sr&&INV.s[INV.sel].n>=sr[2]){const sb=mk('button','bwiBtn',T('Scrap it (half of what it took comes back)','分解（拿回一半材料）'));sb.onclick=()=>bwScrap(INV.sel);left.append(sb)}}
  // right: crafting, or in Creative every block
  const right=mk('div','bwiRight');body.append(right);
- const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
+ const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['manual','Manual','手冊'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
  if(!cr&&INV.tab==='all')INV.tab='craft';if(INV.tab==='trade'&&!(INV.trader&&!INV.trader.dead))INV.tab='craft';if(INV.tab==='furnace'&&!(FURN.cur&&BWP.furnace==='fuel'))INV.tab='craft';if(INV.tab==='chest'&&!CHST.cur)INV.tab='craft';right.append(tabs);
  if(INV.tab==='all'){const g=mk('div','bwiGrid wide');for(const id of [...Object.keys(BDEF).map(Number).filter(b=>b!==BK.WATER&&b!==BK.BEDROCK&&b!==BK.LAVA&&b!==BK.PORTAL&&b!==BK.DOORTOP&&b!==BK.BEDHEAD&&!NETHER_ONLY.has(b)),...Object.keys(BITEM).filter(k=>k!=='staff'&&!NETHER_ONLY.has(k))]){const s=mk('div','bwiSlot');s.append(slotFace({id,n:1,d:FOCUS[id]?FOCUS[id].dur:undefined}));s.title=bwName(id);
    s.onclick=()=>{invAdd(id,stackMax(id));bwHud(true)};g.append(s)}right.append(mk('p','bwiTip',T('Click a block to put a full stack in your pack.','點一下方塊，就會放一整疊進背包。')),g)}
  else if(INV.tab==='trade')drawTradeTab(right,mk,T,zh);
  else if(INV.tab==='brew')drawBrewTab(right,mk,T,zh,cr);
  else if(INV.tab==='clinic')drawClinicTab(right,mk,T,zh,cr);
+ else if(INV.tab==='manual')drawManualTab(right,mk,T,zh);
  else if(INV.tab==='breed')drawBreedTab(right,mk,T,zh,cr);
  else if(INV.tab==='career')drawCareerTab(right,mk,T,zh,cr);
  else if(INV.tab==='arcana')drawArcanaTab(right,mk,T,zh,cr);
@@ -6276,6 +6278,32 @@ function hhRelease(id){const L=hhLineOf(id);if(!L||!L.n||L.rel)return;const r=ca
 function hhRow(box,mk,title,small,btns){const row=mk('div','bwiRec');row.style.gridTemplateColumns='1fr auto';const txt=mk('div',null);txt.append(mk('b',null,title));if(small)txt.append(mk('small',null,' — '+small));
  const bs=mk('div',null);bs.style.display='flex';bs.style.gap='4px';bs.style.flexWrap='wrap';bs.style.justifyContent='flex-end';
  for(const [label,ok,fn] of btns){const b=mk('button','bwiBtn',label);b.disabled=!ok;b.onclick=fn;bs.append(b)}row.append(txt,bs);if(btns.length&&btns.every(x=>!x[1]))row.classList.add('no');box.append(row)}
+/* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
+   The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
+function mIcon(name,size=30,col='#ffd98a'){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');
+ sv.setAttribute('viewBox','0 0 24 24');sv.setAttribute('width',size);sv.setAttribute('height',size);sv.setAttribute('fill','none');
+ sv.setAttribute('stroke',col);sv.setAttribute('stroke-width','1.6');sv.setAttribute('stroke-linecap','round');sv.setAttribute('stroke-linejoin','round');
+ const pa=document.createElementNS(ns,'path');pa.setAttribute('d',MIC[name]||MIC.leaf);sv.append(pa);return sv}
+function drawManualTab(right,mk,T,zh){const box=mk('div','hhClinic');right.append(box);
+ const L=o=>o?(zh?o.zh:o.en):'';
+ if(BWS.mpage&&MPAGES[BWS.mpage]){const P=MPAGES[BWS.mpage];
+  const back=mk('button','bwiBtn','← '+T('Back','返回'));back.onclick=()=>{BWS.mpage=null;drawBwInv()};box.append(back);
+  const head=mk('div','mHead');head.append(mIcon(P.ic,56));
+  const ht=mk('div',null);ht.append(mk('h3',null,zh?P.zh:P.en));if(P.sub)ht.append(mk('small',null,L(P.sub)));head.append(ht);box.append(head);
+  for(const para of P.body)box.append(mk('p','bwiTip',L(para)));
+  if(P.see)box.append(mk('p','bwiGuide',T('Source: ','資料來源：')+P.see));
+  return}
+ BWS.mtab=BWS.mtab||'basics';
+ const tabs=mk('div','mTabs');
+ for(const t of MTABS){const b=mk('button','bwiBtn'+(BWS.mtab===t.id?' on':''));b.append(mIcon(t.ic,18),document.createTextNode(' '+(zh?t.zh:t.en)));
+  b.onclick=()=>{BWS.mtab=t.id;drawBwInv()};tabs.append(b)}
+ box.append(tabs);
+ const grid=mk('div','mGrid');
+ for(const k of mPagesOf(BWS.mtab)){const P=MPAGES[k],b=mk('button','mTile');
+  b.append(mIcon(P.ic,34));b.append(mk('b',null,zh?P.zh:P.en));if(P.sub)b.append(mk('small',null,L(P.sub)));
+  b.onclick=()=>{BWS.mpage=k;drawBwInv()};grid.append(b)}
+ box.append(grid);
+ box.append(mk('p','bwiGuide',T('Click a tile to read its page. Nothing here is needed to play: it is the handbook behind what the farm shows you.','點一格就會打開那一頁。這裡的內容都不是遊戲必需的，它是農場所展示內容背後的手冊。')))}
 function drawClinicTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic');right.append(box);
  const p=(t,c='bwiTip')=>{const e=mk('p',c,t);box.append(e);return e},h=t=>box.append(mk('h4',null,t)),need=l=>l.map(([id,n])=>bwName(id)+' ×'+n+(cr?'':' ('+invCount(id)+')')).join(' + ');
  h(T('This season','這一季'));
