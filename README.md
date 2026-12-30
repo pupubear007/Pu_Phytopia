@@ -6,7 +6,12 @@ A block-world farm in the browser where you learn plant pathology (the science o
 You find, diagnose and stop five crop diseases, cross and select plants to breed a resistant variety, and see how people
 become plant pathologists and plant breeders. It grew out of the block world of Hedge Wizards: you still dig and build,
 farm, keep animals and visit villages, but the fighting game, the Nether and the monsters are gone, and you play a
-plant scientist in a lab coat rather than a wizard.
+plant scientist in a lab coat rather than a wizard. The old magic now has real counterparts with the same use in play:
+a hand sprayer for the staff, spades for the digging foci, electric circuits (relay, inverter, signal lamp, powered door,
+fan) for the rune circuits, a tool bench with upgrades for the enchanting table, tungsten, fluorite and sulfur for the
+fantasy ores, grow lights for spirit lamps, and energy for mana. The start screen shows a field station: raised trial
+plots, a greenhouse, a weather station and a scientist with a clipboard. Item ids in saves did not change, so old saves
+load.
 
 ## Play it
 

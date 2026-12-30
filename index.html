@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Phytopia">
 <title>Phytopia · a plant disease and plant breeding farm</title>
-<meta name="claude:search" content="A browser game set in a block world: dig, build, farm, tend animals and visit villages, and learn plant pathology and plant breeding by diagnosing sick crops, screening seed lines for disease resistance, measuring yield and quality, and running field trials at several locations and years. Looks like a blocky voxel sandbox with a wizard hero. Also known as an educational farming sandbox or plant disease game.">
+<meta name="claude:search" content="A browser game set in a block world: dig, build, farm, tend animals and visit villages, and learn plant pathology and plant breeding by diagnosing sick crops, screening seed lines for disease resistance, measuring yield and quality, and running field trials at several locations and years. Looks like a blocky voxel sandbox with a plant scientist in a lab coat as the hero. Also known as an educational farming sandbox or plant disease game.">
 <meta name="description" content="Phytopia is a block-world farm played in the browser: grow crops, find and diagnose five plant diseases caused by fungi, a water mold, bacteria and a virus, cross and select plants to breed resistant varieties, and see how people become plant pathologists and plant breeders.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Lexend:wght@300;400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--gold:#d9b46a;--gold2:#8a6a32;--ink:#f5ecd6;--deep:#1d1710;--hp:#f08a2c;--riv:#e0479a;--mana:#5fb8ff}
 *{box-sizing:border-box;min-width:0}
@@ -142,6 +142,20 @@ body.jr:not(.jr) #compBar{display:none}
 #menu .col{max-height:96vh;overflow-y:auto}
 body.zh #hint{letter-spacing:.02em}
 #ctl b{font-family:Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;font-weight:500;color:#f3e3b8;font-size:14px;padding-top:2px}
+/* the start and pause menus: a field station look (clean sans type, leaf green and cream) instead of gold fantasy lettering */
+#menu{--leaf:#a6d66f;--sans:Lexend,"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:linear-gradient(90deg,rgba(8,24,14,.82),rgba(8,24,14,.3) 58%,transparent)}
+#menu h1{font-family:var(--sans);font-weight:600;letter-spacing:-.01em;color:#f4f8ec}
+#menu .sub{font-family:var(--sans);font-style:normal;font-weight:300;color:#d4e6c8;font-size:17px;max-width:600px}
+#menu .col{max-width:600px}
+#menu nav button{font-family:var(--sans);font-weight:400;color:#eef4e4}
+#menu nav button:focus-visible{outline-color:var(--leaf)}
+#menu nav button:hover::before,#menu nav button:focus-visible::before{content:"▸";color:var(--leaf);font-size:16px;top:11px}
+#menu nav button small{font-family:var(--sans);font-style:normal;font-weight:300;color:var(--leaf)}
+#mMain h4,#menu .cg h3,#mSet h3{font-family:var(--sans);color:var(--leaf)}
+#ctl b{font-family:var(--sans);color:#e6f0d8}
+#mDesc{font-family:var(--sans);font-weight:300;color:#e6f0d8}
+#menu .foot{font-family:var(--sans);font-weight:300;color:#c8dcbc}
+.srow input[type=range]{accent-color:#a6d66f}#menu .scyc{border-color:#a6d66f;background:rgba(14,36,20,.7);color:#eef4e4}
 </style>
 <div id="menu">
  <div class="col">
@@ -176,7 +190,7 @@ body.zh #hint{letter-spacing:.02em}
   </nav>
   <nav id="mPause" class="hide">
    <button data-go="resume">Resume</button>
-   <button data-go="codex">Bestiary and achievements</button>
+   <button data-go="codex">Animals and achievements</button>
    <button data-go="opts">Options <small>jumps</small></button>
    <button data-go="settings">Settings <small>graphics, look speed</small></button>
    <button data-go="controls">Controls</button>
