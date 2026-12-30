@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources,hhCr,hhMzWalk,hhTomPlant,hhTomLift,hhTomGraft,hhBanSeason,hhBanPlant,hhCrew,hhHire,hhRobotBuy,hhCrewWeek,hhScoutHire,hhSp,hhSpBuild,hhOrbRun,hhOrbLook,hhOrbTest,hhMarsSow,hhMarsWash,BWDIM,MARSAIR,marsH,genMars,bwSwitchDim,marsAirTick,marsTau,bwBuildRing,bwMarsSpot,BK,chunkAt,meshChunk,bwM11Load};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js','crops.js','crew.js','space.js','mars.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources,hhCr,hhMzWalk,hhTomPlant,hhTomLift,hhTomGraft,hhBanSeason,hhBanPlant,hhCrew,hhHire,hhRobotBuy,hhCrewWeek,hhScoutHire,hhSp,hhSpBuild,hhOrbRun,hhOrbLook,hhOrbTest,hhMarsSow,hhMarsWash,BWDIM,MARSAIR,marsH,genMars,bwSwitchDim,suitAirTick,marsTau,bwBuildRing,bwMarsSpot,BK,chunkAt,meshChunk,bwM11Load,genStation,stationInside,inShelter,stationStormTick,STORM,GRAV,ORB_ROOMS,SUITAIR,ringAt,ringTarget};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js','crops.js','crew.js','space.js','mars.js','station.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -344,14 +344,14 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
  // the air: walk away from the unit and watch it run down, half a minute at a time
  const far=T.BWDIM.life.nether[0];
  T.player.pos.set(far[0]+40,T.marsH(far[0]+40,far[2]+40)+1,far[2]+40);T.MARSAIR.share=1;T.MARSAIR.warned=false;
- for(let i=0;i<20;i++)T.marsAirTick(30);
+ for(let i=0;i<20;i++)T.suitAirTick(30);
  console.log('ten minutes out, air at',Math.round(T.MARSAIR.share*100)+'%');
- for(let i=0;i<18;i++)T.marsAirTick(30);
+ for(let i=0;i<18;i++)T.suitAirTick(30);
  console.log('nineteen minutes out, air at',Math.round(T.MARSAIR.share*100)+'%','· warned?',T.MARSAIR.warned);
- for(let i=0;i<4;i++)T.marsAirTick(30);
+ for(let i=0;i<4;i++)T.suitAirTick(30);
  console.log('past twenty minutes the pack is empty and the suit sends you home: on Mars?',T.BWDIM.dim==='nether','· stamina',Math.round(T.player.mana));
  // back beside the unit it refills
- if(T.BWDIM.dim==='nether'){T.player.pos.set(far[0]+1,far[1],far[2]);T.MARSAIR.share=.2;for(let i=0;i<4;i++)T.marsAirTick(2);
+ if(T.BWDIM.dim==='nether'){T.player.pos.set(far[0]+1,far[1],far[2]);T.MARSAIR.share=.2;for(let i=0;i<4;i++)T.suitAirTick(2);
   console.log('beside the unit again, air at',Math.round(T.MARSAIR.share*100)+'%');}
  else console.log('the suit ran dry and you woke back at the station, pack and all');
  console.log('the dose where you stand:',MS.doseDay(0),'mSv a day, and three metres down',MS.doseDay(3));
@@ -365,5 +365,45 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
  T.bwM11Load({furn:[],dim:'nether',gates:{over:[[1,2,3]],nether:[[4,5,6]]},life:{over:[],nether:[[7,8,9]]}});
  console.log('a save written on Mars comes back:',T.BWDIM.dim==='nether'?'on Mars':'on Earth','· gates',T.BWDIM.gates.nether.length,'· units',T.BWDIM.life.nether.length);
  T.bwM11Load({furn:[]});}
+// -- the orbital station: the other place you travel to
+{const SS=await import(path.join(work,'station.js'));
+ T.bwSwitchDim('station',0,0,true);
+ console.log('after crossing, you are on',T.BWDIM.dim==='station'?'the station':'somewhere else','at y',Math.round(T.player.pos.y),'· gravity',T.GRAV.s);
+ const P=T.player.pos;
+ console.log('inside the hull?',T.stationInside(P.x,P.y,P.z),'· air',Math.round(T.SUITAIR.share*100)+'%');
+ // what the hull is made of, along the spine
+ {for(let cx=-2;cx<=2;cx++)for(let cz=-2;cz<=2;cz++)T.chunkAt(cx,cz,true);
+  const seen=new Map();
+  for(let x=-24;x<24;x+=2)for(let z=-10;z<=10;z+=2)for(let y=38;y<=50;y++){const b=T.vget(x,y,z);if(b<=0)continue;const n=(T.BDEF[b]||['?'])[0];seen.set(n,(seen.get(n)||0)+1)}
+  const tot=[...seen.values()].reduce((a,b)=>a+b,0);
+  console.log('the station, by share of its blocks:',[...seen.entries()].sort((a,b)=>b[1]-a[1]).map(([n,c])=>n+' '+Math.round(100*c/tot)+'%').join(', '));}
+ // the shelter is the middle node, and the bays are off the others
+ console.log('the middle node is the shelter?',T.inShelter(0,41,0),'· a node 32 east is not:',T.inShelter(32,41,0));
+ // the windows, the growing bays and the arrays, each where it should be
+ {let win=0,cham=0,arr=0,deck=0;
+  for(let cx=-7;cx<=7;cx++)for(let cz=-2;cz<=2;cz++)T.chunkAt(cx,cz,true);
+  for(let x=-100;x<=100;x++)for(let z=-32;z<=32;z++)for(let y=38;y<=50;y++){const b=T.vget(x,y,z);
+   if(b===T.BK.GLASS)win++;else if(b===T.BK.CHAMBER)cham++;else if(b===T.BK.ARRAY)arr++;else if(b===T.BK.DECK)deck++}
+  console.log('windows',win,'· growth chambers',cham,'· solar array panels',arr,'· deck plates',deck);}
+ // step out of the hull and the pack empties four times faster than on Mars
+ T.player.pos.set(0,41,30);T.SUITAIR.share=1;T.SUITAIR.warned=false;
+ for(let i=0;i<10;i++)T.suitAirTick(30);
+ console.log('five minutes outside the hull, air at',Math.round(T.SUITAIR.share*100)+'%');
+ T.player.pos.set(0,41,0);for(let i=0;i<4;i++)T.suitAirTick(2);
+ console.log('back inside, air at',Math.round(T.SUITAIR.share*100)+'%');
+ // a particle event, caught in the open and then in the shelter
+ T.STORM.dose=0;T.STORM.hits=0;T.STORM.next=0;T.STORM.t=0;T.STORM.warned=false;
+ T.player.pos.set(32,41,0);T.stationStormTick(1);T.stationStormTick(SS.SPE.warningMinutes*60+1);
+ console.log('caught in the open:',T.STORM.dose,'mSv after',T.STORM.hits,'event');
+ T.STORM.next=0;T.STORM.t=0;T.STORM.warned=false;T.player.pos.set(0,41,0);
+ T.stationStormTick(1);T.stationStormTick(SS.SPE.warningMinutes*60+1);
+ console.log('in the shelter for the next one:',T.STORM.dose,'mSv after',T.STORM.hits,'events');
+ console.log('the water loop over half a year, four crew:',JSON.stringify(SS.waterToLaunch({crew:4,days:180})));
+ console.log('pillows at the nominal fill:',SS.wickWater(1).why,'· at 1.8:',SS.wickWater(1.8).why);
+ T.INV.tab='gh';T.drawBwInv();
+ T.bwSwitchDim('over',0,8,true);
+ console.log('and back on Earth:',T.BWDIM.dim==='over','· gravity',T.GRAV.s);
+ // a ring on Earth can be pointed at either place
+ {const g=T.BWDIM.gates.over[0];if(g){console.log('the ring on Earth leads to',T.ringTarget(g));g[3]='station';console.log('and after switching it,',T.ringTarget(g))}}}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');

@@ -30,6 +30,7 @@ import {ROLES,ROBOTS,SCOUT_SERVICE,scoutCost,JOBS,canDo,weekCost,weederBreakEven
 import {VEG01,waterFilm,chamberDisease,LIGHTS,canSeeSymptoms,diagnoseTime,hypobaricResult,germinate,washOut,lightGap,PLACES} from './space.js';
 import {MARS} from './space.js';
 import {armstrongFactor,SUIT,airLeft,airSay,canReach,doseDay,doseOver,depthFor,doseSay,iceDepth,iceSay,DUST,dustLight,groundLight,dustSay,growOutside,GROUND,TRANSIT,lampGap} from './mars.js';
+import {ORBIT,dayNight,windowPhotoperiod,WATER,waterToLaunch,loopSay,VEGGIE,wickWater,rootDirection,SPE,careerAfter,eventSay,SPIN} from './station.js';
 import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS,selectGain as ftSelectGain,chooseWays as ftWays,pooled as ftPooled,TW as FT_TW,twGrade as ftTwGrade,twDiscount as ftTwDisc,STAND as FT_STAND,SEED_TREAT as FT_TREAT,NEIGH as FT_NEIGH,PLANT as FT_PLANT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
@@ -1045,7 +1046,7 @@ function rayLand(o,d,max){if(BW.on){for(let t=.5;t<=max;t+=.25){const q=o.clone(
 function physics(F,dt){
  const gY=BW.on&&F.isP?vxFloor(F.pos.x,F.pos.y,F.pos.z):standY(F.pos.x,F.pos.z),wading=F.onGround&&!(UGF&&UGF(F.pos.x,F.pos.z)!=null)&&(pondD(F.pos.x,F.pos.z)>0||gY<WORLD.water-.3);F.slowT=Math.max(0,(F.slowT||0)-dt);const wm=(wading?.55:1)*(F.slowT>0?.6:1);   // water and frost slow you down
  if(F.dashT>0)F.dashT-=dt;else{const k=F.onGround?14:3.5;F.vel.x+=(F.wish.x*wm-F.vel.x)*Math.min(1,k*dt);F.vel.z+=(F.wish.z*wm-F.vel.z)*Math.min(1,k*dt)}
- F.vel.y-=25*dt;
+ F.vel.y-=25*(typeof GRAV!=='undefined'?GRAV.s:1)*dt;   // Mars pulls at 0.38 of Earth, the spun station at 0.3
  F.pos.addScaledVector(F.vel,dt);if(BW.on&&F.isP)bwCollide(F);   // the block world's walls and ceilings
  if(F.pos.y<=gY+.02){if(!F.onGround&&F.vel.y<-7){sfx('land',F.pos,.7);burst(F.pos,0xcfe3a0,10,3,.5)}F.pos.y=Math.max(F.pos.y,gY);if(F.pos.y<gY+.3){F.pos.y=gY;if(F.vel.y<0)F.vel.y=0}else F.pos.y+=(gY-F.pos.y)*.5;F.onGround=true;F.jumps=0}else if(F.pos.y<gY+.45&&F.onGround&&F.vel.y<=0){F.pos.y=gY}else F.onGround=false;
  if(F.slowT>0&&Math.random()<dt*12)burst(center(F),0xbfe8ff,1,1,.5);
@@ -2285,6 +2286,10 @@ function wxLightning(dt){for(let i=WX.bolts.length-1;i>=0;i--){const b=WX.bolts[
 function wxPick(){const r=Math.random();WX.front=r<.5?'clear':'wet';WX.storm=WX.front==='wet'&&Math.random()<.4;WX.t=60+Math.random()*110}
 let wxShown='clear';
 function wxStep(dt){const wm=S.mode==='world'&&S.state!=='menu';
+ /* Mars has no rain and the station is a sealed hull: off Earth the weather stops, and so does the drifting
+    pollen, which otherwise blew through the modules. */
+ if(typeof BWDIM!=='undefined'&&BW.on&&BWDIM.dim!=='over'){WX.k=0;WX.w.rain=WX.w.snow=WX.w.sand=0;if(typeof seeds!=='undefined')seeds.visible=false;W.snow=0;return}
+ if(typeof seeds!=='undefined')seeds.visible=true;
  if(wm&&S.state==='play'){WX.t-=dt;if(WX.t<=0)wxPick()}
  const goal=wm&&WX.front==='wet'?1:0;WX.k+=(goal-WX.k)*Math.min(1,dt/(goal?7:9));if(WX.k<.003)WX.k=0;
  const [d,sn]=wm?biomeW(player.pos.x,player.pos.z):[0,0],dry=Math.min(1,d+sn);
@@ -3052,7 +3057,7 @@ const ATL=(()=>{const T=16,cv=document.createElement('canvas');cv.width=8*T;cv.h
  tile(80,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return Math.abs(d-4)<.8?'#ffd27a':sh('#5a5060',(r-.5)*.2)});
  tile(81,(x,y,r)=>{if((x===7||x===8)&&y>2&&y<13)return '#ffd27a';if(y===7&&x>4&&x<11)return '#ffd27a';return sh('#5a5060',(r-.5)*.2)});
  tile(82,(x,y,r)=>{const d=Math.hypot((x-7.5)*1.6,y-7.5);return d<3?'#ff60ff':d<5?sh('#7a2a9a',(r-.5)*.3):sh('#1e1628',(r-.5)*.3)});
- bwBioTiles(tile,sh);bwNetherTiles(tile,sh);bwShapeTiles(tile,sh);bwM9Tiles(tile,sh);bwM11Tiles(tile,sh,ore);bwM12Tiles(tile,sh,ore);bwM13Tiles(tile,sh,ore);bwM14Tiles(tile,sh,ore,crop);bwM15Tiles(tile,sh,ore,crop);bwM16Tiles(tile,sh);bwM17Tiles(tile,sh);bwM20Tiles(tile,sh);bwMarsTiles(tile,sh);hhTiles(tile,sh);
+ bwBioTiles(tile,sh);bwNetherTiles(tile,sh);bwShapeTiles(tile,sh);bwM9Tiles(tile,sh);bwM11Tiles(tile,sh,ore);bwM12Tiles(tile,sh,ore);bwM13Tiles(tile,sh,ore);bwM14Tiles(tile,sh,ore,crop);bwM15Tiles(tile,sh,ore,crop);bwM16Tiles(tile,sh);bwM17Tiles(tile,sh);bwM20Tiles(tile,sh);bwMarsTiles(tile,sh);bwStationTiles(tile,sh);hhTiles(tile,sh);
  const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.colorSpace=THREE.SRGBColorSpace;tex.generateMipmaps=false;return {tex,cv,T}})();
 ATL.hi=bwClassicAtlas(ATL.cv,ATL.T);
 const VXMAT=new THREE.MeshLambertMaterial({map:ATL.hi.tex,vertexColors:true,alphaTest:.5,side:THREE.FrontSide});
@@ -5432,7 +5437,8 @@ VPROF.scribe.buy.push(['quartz',8,9]);
 Object.assign(REG_TINT,{nether:[0x8a4a2a,.5]});
 Object.assign(REG_NAME,{nether:{ghoul:'Runaway digger',wisp:'Arc discharge',burr:'Dust devil'}});
 Object.assign(ZH,{'Runaway digger':'失控挖掘機','Arc discharge':'電弧放電','Dust devil':'塵捲風','Mars':'火星'});
-BIO_DROP.nether='magmacore';BIO_NAME.nether=['Mars','火星'];BIO_MAPC.nether=[122,72,46];BIO_GLOW[BK.GLOWSTONE]=1;BIO_GLOW[BK.PORTAL]=.9;
+BIO_DROP.nether='magmacore';BIO_NAME.nether=['Mars','火星'];BIO_MAPC.nether=[122,72,46];
+BIO_NAME.station=['The orbital station','軌道太空站'];BIO_MAPC.station=[70,78,88];BIO_GLOW[BK.GLOWSTONE]=1;BIO_GLOW[BK.PORTAL]=.9;
 function bwNetherTiles(tile,sh){
  /* The Mars palette. Regolith is rust brown rather than the crimson the old area used, because that is the colour
     the rovers send back: iron oxide dust over basalt. Dust drift is the pale tan of a drift deep enough to bog a
@@ -6714,7 +6720,7 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
   hhRow(box,mk,T('Put up the frame','搭起骨架'),T('needs the frame and glazing, and you have to be at the bench','需要骨架與覆蓋材，而且要在實驗桌旁'),
    [[T('Build','搭建'),near&&invCount('ghframe')>0,()=>hhGhBuild()]]);
   // the two closed facilities stand on their own, so they show whether or not the greenhouse is up
-  hhOrbitSection(box,mk,T,near);hhMarsSection(box,mk,T,near);hhMarsSiteSection(box,mk,T);
+  hhOrbitSection(box,mk,T,near);hhMarsSection(box,mk,T,near);hhMarsSiteSection(box,mk,T);hhStationSection(box,mk,T);
   hhExplain(box,mk,T('What a greenhouse is for','溫室是做什麼的'),[
    T('It is not warmth. It is control: you decide the temperature, the humidity, the light and when the water goes on, which means you can raise a crop out of season, protect something valuable, and keep a clean plant clean. And because you set the weather, whatever you set favours something.','重點不是保暖，是控制：溫度、濕度、光照和給水時間都由你決定，所以你可以在非產季栽培、保護珍貴的材料、讓乾淨的植株維持乾淨。而既然天氣是你設的，你設出來的條件就一定會偏袒某些東西。'),
    T('What it favours, if you let it, is Botrytis, the grey mould that grows on dead and damaged tissue in still, saturated air, and thrips and whitefly, which breed faster indoors than anything outside can eat them.','如果你放著不管，它偏袒的就是灰黴病——在靜止、飽和的空氣裡長在死組織和受傷組織上的灰色黴——以及薊馬和粉蝨，牠們在室內繁殖的速度比外面任何天敵能吃掉的還快。')]);
@@ -6774,7 +6780,7 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
    T('A screen on the vents stops what is trying to get in and does nothing about what is already inside, and a mesh fine enough for thrips cuts the airflow badly, so the vents have to be made bigger to match.','通風口的防蟲網擋的是想進來的，對已經在裡面的沒有作用；而細到能擋薊馬的網目會嚴重阻礙氣流，所以通風口必須相應加大。')]);});
  hhTomatoSection(box,mk,T,near);
  hhOrbitSection(box,mk,T,near);
- hhMarsSection(box,mk,T,near);hhMarsSiteSection(box,mk,T);
+ hhMarsSection(box,mk,T,near);hhMarsSiteSection(box,mk,T);hhStationSection(box,mk,T);
 }
 function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic'),F=hhFld();right.append(box);
  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
@@ -7144,7 +7150,8 @@ function hhCrewSection(outer,mk,T,near){const W=hhCrew(),F=hhFld();
    tab, because everything in that tab is growing under cover, and neither adds a tab of its own. */
 function hhSpFresh(){return {orb:{up:false,fan:true,rh:85,days:0,light:'grow',lab:false,stressed:false,sick:false,found:null},
  mars:{up:false,kPa:101,o2:21,days:7,perchlorate:1,washes:0,amended:false,crop:'bean',sown:null,lamps:0.5},
- site:{depth:0,days:500,lat:35,walk:300}}}
+ site:{depth:0,days:500,lat:35,walk:300},
+ orbit:{crew:4,days:180,recovery:0.98,crop:true,fill:1,light:'above'}}}
 const hhSp=()=>{const C=hhCr(),f=hhSpFresh();if(!C.sp||typeof C.sp!=='object')C.sp=f;else hhFill(C.sp,f);return C.sp};
 const SP_BUILD={orb:{en:'Orbital plant chamber',zh:'軌道植物艙',price:2400},mars:{en:'Mars analogue greenhouse',zh:'火星模擬溫室',price:3100}};
 function hhSpBuild(which){const S=hhSp(),B=SP_BUILD[which];if(S[which].up)return;
@@ -7201,12 +7208,48 @@ function hhOrbitSection(outer,mk,T,near){const S=hhSp(),O=S.orb;
 /* The Mars site itself, as a dossier the player can read before and after they go: where they are, what the suit
    holds, what the ground gives at the depth they dig, and which parts of the place the game made up. Every figure
    comes from src/mars.js, which carries the sources. */
+/* The orbital station, as a dossier like the Mars one: where you are, what the loop recovers, how the pillows
+   are watered, which way a root grows with no gravity to tell it, and what a particle event costs. The figures
+   come from src/station.js, which carries the sources. */
+function hhStationSection(outer,mk,T){const S=hhSp(),M=S.orbit;
+ const onStation=typeof BWDIM!=='undefined'&&BWDIM.dim==='station';
+ const air=typeof SUITAIR!=='undefined'?SUITAIR.share:1;
+ const dose=typeof STORM!=='undefined'?STORM.dose:0,hits=typeof STORM!=='undefined'?STORM.hits:0;
+ hhSection(outer,mk,'station',T('The orbital station','軌道太空站'),
+  onStation?T('you are there · air ','你在那裡 · 空氣 ')+Math.round(air*100)+'%':T('not there now','現在不在那裡'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  p(T('A ring on Earth can be pointed at the station instead of at Mars: use a power cell on a lit ring to change where it leads. Up there the hull holds the air, vacuum is one block away, and the sun comes up sixteen times a day.','地球上的轉運環也可以改成通往太空站，而不是火星：對著已經啟動的環再用一次電池組就會切換。上面的空氣靠艙壁撐著，真空就在一格之外，而太陽一天升起 16 次。'));
+  hhRow(box,mk,T('Where you are','你在哪裡'),onStation?T('The orbital station','軌道太空站'):T('Not on the station','不在站上'),[]);
+  hhRow(box,mk,T('Suit air outside the hull','艙外的太空衣空氣'),Math.round(air*100)+'% · '+T('a pack lasts ','一瓶撐 ')+Math.round(SUIT.packMinutes/4)+T(' minutes in vacuum',' 分鐘（真空中）'),[]);
+  {const w=windowPhotoperiod(17),d=dayNight();
+   hhRow(box,mk,T('Sunrises a day','一天幾次日出'),w.cycles+T(' · a window cannot set a photoperiod',' 次 · 窗戶定不出光週期'),[]);
+   hhRow(box,mk,T('Light and dark each time round','每一圈的明與暗'),d.lightMinutes+T(' minutes up, ',' 分鐘白天、')+d.darkMinutes+T(' minutes down',' 分鐘黑夜'),[]);
+   p(hhL(w.say),'bwiGuide');}
+  hhSelRow(box,mk,T('Crew aboard','人數'),[[2,'2'],[4,'4'],[6,'6']],M.crew,v=>{M.crew=+v});
+  hhSelRow(box,mk,T('Days of the stay','停留天數'),[[30,'30'],[90,'90'],[180,'180'],[365,'365']],M.days,v=>{M.days=+v});
+  hhSelRow(box,mk,T('What the loop recovers','水循環回收率'),[[0.98,'98%'],[0.93,'93%'],[0.8,'80%'],[0,T('nothing','完全不回收')]],M.recovery,v=>{M.recovery=+v});
+  {const w=waterToLaunch({crew:M.crew,days:M.days,recovery:M.recovery,cropLitresDay:M.crop?10:0});
+   hhRow(box,mk,T('Water that must be launched','必須從地面送上來的水'),w.lost+T(' litres of the ',' 公升，總用水 ')+w.used+T(' used',' 公升'),[]);
+   p(hhL(loopSay(M.recovery)),'bwiGuide');}
+  hhSelRow(box,mk,T('A growing bay in the loop','循環裡有沒有栽培艙'),[[1,T('yes','有')],[0,T('no','沒有')]],M.crop?1:0,v=>{M.crop=v==='1'});
+  hhSelRow(box,mk,T('How much you water the pillows','栽培包澆多少水'),[[0.4,T('a little','少')],[1,T('the nominal fill','標準量')],[1.3,T('generous','偏多')],[1.8,T('too much','太多')]],M.fill,v=>{M.fill=+v});
+  {const r=wickWater(M.fill);
+   hhRow(box,mk,T('The pillows','栽培包'),hhL(r.say),[]);}
+  hhSelRow(box,mk,T('Light in the chamber','栽培艙裡的光'),[['above',T('directional, from above','有方向，從上面來')],['none',T('none','沒有')]],M.light,v=>{M.light=v});
+  hhRow(box,mk,T('Which way the roots go','根往哪裡長'),hhL(rootDirection({light:M.light}).say),[]);
+  hhRow(box,mk,T('Particle events so far','太陽粒子事件'),hits+T(' · career dose ',' 次 · 生涯累計 ')+dose+' mSv'+T(' of ',' / ')+SPE.careerLimit_mSv,[]);
+  hhRow(box,mk,T('What one event costs','一次事件的代價'),SPE.openDose_mSv+T(' mSv in the open, ',' mSv（在外面）、')+SPE.shelterDose_mSv+T(' behind the water wall',' mSv（躲在水牆後）'),[]);
+  hhExplain(box,mk,T('What is real here, and what the game made up','這裡哪些是真的，哪些是遊戲編的'),[
+   T('Real: the 90 minute orbit and its '+ORBIT.sunrisesPerDay+' sunrises a day, the station '+ORBIT.lengthM+' m end to end with '+ORBIT.pressurisedM+' m of pressurised modules, the '+Math.round(WATER.recovery*100)+'% water loop and the four machines that make it, Veggie\u2019s '+VEGGIE.pillows+' pillows watered by wicking on about '+VEGGIE.watts+' watts, roots that orient by light when gravity gives them nothing, and the career and per event dose limits.','真的：90 分鐘一圈、一天 '+ORBIT.sunrisesPerDay+' 次日出，站體 '+ORBIT.lengthM+' 公尺長、其中 '+ORBIT.pressurisedM+' 公尺是加壓艙段，'+Math.round(WATER.recovery*100)+'% 的水循環和支撐它的四台機器，Veggie 的 '+VEGGIE.pillows+' 個栽培包靠吸水燈芯供水、整套約 '+VEGGIE.watts+' 瓦，微重力下根靠光定向，以及生涯與單次事件的劑量上限。'),
+   T('The game\u2019s own: the station is spun to '+SPIN.g+' g so that you can walk. A real one is in free fall and has none, which is exactly why the water, the roots and the air behave as they do.','遊戲自己的：站體被旋轉到 '+SPIN.g+' g，好讓你能走路。真正的太空站處於自由落體，完全沒有重力，而水、根和空氣會那樣表現，原因正在這裡。'),
+   T('The game\u2019s own: a particle event gives '+SPE.openDose_mSv+' mSv in the open and '+SPE.shelterDose_mSv+' behind the shelter wall, with about '+SPE.warningMinutes+' minutes of warning. The limits those sit under are NASA\u2019s.','遊戲自己的：一次粒子事件在外面是 '+SPE.openDose_mSv+' mSv，躲在遮蔽牆後面是 '+SPE.shelterDose_mSv+'，警報大約提前 '+SPE.warningMinutes+' 分鐘。它們所依據的上限則是 NASA 的。')]);
+ })}
 function hhMarsSiteSection(outer,mk,T){const S=hhSp(),M=S.site;
  const onMars=typeof BWDIM!=='undefined'&&BWDIM.dim==='nether';
  const tau=typeof marsTau==='function'&&onMars?marsTau():DUST.clearTau;
  const air=typeof MARSAIR!=='undefined'?MARSAIR.share:1;
  hhSection(outer,mk,'marssite',T('The Mars site','火星現地'),
-  onMars?T('you are there · air ','你在那裡 · 空氣 ')+Math.round(air*100)+'%':T('on Earth','在地球'),box=>{
+  onMars?T('you are there · air ','你在那裡 · 空氣 ')+Math.round(air*100)+'%':T('not there now','現在不在那裡'),box=>{
   const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
   p(T('Mars is a place in this game, not a panel: you build a ring of obsidian, light it with a power cell and stand in it. Outside, nothing grows and your air is what you carry, so the growing all happens inside something that holds pressure.','火星在這個遊戲裡是一個地方，不是一個面板：用黑曜石砌一個環，拿電池組啟動，站進去就行。在外面什麼都種不活，空氣也只有背上那些，所以栽培全都發生在能維持氣壓的建築裡。'));
   hhRow(box,mk,T('Where you are','你在哪裡'),onMars?T('Mars','火星'):T('Earth','地球'),[]);
@@ -8275,18 +8318,23 @@ function frame(now){
    bottom of the deepest tubes, and the transit ring, which stands in for a 7-to-9-month crossing. The manual's
    Mars page says all of that plainly. */
 Object.assign(BK,{GRICE:195,LIFESUP:196});
-Object.assign(BDEF,{195:['Ground ice','地下冰',231,231,231,.6],196:['Life support unit','生命維持裝置',233,232,233,2.5]});
+Object.assign(BDEF,{195:['Ground ice','地下冰',239,239,239,.6],196:['Life support unit','生命維持裝置',241,240,241,2.5]});
 Object.assign(BITEM,{pcell:['Power cell','電池組','orb:#7ad8ff',16]});
 Object.assign(BDROP,{[BK.GRICE]:0});
 RECIPES.push(['table','pcell',1,[['spirit',1],['iron',2],['frost',1]]],['table',BK.LIFESUP,1,[['iron',4],['pcell',1],[BK.GLASS,2]]]);
 BIO_GLOW[BK.LIFESUP]=.5;
 function bwMarsTiles(tile,sh){
- tile(231,(x,y,r)=>{const v=vnJ(x*.3,y*.3,731)>.55;return v?sh('#bfe6f0',(r-.5)*.12):sh('#8a7a6a',(r-.5)*.2)});          // ice cemented into regolith
- tile(232,(x,y,r)=>{const band=y%6<2;return band?sh('#3a4a56',(r-.5)*.1):sh('#5a6a76',(r-.5)*.15)});                      // the unit's sides
- tile(233,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return d<3.5?sh('#7ad8ff',(r-.5)*.1):sh('#48596a',(r-.5)*.15)})}      // its top, with the indicator
+ tile(239,(x,y,r)=>{const v=vnJ(x*.3,y*.3,731)>.55;return v?sh('#bfe6f0',(r-.5)*.12):sh('#8a7a6a',(r-.5)*.2)});          // ice cemented into regolith
+ tile(240,(x,y,r)=>{const band=y%6<2;return band?sh('#3a4a56',(r-.5)*.1):sh('#5a6a76',(r-.5)*.15)});                      // the unit's sides
+ tile(241,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return d<3.5?sh('#7ad8ff',(r-.5)*.1):sh('#48596a',(r-.5)*.15)})}      // its top, with the indicator
 
 // -- which world you are in. 'nether' stays as the key: an old save holds it, and the region files use it.
-const BWDIM={dim:'over',store:{over:new Map(),nether:new Map()},gates:{over:[],nether:[]},life:{over:[],nether:[]},stand:0,cool:0};
+/* Three places now: Earth, Mars and the orbital station. 'nether' stays as Mars's key because old saves and the
+   region files hold it; 'station' is new, so an old save simply has nothing under it. */
+const DIMS=['over','nether','station'];
+const GRAV={s:1};
+const BWDIM={dim:'over',store:{over:new Map(),nether:new Map(),station:new Map()},gates:{over:[],nether:[],station:[]},life:{over:[],nether:[],station:[]},stand:0,cool:0};
+const dimFresh=v=>Object.fromEntries(DIMS.map(d=>[d,v()]));
 const MARSW={bedrock:-46,base:30,relief:9,tubeLo:-14,tubeHi:18,magma:-40,craterGrid:96};
 const marsOn=()=>BW.on&&BWDIM.dim==='nether';
 
@@ -8333,8 +8381,8 @@ function genMars(cx,cz){const CS=VX.CS,x0=cx*CS,z0=cz*CS,data=new Uint8Array(CS*
    else{const up=data[vidx(lx,y+1,lz)];if(up&&up!==BK.AIR&&up!==BK.LAVA&&y>MARSW.magma+2&&vnJ(x*.1+y*.04,z*.1,737)>.80)data[vidx(lx,y+1,lz)]=BK.GLOWSTONE}}}
  const ed=BWE.get(ckey(cx,cz));if(ed)for(const [i,b] of ed)data[i]=b;
  const c={cx,cz,data,dirty:true,maxY:my,hm:null};bwScan(c);return c}
-{const _g=genChunk;genChunk=function(cx,cz){return BWDIM.dim==='nether'?genMars(cx,cz):_g(cx,cz)}}
-{const _t=bwTerrain;bwTerrain=function(x,z){return BWDIM.dim==='nether'?{t:marsH(x,z),bio:'nether',lava:null,v:null}:_t(x,z)}}
+{const _g=genChunk;genChunk=function(cx,cz){return BWDIM.dim==='nether'?genMars(cx,cz):BWDIM.dim==='station'?genStation(cx,cz):_g(cx,cz)}}
+{const _t=bwTerrain;bwTerrain=function(x,z){return BWDIM.dim==='nether'?{t:marsH(x,z),bio:'nether',lava:null,v:null}:BWDIM.dim==='station'?{t:stationDeck(x,z),bio:'station',lava:null,v:null}:_t(x,z)}}
 
 // -- the sky: butterscotch, a smaller sun, and 43% of the light
 let MARSENV=false;const MARSCLR={a:0,c:new THREE.Color()},MARSDOME={m:null};
@@ -8356,20 +8404,28 @@ function marsEnvTick(dt){const on=marsOn();
 function marsTau(){const d=(W.days||0)+(DAY.t||0),w=Math.sin(d/24*TAU);const storm=Math.max(0,w-.55)/.45;
  return DUST.clearTau+storm*(DUST.storm2018Tau-DUST.clearTau)}
 
-// -- the suit's air
-const MARSAIR={share:1,warned:false,t:0};
+/* -- the suit's air. Two places have none outside: Mars, where a life support unit gives it back, and the
+   station, where the hull does. Both run on the one pack, so the player learns one rule, not two. */
+const SUITAIR={share:1,warned:false,t:0};
+const MARSAIR=SUITAIR;   /* the name the Mars code and the panel already use */
+const airlessOn=()=>BW.on&&(BWDIM.dim==='nether'||BWDIM.dim==='station');
 function marsLifeNear(){const P=player.pos,R=6;
- for(const p of BWDIM.life.nether)if(Math.abs(p[0]-P.x)<=R&&Math.abs(p[2]-P.z)<=R&&Math.abs(p[1]-P.y)<=R+2&&vget(p[0],p[1],p[2])===BK.LIFESUP)return true;
+ for(const p of BWDIM.life[BWDIM.dim]||[])if(Math.abs(p[0]-P.x)<=R&&Math.abs(p[2]-P.z)<=R&&Math.abs(p[1]-P.y)<=R+2&&vget(p[0],p[1],p[2])===BK.LIFESUP)return true;
  return false}
-function marsAirTick(dt){
- if(!marsOn()){if(MARSAIR.share<1){MARSAIR.share=1;MARSAIR.warned=false}return}
- const inside=marsLifeNear();
- if(inside){if(MARSAIR.share<1){MARSAIR.share=Math.min(1,MARSAIR.share+dt/6);MARSAIR.warned=false}return}
- MARSAIR.share=Math.max(0,MARSAIR.share-dt/(SUIT.packMinutes*60));
- if(MARSAIR.share<=SUIT.warnAt&&!MARSAIR.warned){MARSAIR.warned=true;const zh=LANG==='zh';
-  banner(zh?'空氣剩四分之一':'A quarter of your air left',zh?'回生命維持裝置旁邊補充':'head back to a life support unit',2600)}
- if(MARSAIR.share<=0){player.mana=Math.max(0,player.mana-dt*8);FX.dark=Math.max(FX.dark||0,.55);
-  if(player.mana<=0){const zh=LANG==='zh';MARSAIR.share=1;MARSAIR.warned=false;
+function airHere(){
+ if(BWDIM.dim==='station')return stationInside(player.pos.x,player.pos.y,player.pos.z)||marsLifeNear();
+ return marsLifeNear()}
+function suitAirTick(dt){
+ if(!airlessOn()){if(SUITAIR.share<1){SUITAIR.share=1;SUITAIR.warned=false}return}
+ if(airHere()){if(SUITAIR.share<1){SUITAIR.share=Math.min(1,SUITAIR.share+dt/6);SUITAIR.warned=false}return}
+ /* vacuum empties a pack far faster than a thin atmosphere does: out of the hull you have minutes, not twenty */
+ const pack=BWDIM.dim==='station'?SUIT.packMinutes/4:SUIT.packMinutes;
+ SUITAIR.share=Math.max(0,SUITAIR.share-dt/(pack*60));
+ if(SUITAIR.share<=SUIT.warnAt&&!SUITAIR.warned){SUITAIR.warned=true;const zh=LANG==='zh';
+  banner(zh?'空氣剩四分之一':'A quarter of your air left',
+   BWDIM.dim==='station'?(zh?'回艙內':'get back inside the hull'):(zh?'回生命維持裝置旁邊補充':'head back to a life support unit'),2600)}
+ if(SUITAIR.share<=0){player.mana=Math.max(0,player.mana-dt*8);FX.dark=Math.max(FX.dark||0,.55);
+  if(player.mana<=0){const zh=LANG==='zh';SUITAIR.share=1;SUITAIR.warned=false;
    bwSwitchDim('over',BWS.spawn?BWS.spawn.x:0,BWS.spawn?BWS.spawn.z:8,false);
    bwRest(zh?'你的空氣用完了':'Your air ran out',zh?'你在站裡醒來，背包都還在':'you wake at the station, pack and all')}}}
 
@@ -8381,8 +8437,21 @@ function bwRingFill(a){if(!a||!a.face)return false;const sx=a.x+a.face[0],sy=a.y
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])q.push(ax==='x'?[x+dx,y+dy,z]:[x,y+dy,z+dx])}
   if(!ok||!cells.length)continue;const ys=cells.map(c=>c[1]),hs2=cells.map(c=>ax==='x'?c[0]:c[2]);
   if(Math.max(...ys)-Math.min(...ys)<2||Math.max(...hs2)-Math.min(...hs2)<1)continue;
-  for(const [x,y,z] of cells)vset(x,y,z,BK.PORTAL);const g=cells[0];BWDIM.gates[BWDIM.dim].push([g[0],g[1],g[2]]);return true}
+  for(const [x,y,z] of cells)vset(x,y,z,BK.PORTAL);const g=cells[0];BWDIM.gates[BWDIM.dim].push([g[0],g[1],g[2],BWDIM.dim==='over'?'nether':'over']);return true}
  return false}
+/* a ring on Earth can lead to Mars or to the station, and a power cell on a lit ring changes which */
+function ringAt(x,y,z){const L=BWDIM.gates[BWDIM.dim];let best=null,bd=1e9;
+ for(const g of L){const d=Math.hypot(g[0]-x,g[1]-y,g[2]-z);if(d<24&&d<bd){bd=d;best=g}}return best}
+function ringTarget(g){return (g&&g[3])||(BWDIM.dim==='over'?'nether':'over')}
+const PLACE_ZH={over:'地球',nether:'火星',station:'軌道太空站'},PLACE_EN={over:'Earth',nether:'Mars',station:'the orbital station'};
+const T0=(en,zh)=>({en,zh});
+function bwRingSwitch(a){const zh=LANG==='zh',g=ringAt(a.x,a.y,a.z);if(!g)return false;
+ if(BWDIM.dim!=='over'){banner(zh?'這個環只通往地球':'This ring only leads to Earth','',2200);return true}
+ const now=ringTarget(g),to=now==='nether'?'station':'nether';g[3]=to;
+ burst(new V3(a.x+.5,a.y+.5,a.z+.5),0x7ad8ff,20,3,.8,1.4);sfx('blink',player.pos,.7);
+ banner(zh?'這個環現在通往'+PLACE_ZH[to]:'This ring now leads to '+PLACE_EN[to],
+  zh?'再用電池組點一次可以換回來':'use a power cell on it again to change it back',2600);
+ bwHud(true);return true}
 function bwRingUse(it,a){if(!it||it.id!=='pcell'||!a||a.b!==BK.OBSIDIAN)return false;const zh=LANG==='zh';
  if(bwRingFill(a)){if(INV.mode!=='creative')invTake(BWS.slot,1);burst(new V3(a.x+.5,a.y+1,a.z+.5),0x7ad8ff,40,5,1,2);sfx('blink',player.pos,1);
   banner(zh?'轉運環啟動了':'The transit ring powers up',
@@ -8392,7 +8461,9 @@ function bwRingUse(it,a){if(!it||it.id!=='pcell'||!a||a.b!==BK.OBSIDIAN)return f
 function bwRingTick(dt){BWDIM.cool-=dt;const P=player.pos,b=vget(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z));
  if(b!==BK.PORTAL||BWDIM.cool>0){BWDIM.stand=0;return}BWDIM.stand+=dt;FX.dark=Math.max(FX.dark||0,BWDIM.stand/2.5*.8);
  if(Math.random()<.4)burst(center(player),0x7ad8ff,3,2,.6,1);
- if(BWDIM.stand>=2.5){BWDIM.stand=0;BWDIM.cool=4;const to=BWDIM.dim==='nether'?'over':'nether';bwSwitchDim(to,P.x,P.z,true)}}
+ if(BWDIM.stand>=2.5){BWDIM.stand=0;BWDIM.cool=4;
+  const g=ringAt(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z)),to=BWDIM.dim==='over'?ringTarget(g):'over';
+  bwSwitchDim(to,P.x,P.z,true)}}
 
 // -- crossing over
 function bwSwitchDim(to,tx,tz,gate){const from=BWDIM.dim;if(from===to)return;bwSave();
@@ -8403,13 +8474,15 @@ function bwSwitchDim(to,tx,tz,gate){const from=BWDIM.dim;if(from===to)return;bwS
  const near=gate?BWDIM.gates[to].find(g=>Math.hypot(g[0]-x,g[2]-z)<24):null;
  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)chunkAt(Math.floor(x/16)+i,Math.floor(z/16)+j,true);
  let y;if(near){x=near[0];z=near[2];y=near[1];if(vget(x,y,z)!==BK.PORTAL)y=null}
- if(y==null){y=to==='nether'?bwMarsSpot(x,z):vxTop(x,z);if(gate)bwBuildRing(x,y,z)}
+ if(to==='station'&&!stationInside(x,41,z)){const n=ORB.nodes.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a,ORB.nodes[0]);x=n;z=0}
+ if(y==null){y=to==='nether'?bwMarsSpot(x,z):to==='station'?bwStationSpot(x,z):vxTop(x,z);if(gate)bwBuildRing(x,y,z)}
  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)meshChunk(chunkAt(Math.floor(x/16)+i,Math.floor(z/16)+j,true));
- player.pos.set(x+.5,y+.05,z+2.5);player.vel.set(0,0,0);S.camSnap=true;MARSAIR.share=1;MARSAIR.warned=false;
+ GRAV.s=dimGravity(to);player.pos.set(x+.5,y+.05,z+2.5);player.vel.set(0,0,0);S.camSnap=true;SUITAIR.share=1;SUITAIR.warned=false;
  flash(to==='nether'?'#e0a070':'#fff4d8',.6);sfx('blink',player.pos,1);
  const zh=LANG==='zh';
- banner(to==='nether'?(zh?'火星':'Mars'):(zh?'回到地球':'Back on Earth'),
-  to==='nether'?(zh?'6 毫巴的二氧化碳，平均 −59 °C：外面什麼都種不活，空氣也只有背上那些':'6 mb of carbon dioxide, −59 °C on average: nothing grows outside, and your air is what you carry'):'',3400);
+ const SUB={nether:T0('6 mb of carbon dioxide, −59 °C on average: nothing grows outside, and your air is what you carry','6 毫巴的二氧化碳，平均 −59 °C：外面什麼都種不活，空氣也只有背上那些'),
+  station:T0('Sixteen sunrises a day, and vacuum the other side of the hull. Everything that grows here grows under lamps','一天 16 次日出，艙壁另一邊是真空。這裡長的每一樣東西都在燈下長'),over:T0('','')};
+ banner(to==='over'?(zh?'回到地球':'Back on Earth'):(zh?PLACE_ZH[to]:PLACE_EN[to]),zh?SUB[to].zh:SUB[to].en,3400);
  bwSave()}
 // a place to stand on the surface, or a platform made for you
 function bwMarsSpot(x,z){for(let r=0;r<10;r++)for(let a=0;a<Math.max(1,r*6);a++){
@@ -8419,39 +8492,152 @@ function bwMarsSpot(x,z){for(let r=0;r<10;r++)for(let a=0;a<Math.max(1,r*6);a++)
 // a ring frame (4 wide, 5 tall) standing at x..x+3, z, with you to step out in front of it
 function bwBuildRing(x,y,z){for(let i=-1;i<=2;i++)for(let k=-1;k<=3;k++){const edge=i===-1||i===2||k===-1||k===3;vset(x+i,y+k,z,edge?BK.OBSIDIAN:BK.PORTAL)}
  for(let i=-1;i<=2;i++){if(!SOLID[vget(x+i,y-2,z)]||vget(x+i,y-2,z)===BK.LAVA)vset(x+i,y-2,z,BK.OBSIDIAN);
-  for(let dz=1;dz<=3;dz++){if(!SOLID[vget(x+i,y-1,z+dz)]||vget(x+i,y-1,z+dz)===BK.LAVA)vset(x+i,y-1,z+dz,BWDIM.dim==='nether'?BK.NETHERRACK:BK.COBBLE);
+  for(let dz=1;dz<=3;dz++){if(!SOLID[vget(x+i,y-1,z+dz)]||vget(x+i,y-1,z+dz)===BK.LAVA)vset(x+i,y-1,z+dz,BWDIM.dim==='nether'?BK.NETHERRACK:BWDIM.dim==='station'?BK.DECK:BK.COBBLE);
    for(let k=0;k<3;k++)vset(x+i,y+k,z+dz,BK.AIR)}}
  // the first thing waiting for you on the other side is the air to come back to
  if(BWDIM.dim==='nether'){vset(x+3,y,z+2,BK.LIFESUP);BWDIM.life.nether.push([x+3,y,z+2])}
- BWDIM.gates[BWDIM.dim].push([x,y,z])}
+ BWDIM.gates[BWDIM.dim].push([x,y,z,BWDIM.dim==='over'?'nether':'over'])}
 
 // -- the rest of the world, told which world it is in
-{const _sky=bwSky;bwSky=function(x,y,z){return BWDIM.dim==='nether'?.55:_sky(x,y,z)}}
+{const _sky=bwSky;bwSky=function(x,y,z){return BWDIM.dim==='nether'?.55:BWDIM.dim==='station'?.5:_sky(x,y,z)}}
 {const _gm=bwGraveMake;bwGraveMake=function(){const r=_gm();if(r&&BWS.grave)BWS.grave.dim=BWDIM.dim;return r}}
-{const _sv=bwM11Save;bwM11Save=function(){const o=_sv(),other=BWDIM.dim==='nether'?'over':'nether',ed={};
- for(const [ck,m] of BWDIM.store[other]){const a=[];for(const [i,b] of m)a.push(i,b);if(a.length)ed[ck]=a}
- return {...o,dim:BWDIM.dim,edO:ed,gates:BWDIM.gates,life:BWDIM.life}}}
+{const _sv=bwM11Save;bwM11Save=function(){const o=_sv(),edA={};
+ for(const d of DIMS){if(d===BWDIM.dim)continue;const ed={};
+  for(const [ck,m] of BWDIM.store[d]){const a=[];for(const [i,b] of m)a.push(i,b);if(a.length)ed[ck]=a}
+  if(Object.keys(ed).length)edA[d]=ed}
+ return {...o,dim:BWDIM.dim,edA,gates:BWDIM.gates,life:BWDIM.life,dose:STORM.dose,hits:STORM.hits}}}
 {const _ld=bwM11Load;bwM11Load=function(sv){_ld(sv);
- BWDIM.dim=sv&&sv.dim==='nether'?'nether':'over';BWDIM.store={over:new Map(),nether:new Map()};
- BWDIM.gates={over:[],nether:[]};BWDIM.life={over:[],nether:[]};BWDIM.stand=0;BWDIM.cool=0;MARSAIR.share=1;MARSAIR.warned=false;
- const other=BWDIM.dim==='nether'?'over':'nether';
- if(sv&&sv.edO)for(const [k,a] of Object.entries(sv.edO)){const m=new Map();for(let i=0;i+1<a.length;i+=2)m.set(a[i],a[i+1]);BWDIM.store[other].set(k,m)}
- if(sv&&sv.gates){BWDIM.gates.over=sv.gates.over||[];BWDIM.gates.nether=sv.gates.nether||[]}
- if(sv&&sv.life){BWDIM.life.over=sv.life.over||[];BWDIM.life.nether=sv.life.nether||[]}}}
-{const _bd=bwDeath;bwDeath=function(){const was=BWDIM.dim;if(was==='nether'&&INV.mode!=='hardcore'){MARSAIR.share=1;MARSAIR.warned=false;bwSwitchDim('over',BWS.spawn?BWS.spawn.x:0,BWS.spawn?BWS.spawn.z:8,false)}
- _bd();if(was==='nether'&&INV.mode==='hardcore'){BWDIM.dim='over';BWDIM.store={over:new Map(),nether:new Map()};BWDIM.gates={over:[],nether:[]};BWDIM.life={over:[],nether:[]}}}}
+ BWDIM.dim=sv&&DIMS.includes(sv.dim)?sv.dim:'over';BWDIM.store=dimFresh(()=>new Map());
+ BWDIM.gates=dimFresh(()=>[]);BWDIM.life=dimFresh(()=>[]);BWDIM.stand=0;BWDIM.cool=0;SUITAIR.share=1;SUITAIR.warned=false;
+ const put=(d,ed)=>{for(const [k,a] of Object.entries(ed||{})){const m=new Map();for(let i=0;i+1<a.length;i+=2)m.set(a[i],a[i+1]);BWDIM.store[d].set(k,m)}};
+ if(sv&&sv.edA)for(const d of DIMS)if(d!==BWDIM.dim&&sv.edA[d])put(d,sv.edA[d]);
+ else if(sv&&sv.edO)put(BWDIM.dim==='nether'?'over':'nether',sv.edO);   /* a save written before the station */
+ if(sv&&sv.gates)for(const d of DIMS)BWDIM.gates[d]=sv.gates[d]||[];
+ if(sv&&sv.life)for(const d of DIMS)BWDIM.life[d]=sv.life[d]||[];
+ GRAV.s=dimGravity(BWDIM.dim);STORM.t=0;STORM.warned=false;STORM.dose=(sv&&sv.dose)||0;STORM.hits=(sv&&sv.hits)||0}}
+{const _bd=bwDeath;bwDeath=function(){const was=BWDIM.dim;if(was!=='over'&&INV.mode!=='hardcore'){SUITAIR.share=1;SUITAIR.warned=false;bwSwitchDim('over',BWS.spawn?BWS.spawn.x:0,BWS.spawn?BWS.spawn.z:8,false)}
+ _bd();if(was!=='over'&&INV.mode==='hardcore'){BWDIM.dim='over';BWDIM.store=dimFresh(()=>new Map());BWDIM.gates=dimFresh(()=>[]);BWDIM.life=dimFresh(()=>[])}}}
 // a life support unit the player places joins the list that refills their air; one they break leaves it
 {const _vs=vset;vset=function(x,y,z,b){const was=vget(x,y,z);const r=_vs(x,y,z,b);
  if(b===BK.LIFESUP&&was!==BK.LIFESUP){const L=BWDIM.life[BWDIM.dim];if(!L.some(p=>p[0]===x&&p[1]===y&&p[2]===z))L.push([x,y,z])}
  else if(was===BK.LIFESUP&&b!==BK.LIFESUP){const L=BWDIM.life[BWDIM.dim],i=L.findIndex(p=>p[0]===x&&p[1]===y&&p[2]===z);if(i>=0)L.splice(i,1)}
  return r}}
 // the ring, the air and the sky each get their turn in the frame
-{const _tk=bwTick;bwTick=function(dt){_tk(dt);if(!BW.on)return;bwRingTick(dt);marsAirTick(dt);marsEnvTick(dt)}}
+{const _tk=bwTick;bwTick=function(dt){_tk(dt);if(!BW.on)return;bwRingTick(dt);suitAirTick(dt);marsEnvTick(dt);stationEnvTick(dt);stationStormTick(dt)}}
 // a power cell on an obsidian frame lights the ring
 {const _mo=bwMouse;bwMouse=function(e,down){if(BW.on&&down&&e.button===2&&S.state==='play'&&BWS.aim){const it=invHeld();if(it&&it.id==='pcell'&&BWS.aim.b===BK.OBSIDIAN&&bwRingUse(it,BWS.aim))return true}
  return _mo(e,down)}}
 // the Mars blocks are part of the game again, so Creative offers them
 for(const b of [86,87,88,89,91,183,184,185,186,193,194,195,196,'quartz','glowdust','pcell'])NETHER_ONLY.delete(b);
+
+
+/* ---------- the orbital station (stage 9): the other place with no outside ----------
+   Mars taught the planet's problems. This one takes the planet away. The station is a run of pressurised
+   modules in vacuum: a spine with five nodes, two growing bays, and a shelter lined with stored water for
+   when the sun throws a storm of particles. Outside the hull there is nothing to breathe, and a suit empties
+   four times faster than it does on Mars, because vacuum takes it all.
+
+   The rules, with their published sources, are in src/station.js. What is real: the 90-minute orbit and its
+   sixteen sunrises, the 98% water loop, Veggie's six pillows watered by wicking, roots that orient by light
+   when gravity gives them nothing, and the shelter against a solar particle event. What is the game's own:
+   the 0.3 g the station is spun at, so that the player can walk, and the two event doses. The manual says so. */
+Object.assign(BK,{HULL:197,DECK:198,ARRAY:199,CHAMBER:200});
+Object.assign(BDEF,{197:['Hull plate','艙壁板',242,242,242,3],198:['Deck grating','甲板格柵',243,243,243,2],
+ 199:['Solar array panel','太陽能板',244,244,244,1],200:['Plant growth chamber','植物栽培艙',246,245,246,2]});
+RECIPES.push(['table',BK.HULL,4,[['iron',3],[BK.GLASS,1]]],['table',BK.DECK,4,[['iron',2]]],
+ ['table',BK.CHAMBER,1,[[BK.HULL,2],[BK.GLASS,2],['pcell',1],[BK.LAMP,1]]]);
+BIO_GLOW[BK.CHAMBER]=.8;
+function bwStationTiles(tile,sh){
+ tile(242,(x,y,r)=>{const seam=x%8===0||y%8===0,rivet=(x%8===4&&y%8===4);return sh(rivet?'#9aa4ae':seam?'#59636d':'#78828c',(r-.5)*.16)});
+ tile(243,(x,y,r)=>{const hole=(x%4<2)===(y%4<2);return sh(hole?'#3a424a':'#6a747e',(r-.5)*.18)});
+ tile(244,(x,y,r)=>{const cell=x%5===0||y%5===0;return sh(cell?'#2a3a5a':'#15306a',(r-.5)*.12)});
+ tile(245,(x,y,r)=>{const lit=y>3&&y<12&&x>3&&x<12;return sh(lit?'#eaf7c8':'#59636d',(r-.5)*.12)});
+ tile(246,(x,y,r)=>{const gl=x>2&&x<13&&y>3&&y<12;return gl?sh((x+y)%3?'#bfe8a8':'#8fd070',(r-.5)*.1):sh('#59636d',(r-.5)*.16)})}
+
+/* the station's shape, as rooms: the air inside them is what the hull holds. Inclusive bounds. */
+const ORB={deck:40,nodes:[-64,-32,0,32,64],shelter:0};
+/* the nodes and the bays come first, because the spine runs through them and whoever asks which room they are
+   standing in wants the node's answer, not the corridor's */
+const ORB_ROOMS=ORB.nodes.map(nx=>({x:[nx-5,nx+5],z:[-6,6],y:[41,46],node:nx}))
+ .concat([{x:[-37,-27],z:[6,17],y:[41,45],bay:1},{x:[27,37],z:[-17,-6],y:[41,45],bay:2}])
+ .concat([{x:[-96,96],z:[-2,2],y:[41,45],spine:1}]);
+const inBox=(b,x,y,z)=>x>=b.x[0]&&x<=b.x[1]&&y>=b.y[0]&&y<=b.y[1]&&z>=b.z[0]&&z<=b.z[1];
+function stationRoom(x,y,z){for(const b of ORB_ROOMS)if(inBox(b,x,y,z))return b;return null}
+function stationInside(x,y,z){return !!stationRoom(Math.floor(x),Math.floor(y),Math.floor(z))||!!stationRoom(Math.floor(x),Math.floor(y)-1,Math.floor(z))}
+/* the shelter is the middle node, and its walls are two thick with stored water between them */
+function inShelter(x,y,z){const b=stationRoom(Math.floor(x),Math.floor(y),Math.floor(z));return !!b&&b.node===ORB.shelter}
+const stationDeck=()=>ORB.deck;
+
+function stationBlock(x,y,z){
+ if(stationRoom(x,y,z))return BK.AIR;
+ // the floor and ceiling of a room, and its walls: one block of hull, two round the shelter
+ let near=null,shell=0;
+ for(const b of ORB_ROOMS){const t=b.node===ORB.shelter?2:1;
+  if(x>=b.x[0]-t&&x<=b.x[1]+t&&y>=b.y[0]-1&&y<=b.y[1]+t&&z>=b.z[0]-t&&z<=b.z[1]+t){near=b;shell=t;break}}
+ if(near){
+  if(y===near.y[0]-1)return BK.DECK;                                         // the floor you walk on
+  const d=Math.min(Math.abs(x-near.x[0]),Math.abs(x-near.x[1]),Math.abs(z-near.z[0]),Math.abs(z-near.z[1]));
+  if(near.node===ORB.shelter&&shell===2&&d===1&&y<=near.y[1])return BK.ICE;    // the water wall the crew hides behind
+  // windows along the spine and in the nodes, at eye height
+  if(y>=near.y[0]+1&&y<=near.y[0]+2&&(Math.abs(z-near.z[0])===1||Math.abs(z-near.z[1])===1)&&x%6<2&&near.node!==ORB.shelter)return BK.GLASS;
+  return BK.HULL}
+ // the solar arrays, out on their booms
+ if(y===48&&Math.abs(z)>=20&&Math.abs(z)<=30&&x>=-72&&x<=72&&x%32>=0&&x%32<=10)return BK.ARRAY;
+ if(y===47&&Math.abs(z)>=7&&Math.abs(z)<=20&&x%32>=4&&x%32<=5)return BK.HULL;   // the booms themselves
+ return BK.AIR}
+
+function genStation(cx,cz){const CS=VX.CS,x0=cx*CS,z0=cz*CS,data=new Uint8Array(CS*CS*VX.H);
+ for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const x=x0+lx,z=z0+lz;
+  for(let y=ORB.deck-6;y<=ORB.deck+12;y++){const b=stationBlock(x,y,z);if(b)data[vidx(lx,y,lz)]=b}
+  // ceiling lamps every four blocks along the spine and in the nodes
+  {const r=stationRoom(x,ORB.deck+2,z);
+   if(r&&x%4===0&&((r.spine&&z===0)||(r.node!==undefined&&z===0)))data[vidx(lx,r.y[1],lz)]=BK.LAMP}
+  // the growing bays: chambers along the wall, with a lamp over each
+  const bay=stationRoom(x,ORB.deck+1,z);
+  if(bay&&bay.bay&&(x===bay.x[0]+2||x===bay.x[1]-2)&&z>=bay.z[0]+2&&z<=bay.z[1]-2&&z%3===0){
+   data[vidx(lx,ORB.deck+1,lz)]=BK.CHAMBER;data[vidx(lx,ORB.deck+2,lz)]=BK.CHAMBER}}
+ const ed=BWE.get(ckey(cx,cz));if(ed)for(const [i,b] of ed)data[i]=b;
+ const c={cx,cz,data,dirty:true,maxY:ORB.deck+14,hm:null};bwScan(c);return c}
+function bwStationSpot(x,z){
+ // step out into the nearest node, because arriving in vacuum would be a short visit
+ let best=null,bd=1e9;for(const b of ORB_ROOMS){if(b.node===undefined)continue;const d=Math.abs(b.node-x);if(d<bd){bd=d;best=b}}
+ if(best){const nx=best.node,nz=0;if(Math.abs(nx-x)>2||Math.abs(nz-z)>2){/* the caller places you by the ring */}}
+ return ORB.deck+1}
+
+// -- the sky: Earth below, black above, and the sun that comes round every ninety minutes
+let STENV=false;const STCLR={a:0,c:new THREE.Color()},STDOME={m:null};
+function stationEnvTick(dt){const on=BW.on&&BWDIM.dim==='station';
+ if(on!==STENV){STENV=on;sky.visible=!on;canvas.style.background=on?'#05070e':'';
+  if(!STDOME.m){STDOME.m=new THREE.Mesh(new THREE.SphereGeometry(500,24,12),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide,fog:true,depthWrite:false}));STDOME.m.renderOrder=-1;scene.add(STDOME.m)}
+  STDOME.m.visible=on;if(on){STCLR.a=renderer.getClearAlpha();renderer.getClearColor(STCLR.c)}else renderer.setClearColor(STCLR.c,STCLR.a)}
+ if(!on)return;
+ /* sixteen sunrises a day: the game's clock is a day, so the orbit runs 16 times through it */
+ const t=((W.days||0)+(DAY.t||0))*ORBIT.sunrisesPerDay,lit=Math.sin(t*TAU)>0?1:0,soft=.5+.5*Math.sin(t*TAU);
+ scene.fog.color.setRGB(.02+.04*soft,.03+.05*soft,.06+.10*soft,THREE.LinearSRGBColorSpace);
+ scene.fog.density=.0035;U.uHor.value.copy(scene.fog.color);
+ sun.intensity=.25+1.15*lit*soft;sun.color.setRGB(1,.98,.94);
+ HEMI.intensity=.35+.25*soft;HEMI.color.setRGB(.7,.8,1);HEMI.groundColor.setRGB(.12,.2,.35);
+ if(typeof WX!=='undefined'){WX.w.rain=WX.w.snow=WX.w.sand=0}
+ renderer.setClearColor(scene.fog.color,1);if(STDOME.m)STDOME.m.position.copy(camera.position)}
+
+// -- a solar particle event: a warning, then the dose, and the shelter is the only answer
+const STORM={t:0,next:240,warned:false,dose:0,hits:0};
+function stationStormTick(dt){
+ if(!(BW.on&&BWDIM.dim==='station')){STORM.warned=false;return}
+ STORM.t+=dt;const zh=LANG==='zh';
+ if(!STORM.warned&&STORM.t>=STORM.next){STORM.warned=true;
+  banner(zh?'太陽粒子事件警報':'Solar particle event warning',
+   zh?'大約 '+SPE.warningMinutes+' 分鐘後到：進遮蔽艙（站體中段，牆裡存著水）':'about '+SPE.warningMinutes+' minutes out: get to the shelter in the middle of the station, the one walled with stored water',4200)}
+ if(STORM.warned&&STORM.t>=STORM.next+SPE.warningMinutes*60){
+  const safe=inShelter(player.pos.x,player.pos.y,player.pos.z),after=careerAfter(STORM.dose,safe);
+  STORM.dose=after.total;STORM.hits++;STORM.warned=false;STORM.t=0;STORM.next=240+Math.random()*300;
+  if(after.overCareer)banner(LANG==='zh'?'生涯劑量超過 '+SPE.careerLimit_mSv+' mSv 了':'Past the '+SPE.careerLimit_mSv+' mSv career limit',
+   LANG==='zh'?'真實任務到這裡就會把人換下來':'a real programme would stand the crew member down here',4000);
+  if(!safe){player.mana=Math.max(5,player.mana-25);flash('#fff0c0',.8);FX.dark=Math.max(FX.dark||0,.4)}
+  banner(zh?'粒子事件過去了':'The event has passed',hhL(eventSay(safe))+(zh?'　生涯累計 '+STORM.dose+' mSv':'  career total '+STORM.dose+' mSv'),4200)}}
+
+// -- gravity, place by place: Earth 1, Mars 0.38 of it, the station spun to 0.3
+function dimGravity(d){return d==='nether'?MARS.gravity/MARS.earthGravity:d==='station'?SPIN.g:1}
 
 requestAnimationFrame(frame);
 applyGfx();showMenu('mMain');loadHero();fpsShow(FPSON);
