@@ -197,6 +197,11 @@ export const LAB_TESTS = {
   ooze: { en: 'Bacterial ooze test', zh: '細菌溢出測試', needs: [] },
   strip: { en: 'Virus test strip (antibody test)', zh: '病毒試紙（抗體檢測）', needs: [['strip', 1]] },
   slice: { en: 'Potato slice test', zh: '馬鈴薯切片測試', needs: [['potato', 1]] },
+  // Sent away to a diagnostic laboratory and paid for, the way a clinic does it. The fees are the game's,
+  // in the order of a public plant diagnostic clinic's price list: a plate-based antibody test is cheap per
+  // sample because dozens run together, and a PCR costs several times that.
+  elisa: { en: 'Send for ELISA (antibody test on a plate)', zh: '送驗 ELISA（盤式抗體檢測）', needs: [], fee: 9 },
+  pcr: { en: 'Send for PCR (reads the pathogen\'s own sequence)', zh: '送驗 PCR（讀病原本身的序列）', needs: [], fee: 25 },
 };
 export function labResult(d, test) {
   const D = DISEASES[d], g = D.group;
@@ -222,8 +227,17 @@ export function labResult(d, test) {
     return R('No streaming. It is not a bacterial disease.', '沒有細流。這不是細菌性病害。', false);
   }
   if (test === 'strip') {
-    if (g === 'virus') return R('A second line appears on the strip: antibodies caught beet curly top virus.', '試紙出現第二條線：抗體抓到了甜菜捲頂病毒。', true);
-    return R('Only the control line. No virus found.', '只有對照線。沒有找到病毒。', false);
+    if (g === 'virus') return R('A second line appears on the strip: antibodies caught beet curly top virus. A strip needs a good deal of virus in the sap, so a negative on one would not have settled anything.', '試紙出現第二條線：抗體抓到了甜菜捲頂病毒。試紙需要汁液裡有相當量的病毒，所以陰性結果本來就不能下定論。', true);
+    return R('Only the control line. No virus found. An antibody strip is made for one virus and finds nothing else, so this rules out that virus and nothing more.', '只有對照線，沒有找到病毒。抗體試紙只針對一種病毒，驗不到其他的，所以這只排除了那一種病毒，別的都沒說。', false);
+  }
+  if (test === 'elisa') {
+    if (g === 'virus') return R('Wells go yellow well above the healthy controls: positive for beet curly top virus. This is how a certification programme tests, because one plate carries dozens of samples at once.', '檢測孔的黃色明顯高過健康對照：甜菜捲頂病毒陽性。檢定制度就是用這個方法，因為一盤可以同時跑幾十個樣本。', true);
+    return R('The wells stay clear. ELISA looks for one thing with one antibody, and this is not a virus at all.', '孔沒有變色。ELISA 用一種抗體找一種東西，而這根本不是病毒。', false);
+  }
+  if (test === 'pcr') {
+    if (g === 'virus') return R('The virus\'s own sequence comes up, and the read names the strain. PCR finds a virus at a concentration the antibody tests miss, which is why a positive that decides something is confirmed this way.', '病毒本身的序列出現了，而且讀序能指出是哪一個病毒系。PCR 驗得到抗體檢測測不到的低濃度，所以決定性的陽性都用它確認。', true);
+    if (g === 'bacterium') return R('The bacterium\'s sequence comes up and the read names the species. PCR names what grew; it does not say the organism was the cause, which is what the postulates are for.', '細菌的序列出現了，讀序能指出是哪一個種。PCR 說得出長出來的是什麼，但說不出它就是病因，那是柯霍氏法則要做的事。', true);
+    return R('A sequence comes up and names the organism. PCR finds what is there; whether it caused the symptom is a separate question.', '序列出現了，讀得出是哪一種生物。PCR 找得到那裡有什麼；它是不是病因，是另一個問題。', true);
   }
   if (test === 'slice') {
     // A drop of macerated tissue on a fresh, surface-sterilised potato slice, kept moist and warm for a day or two.
