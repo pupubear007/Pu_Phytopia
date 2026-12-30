@@ -28,6 +28,8 @@ import {CAREERS} from './careers.js';
 import {NCLB_RACES,nclbLesion,nclbLoss,glsRisk,seedLot,MI1,miEggShare,miSay,fusResult,GRAFT as HEAL,graftTake,tr4Entry,tr4Destroy} from './crops.js';
 import {ROLES,ROBOTS,SCOUT_SERVICE,scoutCost,JOBS,canDo,weekCost,weederBreakEven,WEEDER_NOTE,labourAgainstBudget} from './crew.js';
 import {VEG01,waterFilm,chamberDisease,LIGHTS,canSeeSymptoms,diagnoseTime,hypobaricResult,germinate,washOut,lightGap,PLACES} from './space.js';
+import {MARS} from './space.js';
+import {armstrongFactor,SUIT,airLeft,airSay,canReach,doseDay,doseOver,depthFor,doseSay,iceDepth,iceSay,DUST,dustLight,groundLight,dustSay,growOutside,GROUND,TRANSIT,lampGap} from './mars.js';
 import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS,selectGain as ftSelectGain,chooseWays as ftWays,pooled as ftPooled,TW as FT_TW,twGrade as ftTwGrade,twDiscount as ftTwDisc,STAND as FT_STAND,SEED_TREAT as FT_TREAT,NEIGH as FT_NEIGH,PLANT as FT_PLANT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
@@ -1283,7 +1285,10 @@ function updHud(){touchHud();
  // Two meters: stamina (the energy that digging, building and lab work spend) and money. There is no health bar:
  // a scientist who runs their stamina down rests until morning (bwDeath), rather than dying.
  $('#mpP').style.width=P.mana+'%';
- {const n=$('#stamN');if(n){const t=(zh?'體力':'Stamina')+' '+Math.round(P.mana)+'%';if(n.textContent!==t)n.textContent=t}}
+ {const n=$('#stamN');if(n){let t=(zh?'體力':'Stamina')+' '+Math.round(P.mana)+'%';
+  /* on Mars the suit's air shares the stamina line, so the screen gains no new box: the player reads one line. */
+  if(typeof BWDIM!=='undefined'&&BWDIM.dim==='nether'&&typeof MARSAIR!=='undefined')t+=' · '+(zh?'空氣':'Air')+' '+Math.round(MARSAIR.share*100)+'%';
+  if(n.textContent!==t)n.textContent=t}}
  {const m=$('#moneyP');if(m){const t=typeof money==='function'?money(BWS.money||0):'';if(m.textContent!==t)m.textContent=t}}
  if(!S.lockFailed)$('#lock').classList.toggle('hide',S.locked||S.state!=='play'||PAD.active||TCH.active);
  // the red edge still marks a hard knock (a fall), and warns while stamina is nearly out
@@ -3047,7 +3052,7 @@ const ATL=(()=>{const T=16,cv=document.createElement('canvas');cv.width=8*T;cv.h
  tile(80,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return Math.abs(d-4)<.8?'#ffd27a':sh('#5a5060',(r-.5)*.2)});
  tile(81,(x,y,r)=>{if((x===7||x===8)&&y>2&&y<13)return '#ffd27a';if(y===7&&x>4&&x<11)return '#ffd27a';return sh('#5a5060',(r-.5)*.2)});
  tile(82,(x,y,r)=>{const d=Math.hypot((x-7.5)*1.6,y-7.5);return d<3?'#ff60ff':d<5?sh('#7a2a9a',(r-.5)*.3):sh('#1e1628',(r-.5)*.3)});
- bwBioTiles(tile,sh);bwNetherTiles(tile,sh);bwShapeTiles(tile,sh);bwM9Tiles(tile,sh);bwM11Tiles(tile,sh,ore);bwM12Tiles(tile,sh,ore);bwM13Tiles(tile,sh,ore);bwM14Tiles(tile,sh,ore,crop);bwM15Tiles(tile,sh,ore,crop);bwM16Tiles(tile,sh);bwM17Tiles(tile,sh);bwM20Tiles(tile,sh);hhTiles(tile,sh);
+ bwBioTiles(tile,sh);bwNetherTiles(tile,sh);bwShapeTiles(tile,sh);bwM9Tiles(tile,sh);bwM11Tiles(tile,sh,ore);bwM12Tiles(tile,sh,ore);bwM13Tiles(tile,sh,ore);bwM14Tiles(tile,sh,ore,crop);bwM15Tiles(tile,sh,ore,crop);bwM16Tiles(tile,sh);bwM17Tiles(tile,sh);bwM20Tiles(tile,sh);bwMarsTiles(tile,sh);hhTiles(tile,sh);
  const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.colorSpace=THREE.SRGBColorSpace;tex.generateMipmaps=false;return {tex,cv,T}})();
 ATL.hi=bwClassicAtlas(ATL.cv,ATL.T);
 const VXMAT=new THREE.MeshLambertMaterial({map:ATL.hi.tex,vertexColors:true,alphaTest:.5,side:THREE.FrontSide});
@@ -5417,23 +5422,29 @@ function bwBioTick(dt){const P=player.pos,V=player.vel,fx=Math.floor(P.x),fz=Mat
    - Zombified piglins, blazes and magma cubes come at any light (for now they are the old creatures recoloured).
    - Nether quartz ore gives Nether quartz (4 make a block of quartz). Glowstone gives glowstone dust (4 make glowstone). */
 Object.assign(BK,{NETHERRACK:86,SOULSAND:87,GLOWSTONE:88,QUARTZORE:89,PORTAL:90,QUARTZ:91});
-Object.assign(BDEF,{86:['Netherrack','地獄石',101,101,101,.5],87:['Soul sand','靈魂沙',102,102,102,.5],88:['Glowstone','螢石',103,103,103,.3],89:['Nether quartz ore','地獄石英礦',104,104,104,.6],
- 90:['Nether portal','地獄傳送門',105,105,105,1e9],91:['Block of quartz','石英方塊',106,106,106,.8]});
+Object.assign(BDEF,{86:['Regolith breccia','風化角礫岩',101,101,101,.5],87:['Dust drift','流沙塵',102,102,102,.5],88:['Phosphor vein','磷光礦脈',103,103,103,.3],89:['Sulfate vein (gypsum)','硫酸鹽礦脈（石膏）',104,104,104,.6],
+ 90:['Transit ring','轉運環',105,105,105,1e9],91:['Gypsum block','石膏磚',106,106,106,.8]});
 SEE[BK.PORTAL]=1;SOLID[BK.PORTAL]=0;
 Object.assign(BDROP,{[BK.GLOWSTONE]:'glowdust',[BK.QUARTZORE]:'quartz',[BK.PORTAL]:0});
-Object.assign(BITEM,{quartz:['Nether quartz','地獄石英','gem:#f4ece4',64],glowdust:['Glowstone dust','螢石粉','dust:#ffc04a',64]});
+Object.assign(BITEM,{quartz:['Gypsum crystal','石膏結晶','gem:#f4ece4',64],glowdust:['Phosphor dust','磷光粉','dust:#ffc04a',64]});
 RECIPES.push(['hand',BK.QUARTZ,1,[['quartz',4]]],['hand',BK.GLOWSTONE,1,[['glowdust',4]]],['table',BK.LAMP,2,[['glowdust',2],[BK.GLASS,1]]]);
 VPROF.scribe.buy.push(['quartz',8,9]);
-Object.assign(REG_TINT,{nether:[0x5a1a10,.55]});
-Object.assign(REG_NAME,{nether:{ghoul:'Zombified piglin',wisp:'Blaze',burr:'Magma cube'}});
-Object.assign(ZH,{'Zombified piglin':'殭屍化豬布林','Blaze':'烈焰使者','Magma cube':'岩漿立方怪','The Nether':'地獄維度'});
-BIO_DROP.nether='magmacore';BIO_NAME.nether=['The Nether','地獄維度'];BIO_MAPC.nether=[70,28,22];BIO_GLOW[BK.GLOWSTONE]=1;BIO_GLOW[BK.PORTAL]=.9;
+Object.assign(REG_TINT,{nether:[0x8a4a2a,.5]});
+Object.assign(REG_NAME,{nether:{ghoul:'Runaway digger',wisp:'Arc discharge',burr:'Dust devil'}});
+Object.assign(ZH,{'Runaway digger':'失控挖掘機','Arc discharge':'電弧放電','Dust devil':'塵捲風','Mars':'火星'});
+BIO_DROP.nether='magmacore';BIO_NAME.nether=['Mars','火星'];BIO_MAPC.nether=[122,72,46];BIO_GLOW[BK.GLOWSTONE]=1;BIO_GLOW[BK.PORTAL]=.9;
 function bwNetherTiles(tile,sh){
- tile(101,(x,y,r)=>sh(r<.2?'#5a1e18':'#7a2a22',(r-.5)*.3));
- tile(102,(x,y,r)=>{const f=Math.hypot(((x+2)%7)-3,((y+4)%6)-2.5)<1.1;return f?sh('#2a1a14',.1):sh('#6a4a3a',(r-.5)*.3)});
- tile(103,(x,y,r)=>{const c=vnJ(x*.35,y*.35,701)>.5;return c?sh('#ffd27a',(r-.5)*.2):sh('#c87a2a',(r-.5)*.3)});
- tile(104,(x,y,r)=>{const v=vnJ(x*.4,y*.4,702)>.62;return v?sh('#f4ece4',(r-.5)*.1):sh('#7a2a22',(r-.5)*.3)});
- tile(105,(x,y,r)=>{const a=Math.atan2(y-7.5,x-7.5),d=Math.hypot(x-7.5,y-7.5);const s=Math.sin(a*3+d*.9)>0;return s?sh('#c060ff',(r-.5)*.3):sh('#ff7a3a',(r-.5)*.3)});
+ /* The Mars palette. Regolith is rust brown rather than the crimson the old area used, because that is the colour
+    the rovers send back: iron oxide dust over basalt. Dust drift is the pale tan of a drift deep enough to bog a
+    rover down; duricrust is the salt-cemented crust under it. The phosphor vein glows, which nothing on Mars does,
+    so it is painted as a cold mineral green that reads as the game's own invention rather than as rock. */
+ tile(101,(x,y,r)=>{const clast=vnJ(x*.45,y*.45,740)>.62;return sh(clast?'#6e3a24':(r<.25?'#8a4a30':'#9c5636'),(r-.5)*.26)});
+ tile(102,(x,y,r)=>{const ripple=Math.sin((x+Math.sin(y*.6)*2)*.9)>.3;return sh(ripple?'#c9a378':'#b58f66',(r-.5)*.18)});
+ tile(103,(x,y,r)=>{const c=vnJ(x*.35,y*.35,701)>.52;return c?sh('#bff0c8',(r-.5)*.14):sh('#7a4a34',(r-.5)*.26)});
+ tile(104,(x,y,r)=>{const v=vnJ(x*.4,y*.4,702)>.60;return v?sh('#efe6dc',(r-.5)*.1):sh('#8a4a30',(r-.5)*.26)});
+ /* The transit ring: a cold vertical shimmer, nothing like the old magic swirl. */
+ tile(105,(x,y,r)=>{const band=Math.sin(y*.8+Math.sin(x*.5)*1.4),core=Math.abs(x-7.5)<4.5;
+  return sh(band>.45?'#eaffff':(core?'#7ad8ff':'#2a6a8a'),(r-.5)*.22)});
  tile(106,(x,y,r)=>{const e=x===0||y===0||x===15||y===15;return e?'#cfc6bc':sh('#ece4da',(r-.5)*.06)})}
 // -- which world you are in, and the other world's changes kept aside
 // -- the realm's chunks
@@ -5820,11 +5831,11 @@ async function mapImport(file){const zh=LANG==='zh',note=$('#slotNote');try{cons
    Crimson and warped stems make planks that serve as any planks; blackstone serves as cobblestone, as in Minecraft.
    Nether wart (地獄疙瘩) grows on soul sand (no light needed) and is planted from its own crop. Shroomlight gives light. */
 Object.assign(BK,{CNYLIUM:174,WNYLIUM:175,CSTEM:176,WSTEM:177,NWART_BLK:178,WWART_BLK:179,SHROOM:180,CPLANKS:181,WPLANKS:182,SOULSOIL:183,BLACKSTONE:184,DEBRIS:185,NGOLD:186,CROOTS:187,WROOTS:188,NWART0:189,NBRICKS:193,BONEBLK:194});
-Object.assign(BDEF,{174:['Crimson nylium','緋紅菌絲體',192,193,86,.4],175:['Warped nylium','詭異菌絲體',194,195,86,.4],176:['Crimson stem','緋紅菌柄',197,196,197,2],177:['Warped stem','詭異菌柄',199,198,199,2],
- 178:['Nether wart block','地獄疙瘩塊',200,200,200,1],179:['Warped wart block','詭異疙瘩塊',201,201,201,1],180:['Shroomlight','蕈光體',202,202,202,1],181:['Crimson planks','緋紅木材',203,203,203,2],182:['Warped planks','詭異木材',204,204,204,2],
- 183:['Soul soil','靈魂土',205,205,205,.5],184:['Blackstone','黑石',207,206,207,1.5],185:['Ancient debris','遠古遺骸',209,208,209,10],186:['Nether gold ore','地獄金礦',210,210,210,3],187:['Crimson roots','緋紅蕈根',211,211,211,0],188:['Warped roots','詭異蕈根',212,212,212,0],
- 193:['Nether bricks','地獄磚',217,217,217,2],194:['Bone block','骨塊',219,218,219,2]});
-['young','growing','grown','ripe'].forEach((s,i)=>{BDEF[189+i]=['Nether wart ('+s+')','地獄疙瘩（'+['幼苗','成長','茁壯','成熟'][i]+'）',213+i,213+i,213+i,.05];CROPS[189+i]=['wart',i];SOLID[189+i]=0;SEE[189+i]=1});
+Object.assign(BDEF,{174:['Red myco-bed','紅色菌床',192,193,86,.4],175:['Blue myco-bed','藍色菌床',194,195,86,.4],176:['Red mycelium column','紅色菌絲柱',197,196,197,2],177:['Blue mycelium column','藍色菌絲柱',199,198,199,2],
+ 178:['Red mycelium block','紅色菌絲塊',200,200,200,1],179:['Blue mycelium block','藍色菌絲塊',201,201,201,1],180:['Bioluminescent fruiting body','生物發光子實體',202,202,202,1],181:['Red mycelium board','紅色菌絲板',203,203,203,2],182:['Blue mycelium board','藍色菌絲板',204,204,204,2],
+ 183:['Duricrust','硬殼土',205,205,205,.5],184:['Basalt','玄武岩',207,206,207,1.5],185:['Meteoritic iron','隕鐵',209,208,209,10],186:['Sulfide vein','硫化物礦脈',210,210,210,3],187:['Red myco-threads','紅色菌絲束',211,211,211,0],188:['Blue myco-threads','藍色菌絲束',212,212,212,0],
+ 193:['Sintered regolith brick','燒結風化層磚',217,217,217,2],194:['Carbonate concretion','碳酸鹽結核',219,218,219,2]});
+['young','growing','grown','ripe'].forEach((s,i)=>{BDEF[189+i]=['Fungal culture ('+s+')','真菌培養體（'+['幼苗','成長','茁壯','成熟'][i]+'）',213+i,213+i,213+i,.05];CROPS[189+i]=['wart',i];SOLID[189+i]=0;SEE[189+i]=1});
 for(const b of [187,188]){PLANT[b]=1;SOLID[b]=0;SEE[b]=1}
 Object.assign(BDROP,{174:BK.NETHERRACK,175:BK.NETHERRACK,185:BK.DEBRIS});Object.assign(BTIER,{185:4,186:1});
 const LAMPX=new Uint8Array(256);LAMPX[BK.SHROOM]=1;BIO_GLOW[BK.SHROOM]=1;
@@ -5848,20 +5859,20 @@ for(const b of [67,68,69,70])NETHER_ONLY.add(b);
    so none of these can be collected any more. The ids stay defined so that a world saved by an older version still
    loads with them in its chests. */
 for(const id of ['sw1','sw2','sw3','sw4','shield','wolfheart','obsfang','silk','venom','stoneeye','eyegem','crown','fur','icehorn','yetisoul','firedust','phosphor','flamecore','thorn','tfeather','tcrystal','theart','fang','scale','hide','soul'])NETHER_ONLY.add(id);
-function bwM20Tiles(tile,sh){const nr=(r)=>sh('#6a2a28',(r-.5)*.25);
+function bwM20Tiles(tile,sh){const nr=(r)=>sh('#8a4a30',(r-.5)*.25);
  tile(192,(x,y,r)=>sh(r<.2?'#a81a2a':'#c82a3a',(r-.5)*.25));tile(193,(x,y,r)=>y<3+((x*7)%3)?sh('#c02a3a',(r-.5)*.2):nr(r));
  tile(194,(x,y,r)=>sh(r<.2?'#167a6a':'#2a9a8a',(r-.5)*.25));tile(195,(x,y,r)=>y<3+((x*7)%3)?sh('#2a9a8a',(r-.5)*.2):nr(r));
  tile(196,(x,y,r)=>sh(x%4===0?'#5a1a2a':(y+x)%7<2?'#c84a5a':'#8a2a3a',(r-.5)*.2));tile(197,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return sh(d>7?'#8a2a3a':(d|0)%3?'#6a3a3a':'#4a2a2a',(r-.5)*.15)});
  tile(198,(x,y,r)=>sh(x%4===0?'#1a4a4a':(y+x)%7<2?'#3ad8b8':'#2a6a6a',(r-.5)*.2));tile(199,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return sh(d>7?'#2a6a6a':(d|0)%3?'#3a5a5a':'#2a3a3a',(r-.5)*.15)});
  tile(200,(x,y,r)=>sh(r<.15?'#5a0a10':'#8a1a1a',(r-.5)*.3));tile(201,(x,y,r)=>sh(r<.15?'#0a5a5a':'#1a8a7a',(r-.5)*.3));tile(202,(x,y,r)=>sh((x*3+y*5)%9<2?'#ffe8a0':'#f0a040',(r-.5)*.2));
  tile(203,(x,y,r)=>sh(y%4===3?'#5a2a3a':'#7a3a4a',(r-.5)*.12));tile(204,(x,y,r)=>sh(y%4===3?'#1a5a5a':'#2a7a6a',(r-.5)*.12));
- tile(205,(x,y,r)=>sh(r<.1?'#2a1a14':'#4a3a2e',(r-.5)*.25));tile(206,(x,y,r)=>sh(y%5===0?'#1a1618':'#2e2a30',(r-.5)*.25));tile(207,(x,y,r)=>sh((x+y)%6<1?'#1a1618':'#2e2a30',(r-.5)*.2));
- tile(208,(x,y,r)=>sh(x%3===0?'#4a3a34':'#6a5448',(r-.5)*.3));tile(209,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return sh((d|0)%3===0?'#4a3a34':'#7a6458',(r-.5)*.2)});
+ tile(205,(x,y,r)=>{const crack=vnJ(x*.3,y*.3,741)>.70;return sh(crack?'#8a7a62':'#b0a184',(r-.5)*.16)});tile(206,(x,y,r)=>sh(y%5===0?'#1a1618':'#2e2a30',(r-.5)*.25));tile(207,(x,y,r)=>sh((x+y)%6<1?'#1a1618':'#2e2a30',(r-.5)*.2));
+ tile(208,(x,y,r)=>sh(x%3===0?'#6a6a70':'#8e8e96',(r-.5)*.3));tile(209,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return sh((d|0)%3===0?'#5a5a62':'#9aa0a8',(r-.5)*.2)});
  tile(210,(x,y,r)=>hsh(x*17+y,3,991)<.12?sh('#f0c84a',(r-.5)*.15):nr(r));
  tile(211,(x,y,r)=>(Math.abs(x-7.5+Math.sin(y)*2)<1.2&&y>4)||(Math.abs(x-3.5)<1&&y>9)||(Math.abs(x-11.5)<1&&y>8)?sh('#c02a3a',(r-.5)*.2):null);
  tile(212,(x,y,r)=>(Math.abs(x-7.5+Math.sin(y)*2)<1.2&&y>4)||(Math.abs(x-3.5)<1&&y>9)||(Math.abs(x-11.5)<1&&y>8)?sh('#2ab89a',(r-.5)*.2):null);
  for(let i=0;i<4;i++)tile(213+i,(x,y,r)=>{const h=4+i*3,d=Math.hypot(x-7.5,(y-(15-h))*1.2);return y>=15-h&&((x>=7&&x<=8)||d<1.5+i*.5)?sh(i===3?'#a8242a':'#8a3a2a',(r-.5)*.2):null});
- tile(217,(x,y,r)=>{const row=y>>2,o=row%2?4:0;return sh((y%4===3||(x+o)%8===7)?'#2a1214':'#4a2024',(r-.5)*.15)});
+ tile(217,(x,y,r)=>{const row=y>>2,o=row%2?4:0;return sh((y%4===3||(x+o)%8===7)?'#6a4028':'#9a6a46',(r-.5)*.15)});
  tile(218,(x,y,r)=>sh(x%5===2?'#c8c0a8':'#e8e0c8',(r-.5)*.12));tile(219,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return sh(d<3?'#a89a80':'#e8e0c8',(r-.5)*.12)})}
 // -- which Nether biome a column is in
 // -- shaping a Nether chunk after its caverns are carved (genNether calls this before your changes are laid on)
@@ -6703,7 +6714,7 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
   hhRow(box,mk,T('Put up the frame','搭起骨架'),T('needs the frame and glazing, and you have to be at the bench','需要骨架與覆蓋材，而且要在實驗桌旁'),
    [[T('Build','搭建'),near&&invCount('ghframe')>0,()=>hhGhBuild()]]);
   // the two closed facilities stand on their own, so they show whether or not the greenhouse is up
-  hhOrbitSection(box,mk,T,near);hhMarsSection(box,mk,T,near);
+  hhOrbitSection(box,mk,T,near);hhMarsSection(box,mk,T,near);hhMarsSiteSection(box,mk,T);
   hhExplain(box,mk,T('What a greenhouse is for','溫室是做什麼的'),[
    T('It is not warmth. It is control: you decide the temperature, the humidity, the light and when the water goes on, which means you can raise a crop out of season, protect something valuable, and keep a clean plant clean. And because you set the weather, whatever you set favours something.','重點不是保暖，是控制：溫度、濕度、光照和給水時間都由你決定，所以你可以在非產季栽培、保護珍貴的材料、讓乾淨的植株維持乾淨。而既然天氣是你設的，你設出來的條件就一定會偏袒某些東西。'),
    T('What it favours, if you let it, is Botrytis, the grey mould that grows on dead and damaged tissue in still, saturated air, and thrips and whitefly, which breed faster indoors than anything outside can eat them.','如果你放著不管，它偏袒的就是灰黴病——在靜止、飽和的空氣裡長在死組織和受傷組織上的灰色黴——以及薊馬和粉蝨，牠們在室內繁殖的速度比外面任何天敵能吃掉的還快。')]);
@@ -6763,7 +6774,7 @@ function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div
    T('A screen on the vents stops what is trying to get in and does nothing about what is already inside, and a mesh fine enough for thrips cuts the airflow badly, so the vents have to be made bigger to match.','通風口的防蟲網擋的是想進來的，對已經在裡面的沒有作用；而細到能擋薊馬的網目會嚴重阻礙氣流，所以通風口必須相應加大。')]);});
  hhTomatoSection(box,mk,T,near);
  hhOrbitSection(box,mk,T,near);
- hhMarsSection(box,mk,T,near);
+ hhMarsSection(box,mk,T,near);hhMarsSiteSection(box,mk,T);
 }
 function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic'),F=hhFld();right.append(box);
  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
@@ -7132,7 +7143,8 @@ function hhCrewSection(outer,mk,T,near){const W=hhCrew(),F=hhFld();
    the ground before anything flies. The rules and their sources are in space.js. Both sit in the greenhouse
    tab, because everything in that tab is growing under cover, and neither adds a tab of its own. */
 function hhSpFresh(){return {orb:{up:false,fan:true,rh:85,days:0,light:'grow',lab:false,stressed:false,sick:false,found:null},
- mars:{up:false,kPa:101,o2:21,days:7,perchlorate:1,washes:0,amended:false,crop:'bean',sown:null,lamps:0.5}}}
+ mars:{up:false,kPa:101,o2:21,days:7,perchlorate:1,washes:0,amended:false,crop:'bean',sown:null,lamps:0.5},
+ site:{depth:0,days:500,lat:35,walk:300}}}
 const hhSp=()=>{const C=hhCr(),f=hhSpFresh();if(!C.sp||typeof C.sp!=='object')C.sp=f;else hhFill(C.sp,f);return C.sp};
 const SP_BUILD={orb:{en:'Orbital plant chamber',zh:'軌道植物艙',price:2400},mars:{en:'Mars analogue greenhouse',zh:'火星模擬溫室',price:3100}};
 function hhSpBuild(which){const S=hhSp(),B=SP_BUILD[which];if(S[which].up)return;
@@ -7186,6 +7198,44 @@ function hhOrbitSection(outer,mk,T,near){const S=hhSp(),O=S.orb;
    T('Two things about running the chamber matter as much as the biology. The red and blue growing lights hid the symptoms, so the crop looked fine until someone put white light on it. And the diagnosis took about nine months, because the samples had to come home on a vehicle and be worked up on the ground. The people who wrote it up asked for diagnostics on board for exactly that reason, which is the laboratory you can fit above.','有兩件關於「怎麼操作這個艙」的事，和生物學一樣重要。紅藍栽培燈把病徵藏了起來，所以在有人打白光照它之前，作物看起來都很好。而診斷花了大約九個月，因為樣本要搭載具回地球、在地面上才做得出來。寫這份報告的人正是為此要求把診斷能力放上艙，也就是你在上面可以裝的那間實驗室。'),
    T('A second Fusarium came out of the foam in a gasket, a more aggressive one in laboratory tests, and it was never recovered from the plants. In a sealed box, the hardware is part of the inoculum.','另一株 Fusarium 是從墊片的泡棉裡分離出來的，在實驗室測試裡更兇，但從來沒有在植株上找到。在一個密閉的箱子裡，硬體本身也是接種源的一部分。')]);})}
 
+/* The Mars site itself, as a dossier the player can read before and after they go: where they are, what the suit
+   holds, what the ground gives at the depth they dig, and which parts of the place the game made up. Every figure
+   comes from src/mars.js, which carries the sources. */
+function hhMarsSiteSection(outer,mk,T){const S=hhSp(),M=S.site;
+ const onMars=typeof BWDIM!=='undefined'&&BWDIM.dim==='nether';
+ const tau=typeof marsTau==='function'&&onMars?marsTau():DUST.clearTau;
+ const air=typeof MARSAIR!=='undefined'?MARSAIR.share:1;
+ hhSection(outer,mk,'marssite',T('The Mars site','火星現地'),
+  onMars?T('you are there · air ','你在那裡 · 空氣 ')+Math.round(air*100)+'%':T('on Earth','在地球'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  p(T('Mars is a place in this game, not a panel: you build a ring of obsidian, light it with a power cell and stand in it. Outside, nothing grows and your air is what you carry, so the growing all happens inside something that holds pressure.','火星在這個遊戲裡是一個地方，不是一個面板：用黑曜石砌一個環，拿電池組啟動，站進去就行。在外面什麼都種不活，空氣也只有背上那些，所以栽培全都發生在能維持氣壓的建築裡。'));
+  hhRow(box,mk,T('Where you are','你在哪裡'),onMars?T('Mars','火星'):T('Earth','地球'),[]);
+  hhRow(box,mk,T('Suit air','太空衣空氣'),Math.round(air*100)+'% · '+hhL(airSay(air)),[]);
+  hhRow(box,mk,T('Air in a full pack','一瓶滿的能撐多久'),SUIT.packMinutes+T(' minutes of walking',' 分鐘的路程'),[]);
+  hhSelRow(box,mk,T('How far out you want to walk','想走多遠'),[[100,'100'],[300,'300'],[600,'600'],[1200,'1200']],M.walk,v=>{M.walk=+v});
+  {const r=canReach(M.walk);
+   hhRow(box,mk,T('There and back','來回'),r.minutesNeeded+T(' minutes of the ',' 分鐘，整瓶 ')+r.pack+T('-minute pack','分鐘')+' · '+(r.ok?T('you get back','回得來'):T('you do not get back','回不來')),[]);
+   hhRow(box,mk,T('Air left when you turn round','走到底時剩下的空氣'),Math.round(airLeft(r.minutesNeeded/2)*100)+'%',[]);}
+  hhRow(box,mk,T('Sunlight at the ground','地表日照'),Math.round(groundLight(tau)*100)+T('% of Earth\u2019s','% 的地球日照'),[]);
+  hhSelRow(box,mk,T('Regolith over your head','頭上的風化層厚度'),[[0,T('open sky','露天')],[0.3,'0.3 m'],[1,'1 m'],[2,'2 m'],[3,'3 m'],[5,'5 m']],M.depth,v=>{M.depth=+v});
+  hhSelRow(box,mk,T('Days of the stay','停留天數'),[[30,'30'],[180,'180'],[500,'500'],[900,'900']],M.days,v=>{M.days=+v});
+  {const perDay=doseDay(M.depth),tot=doseOver(M.days,M.depth);
+   hhRow(box,mk,T('Dose where you sleep','睡覺處的劑量'),perDay.toFixed(2)+T(' mSv a day · ',' mSv/天 · ')+tot+T(' mSv over the stay',' mSv 整趟'),[]);
+   p(hhL(doseSay(tot))+' '+T('Open sky on Mars measures 0.67 mSv a day; transit is 1.8. A lava tube or a few metres of regolith is the shelter the proposals actually use.','火星露天實測是每天 0.67 mSv，航程中是 1.8。熔岩管或幾公尺厚的風化層，就是那些計畫真正採用的遮蔽。'),'bwiGuide');
+   const need=depthFor(100,M.days);
+   if(need!==null)p(T('To hold this stay under 100 mSv you would sleep about ','要把這趟壓在 100 mSv 以下，大約要睡在地下 ')+need+T(' m down.',' 公尺處。'));}
+  hhSelRow(box,mk,T('How far north you landed','降落位置偏北多少'),[[5,'5°'],[25,'25°'],[35,'35°'],[50,'50°'],[80,'80°']],M.lat,v=>{M.lat=+v});
+  hhRow(box,mk,T('Buried ice','地下冰'),hhL(iceSay(M.lat)),[]);
+  {const g=lampGap(17,tau);
+   hhRow(box,mk,T('The sol\u2019s dust','當天的塵'),T('opacity ','混濁度 ')+tau.toFixed(1)+' · '+hhL(dustSay(tau)),[]);
+   hhRow(box,mk,T('Light the lamps must make up','燈要補的光'),g.pctFromLamps+T('% of a lettuce crop\u2019s day','% 的萵苣日需光量'),[]);}
+  hhExplain(box,mk,T('Why nothing grows outside','為什麼外面什麼都種不活'),growOutside().reasons.map(r=>hhL(r)));
+  hhExplain(box,mk,T('What is real here, and what the game made up','這裡哪些是真的，哪些是遊戲編的'),
+   [T('The honest answer matters more than the scenery, so here is the list.','景色好看不如說實話，所以這裡把清單列出來。')]
+    .concat(GROUND.map(b=>(b.real?T('Real: ','真的：'):T('The game\u2019s own: ','遊戲自己的：'))+hhL(b.what)))
+    .concat([T('A crossing to Mars really takes '+TRANSIT.months[0]+' to '+TRANSIT.months[1]+' months, and a launch window comes round about every '+TRANSIT.windowMonths+' months. The ring is the game\u2019s shortcut past both.','真正飛一趟火星要 '+TRANSIT.months[0]+' 到 '+TRANSIT.months[1]+' 個月，而且發射窗口大約每 '+TRANSIT.windowMonths+' 個月才來一次。轉運環是遊戲繞過這兩件事的捷徑。'),
+      T('At the surface the air is about a tenth of the pressure at which water boils at body heat, '+armstrongFactor()+' times below that line. That is why a suit is not optional.','地表氣壓大約只有「水在體溫就沸騰」那條線的十分之一，差了 '+armstrongFactor()+' 倍。所以太空衣不是選配。')]));
+ })}
 function hhMarsSection(outer,mk,T,near){const S=hhSp(),M=S.mars;
  const left=washOut(M.perchlorate,M.washes).leftPct,gap=lightGap(1);
  hhSection(outer,mk,'mars',T('Mars analogue greenhouse','火星模擬溫室'),
@@ -8209,6 +8259,200 @@ function frame(now){
  {const td=performance.now();GRADE.uniforms.uTime.value=S.t%100;GRADE.uniforms.uDark.value+=((FX.dark||0)-GRADE.uniforms.uDark.value)*Math.min(1,raw*2);GRADE.uniforms.uAberr.value=Math.max(0,GRADE.uniforms.uAberr.value-raw*2);
  if(SET.glow||SET.smaa||SET.cine!==false||GRADE.uniforms.uDark.value>.01)composer.render();else renderer.render(scene,camera);const pe=performance.now();PRF.draw+=pe-td;PRF.frame+=pe-pt0;PRF.max=Math.max(PRF.max,pe-pt0);PRF.n++}requestAnimationFrame(frame);
 }
+/* ---------- the Mars site (stage 8): a second place, and the first one where nothing grows outside ----------
+   Andrew asked for the game's Nether-like area to become a real Mars world. The area's terrain and travel code
+   had already been removed in the cleanup, so this builds the place rather than renaming it: an open regolith
+   surface under a butterscotch sky, lava tubes to shelter in, buried ice to dig for, and a suit that holds only
+   so much air. The rules (pressure, dose, ice depth, dust, the lamp gap) are in src/mars.js with their sources;
+   this is the world they apply to.
+
+   The block ids, the item ids and the 'nether' key in the save are untouched, so a world saved by an older
+   version still loads. Only what the player reads has changed.
+
+   What is real: basalt, regolith breccia, duricrust, deep fine dust, sulfate veins, meteoritic iron on the
+   surface, ice within the top metre from the equator to 60° north, the dust that takes the light away, and the
+   radiation that never stops. What is the game's own: the glowing phosphor veins, the magma still liquid at the
+   bottom of the deepest tubes, and the transit ring, which stands in for a 7-to-9-month crossing. The manual's
+   Mars page says all of that plainly. */
+Object.assign(BK,{GRICE:195,LIFESUP:196});
+Object.assign(BDEF,{195:['Ground ice','地下冰',231,231,231,.6],196:['Life support unit','生命維持裝置',233,232,233,2.5]});
+Object.assign(BITEM,{pcell:['Power cell','電池組','orb:#7ad8ff',16]});
+Object.assign(BDROP,{[BK.GRICE]:0});
+RECIPES.push(['table','pcell',1,[['spirit',1],['iron',2],['frost',1]]],['table',BK.LIFESUP,1,[['iron',4],['pcell',1],[BK.GLASS,2]]]);
+BIO_GLOW[BK.LIFESUP]=.5;
+function bwMarsTiles(tile,sh){
+ tile(231,(x,y,r)=>{const v=vnJ(x*.3,y*.3,731)>.55;return v?sh('#bfe6f0',(r-.5)*.12):sh('#8a7a6a',(r-.5)*.2)});          // ice cemented into regolith
+ tile(232,(x,y,r)=>{const band=y%6<2;return band?sh('#3a4a56',(r-.5)*.1):sh('#5a6a76',(r-.5)*.15)});                      // the unit's sides
+ tile(233,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return d<3.5?sh('#7ad8ff',(r-.5)*.1):sh('#48596a',(r-.5)*.15)})}      // its top, with the indicator
+
+// -- which world you are in. 'nether' stays as the key: an old save holds it, and the region files use it.
+const BWDIM={dim:'over',store:{over:new Map(),nether:new Map()},gates:{over:[],nether:[]},life:{over:[],nether:[]},stand:0,cool:0};
+const MARSW={bedrock:-46,base:30,relief:9,tubeLo:-14,tubeHi:18,magma:-40,craterGrid:96};
+const marsOn=()=>BW.on&&BWDIM.dim==='nether';
+
+/* the surface: rolling regolith with craters cut into it. Craters are hashed onto a coarse grid, a bowl with a
+   raised rim, which is what an impact leaves and what the player reads as Mars at a glance. */
+function marsH(x,z){
+ let h=MARSW.base+(vnJ(x*.012,z*.012,720)-.5)*2*MARSW.relief+(vnJ(x*.05,z*.05,721)-.5)*4;
+ const G=MARSW.craterGrid,gx=Math.floor(x/G),gz=Math.floor(z/G);
+ for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const cxk=gx+i,czk=gz+j;if(hsh(cxk,czk,722)>.55)continue;
+  const R=10+hsh(cxk,czk,723)*22,ox=(cxk+.15+hsh(cxk,czk,724)*.7)*G,oz=(czk+.15+hsh(cxk,czk,725)*.7)*G,d=Math.hypot(x-ox,z-oz);
+  if(d>R*1.25)continue;
+  if(d<R*.92)h-=(1-d/(R*.92))*(R*.28);                      // the bowl
+  else h+=(1-Math.abs(d-R*1.08)/(R*.17))*(R*.09)}           // the rim
+ return Math.round(h)}
+
+// -- the Mars site's chunks
+function genMars(cx,cz){const CS=VX.CS,x0=cx*CS,z0=cz*CS,data=new Uint8Array(CS*CS*VX.H);let my=MARSW.base+MARSW.relief+8;
+ for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const x=x0+lx,z=z0+lz,top=marsH(x,z);
+  const drift=vnJ(x*.03,z*.03,726)>.62,crust=!drift&&vnJ(x*.045,z*.045,727)>.58;
+  /* the game's own stand-in for latitude: north is -z, and the ice band starts where src/mars.js's map does.
+     One block is one block, so the band is scaled to the world's own size rather than to 60 degrees of planet. */
+  const latN=Math.max(0,Math.min(90,-z/40)),iceHere=latN>=20,iceTop=top-Math.max(2,Math.round(iceDepth(latN)*4||99));
+  for(let y=VX.Y0;y<=top;y++){let b;
+   const d=top-y;
+   if(y<=MARSW.bedrock)b=BK.BEDROCK;
+   else if(d===0)b=drift?BK.SOULSAND:(crust?183:BK.NETHERRACK);                 // dust drift, duricrust, regolith
+   else if(d<=2)b=drift?BK.SOULSAND:BK.NETHERRACK;
+   else if(iceHere&&y<=iceTop&&y>iceTop-4)b=BK.GRICE;                           // the buried ice sheet
+   else if(d<=10)b=BK.NETHERRACK;
+   else b=184;                                                                  // layered basalt below
+   // veins: sulfate near the surface, meteoritic iron shallow and rare, sulfide deep
+   if(b===BK.NETHERRACK&&vn3(x*.22,y*.22,z*.22,728)>.84)b=BK.QUARTZORE;
+   if(b===184&&vn3(x*.18,y*.18,z*.18,729)>.88)b=186;
+   if(b===BK.NETHERRACK&&d<=4&&hsh(x+y*7,z,730)<.004)b=185;
+   data[vidx(lx,y,lz)]=b}
+  // lava tubes: long tunnels in the basalt, which is where a crew would actually shelter
+  for(let y=MARSW.tubeLo;y<=Math.min(MARSW.tubeHi,top-6);y++){
+   const t=vn3(x*.02,y*.06,z*.02,733),t2=vn3(x*.045,y*.1,z*.045,734);
+   if(t>.62&&t2>.45){data[vidx(lx,y,lz)]=BK.AIR;
+    const i=vidx(lx,y,lz);if(y>MARSW.tubeLo&&hsh(x,z+y,735)<.03)data[i]=BK.AIR}}
+  // a little magma left at the very bottom, and phosphor on the tube ceilings
+  for(let y=VX.Y0+1;y<=top;y++){const i=vidx(lx,y,lz);if(data[i]!==BK.AIR)continue;
+   if(y<=MARSW.magma&&vnJ(x*.03,z*.03,736)>.72)data[i]=BK.LAVA;
+   else{const up=data[vidx(lx,y+1,lz)];if(up&&up!==BK.AIR&&up!==BK.LAVA&&y>MARSW.magma+2&&vnJ(x*.1+y*.04,z*.1,737)>.80)data[vidx(lx,y+1,lz)]=BK.GLOWSTONE}}}
+ const ed=BWE.get(ckey(cx,cz));if(ed)for(const [i,b] of ed)data[i]=b;
+ const c={cx,cz,data,dirty:true,maxY:my,hm:null};bwScan(c);return c}
+{const _g=genChunk;genChunk=function(cx,cz){return BWDIM.dim==='nether'?genMars(cx,cz):_g(cx,cz)}}
+{const _t=bwTerrain;bwTerrain=function(x,z){return BWDIM.dim==='nether'?{t:marsH(x,z),bio:'nether',lava:null,v:null}:_t(x,z)}}
+
+// -- the sky: butterscotch, a smaller sun, and 43% of the light
+let MARSENV=false;const MARSCLR={a:0,c:new THREE.Color()},MARSDOME={m:null};
+function marsEnvTick(dt){const on=marsOn();
+ if(on!==MARSENV){MARSENV=on;sky.visible=!on;canvas.style.background=on?'#c08a5a':'';
+  if(!MARSDOME.m){MARSDOME.m=new THREE.Mesh(new THREE.SphereGeometry(500,24,12),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide,fog:true,depthWrite:false}));MARSDOME.m.renderOrder=-1;scene.add(MARSDOME.m)}
+  MARSDOME.m.visible=on;if(on){MARSCLR.a=renderer.getClearAlpha();renderer.getClearColor(MARSCLR.c)}else renderer.setClearColor(MARSCLR.c,MARSCLR.a)}
+ if(!on)return;
+ const tau=marsTau();                                        // the dust of the sol, which takes the light down
+ const lit=dustLight(tau);
+ scene.fog.color.setRGB(.72*(.5+lit*.5),.50*(.45+lit*.55),.34*(.4+lit*.6),THREE.LinearSRGBColorSpace);
+ scene.fog.density=.006+.010*(1-lit);U.uHor.value.copy(scene.fog.color);
+ sun.intensity=.95*lit*(MARS.irradiance/MARS.earthIrradiance)/0.431;sun.color.setRGB(1,.88,.74);
+ HEMI.intensity=.55+.25*lit;HEMI.color.setRGB(1,.82,.62);HEMI.groundColor.setRGB(.55,.32,.2);
+ if(typeof WX!=='undefined'){WX.w.rain=WX.w.snow=0;WX.w.sand=Math.min(1,Math.max(0,(tau-1.2)/4))}
+ renderer.setClearColor(scene.fog.color,1);if(MARSDOME.m)MARSDOME.m.position.copy(camera.position)}
+/* the sol's dust: quiet most of the time, with a storm season that climbs toward the 2018 storm's opacity.
+   The pattern is the game's own (a slow wave on the day count), the two opacities it moves between are JPL's. */
+function marsTau(){const d=(W.days||0)+(DAY.t||0),w=Math.sin(d/24*TAU);const storm=Math.max(0,w-.55)/.45;
+ return DUST.clearTau+storm*(DUST.storm2018Tau-DUST.clearTau)}
+
+// -- the suit's air
+const MARSAIR={share:1,warned:false,t:0};
+function marsLifeNear(){const P=player.pos,R=6;
+ for(const p of BWDIM.life.nether)if(Math.abs(p[0]-P.x)<=R&&Math.abs(p[2]-P.z)<=R&&Math.abs(p[1]-P.y)<=R+2&&vget(p[0],p[1],p[2])===BK.LIFESUP)return true;
+ return false}
+function marsAirTick(dt){
+ if(!marsOn()){if(MARSAIR.share<1){MARSAIR.share=1;MARSAIR.warned=false}return}
+ const inside=marsLifeNear();
+ if(inside){if(MARSAIR.share<1){MARSAIR.share=Math.min(1,MARSAIR.share+dt/6);MARSAIR.warned=false}return}
+ MARSAIR.share=Math.max(0,MARSAIR.share-dt/(SUIT.packMinutes*60));
+ if(MARSAIR.share<=SUIT.warnAt&&!MARSAIR.warned){MARSAIR.warned=true;const zh=LANG==='zh';
+  banner(zh?'空氣剩四分之一':'A quarter of your air left',zh?'回生命維持裝置旁邊補充':'head back to a life support unit',2600)}
+ if(MARSAIR.share<=0){player.mana=Math.max(0,player.mana-dt*8);FX.dark=Math.max(FX.dark||0,.55);
+  if(player.mana<=0){const zh=LANG==='zh';MARSAIR.share=1;MARSAIR.warned=false;
+   bwSwitchDim('over',BWS.spawn?BWS.spawn.x:0,BWS.spawn?BWS.spawn.z:8,false);
+   bwRest(zh?'你的空氣用完了':'Your air ran out',zh?'你在站裡醒來，背包都還在':'you wake at the station, pack and all')}}}
+
+// -- the transit ring: an obsidian frame, lit with a power cell
+function bwRingFill(a){if(!a||!a.face)return false;const sx=a.x+a.face[0],sy=a.y+a.face[1],sz=a.z+a.face[2];if(vget(sx,sy,sz)!==BK.AIR)return false;
+ for(const ax of ['x','z']){const seen=new Set(),q=[[sx,sy,sz]],cells=[];let ok=true;
+  while(q.length&&ok){const [x,y,z]=q.pop(),k=x+','+y+','+z;if(seen.has(k))continue;seen.add(k);const b=vget(x,y,z);
+   if(b===BK.OBSIDIAN)continue;if(b!==BK.AIR){ok=false;break}cells.push([x,y,z]);if(cells.length>441){ok=false;break}
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])q.push(ax==='x'?[x+dx,y+dy,z]:[x,y+dy,z+dx])}
+  if(!ok||!cells.length)continue;const ys=cells.map(c=>c[1]),hs2=cells.map(c=>ax==='x'?c[0]:c[2]);
+  if(Math.max(...ys)-Math.min(...ys)<2||Math.max(...hs2)-Math.min(...hs2)<1)continue;
+  for(const [x,y,z] of cells)vset(x,y,z,BK.PORTAL);const g=cells[0];BWDIM.gates[BWDIM.dim].push([g[0],g[1],g[2]]);return true}
+ return false}
+function bwRingUse(it,a){if(!it||it.id!=='pcell'||!a||a.b!==BK.OBSIDIAN)return false;const zh=LANG==='zh';
+ if(bwRingFill(a)){if(INV.mode!=='creative')invTake(BWS.slot,1);burst(new V3(a.x+.5,a.y+1,a.z+.5),0x7ad8ff,40,5,1,2);sfx('blink',player.pos,1);
+  banner(zh?'轉運環啟動了':'The transit ring powers up',
+   zh?'站在裡面兩秒半就會前往'+(BWDIM.dim==='nether'?'地球':'火星')+'。真實的航程要 7 到 9 個月':'stand in it for two and a half seconds to cross to '+(BWDIM.dim==='nether'?'Earth':'Mars')+'. A real crossing takes 7 to 9 months',3200)}
+ else banner(zh?'這不是完整的黑曜石框':'That is not a closed obsidian frame',zh?'直立的框，裡面至少 2 寬 3 高':'an upright frame, at least 2 wide and 3 tall inside',2400);
+ bwHud(true);return true}
+function bwRingTick(dt){BWDIM.cool-=dt;const P=player.pos,b=vget(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z));
+ if(b!==BK.PORTAL||BWDIM.cool>0){BWDIM.stand=0;return}BWDIM.stand+=dt;FX.dark=Math.max(FX.dark||0,BWDIM.stand/2.5*.8);
+ if(Math.random()<.4)burst(center(player),0x7ad8ff,3,2,.6,1);
+ if(BWDIM.stand>=2.5){BWDIM.stand=0;BWDIM.cool=4;const to=BWDIM.dim==='nether'?'over':'nether';bwSwitchDim(to,P.x,P.z,true)}}
+
+// -- crossing over
+function bwSwitchDim(to,tx,tz,gate){const from=BWDIM.dim;if(from===to)return;bwSave();
+ BWDIM.store[from]=new Map(BWE);BWE.clear();for(const [k,m] of BWDIM.store[to])BWE.set(k,m);BWDIM.store[to]=new Map();
+ for(const c of KEEP.list)if(!c.dead)killKin(c,true);bwHerdClear();circClear();bwSignClear();
+ for(const ms of VX.meshes.values())for(const m of ms)if(m){scene.remove(m);m.geometry.dispose()}VX.meshes.clear();VX.chunks.clear();
+ BWDIM.dim=to;let x=Math.floor(tx),z=Math.floor(tz);
+ const near=gate?BWDIM.gates[to].find(g=>Math.hypot(g[0]-x,g[2]-z)<24):null;
+ for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)chunkAt(Math.floor(x/16)+i,Math.floor(z/16)+j,true);
+ let y;if(near){x=near[0];z=near[2];y=near[1];if(vget(x,y,z)!==BK.PORTAL)y=null}
+ if(y==null){y=to==='nether'?bwMarsSpot(x,z):vxTop(x,z);if(gate)bwBuildRing(x,y,z)}
+ for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)meshChunk(chunkAt(Math.floor(x/16)+i,Math.floor(z/16)+j,true));
+ player.pos.set(x+.5,y+.05,z+2.5);player.vel.set(0,0,0);S.camSnap=true;MARSAIR.share=1;MARSAIR.warned=false;
+ flash(to==='nether'?'#e0a070':'#fff4d8',.6);sfx('blink',player.pos,1);
+ const zh=LANG==='zh';
+ banner(to==='nether'?(zh?'火星':'Mars'):(zh?'回到地球':'Back on Earth'),
+  to==='nether'?(zh?'6 毫巴的二氧化碳，平均 −59 °C：外面什麼都種不活，空氣也只有背上那些':'6 mb of carbon dioxide, −59 °C on average: nothing grows outside, and your air is what you carry'):'',3400);
+ bwSave()}
+// a place to stand on the surface, or a platform made for you
+function bwMarsSpot(x,z){for(let r=0;r<10;r++)for(let a=0;a<Math.max(1,r*6);a++){
+  const px=x+Math.round(Math.cos(a/Math.max(1,r*6)*TAU)*r*2),pz=z+Math.round(Math.sin(a/Math.max(1,r*6)*TAU)*r*2),t=marsH(px,pz);
+  if(vget(px,t,pz)!==BK.AIR&&vget(px,t+1,pz)===BK.AIR&&vget(px,t+2,pz)===BK.AIR&&vget(px,t+3,pz)===BK.AIR)return t+1}
+ const y=marsH(x,z)+1;for(let dz=-3;dz<=4;dz++)for(let dx=-3;dx<=3;dx++){vset(x+dx,y-1,z+dz,BK.NETHERRACK);for(let k=0;k<5;k++)vset(x+dx,y+k,z+dz,BK.AIR)}return y}
+// a ring frame (4 wide, 5 tall) standing at x..x+3, z, with you to step out in front of it
+function bwBuildRing(x,y,z){for(let i=-1;i<=2;i++)for(let k=-1;k<=3;k++){const edge=i===-1||i===2||k===-1||k===3;vset(x+i,y+k,z,edge?BK.OBSIDIAN:BK.PORTAL)}
+ for(let i=-1;i<=2;i++){if(!SOLID[vget(x+i,y-2,z)]||vget(x+i,y-2,z)===BK.LAVA)vset(x+i,y-2,z,BK.OBSIDIAN);
+  for(let dz=1;dz<=3;dz++){if(!SOLID[vget(x+i,y-1,z+dz)]||vget(x+i,y-1,z+dz)===BK.LAVA)vset(x+i,y-1,z+dz,BWDIM.dim==='nether'?BK.NETHERRACK:BK.COBBLE);
+   for(let k=0;k<3;k++)vset(x+i,y+k,z+dz,BK.AIR)}}
+ // the first thing waiting for you on the other side is the air to come back to
+ if(BWDIM.dim==='nether'){vset(x+3,y,z+2,BK.LIFESUP);BWDIM.life.nether.push([x+3,y,z+2])}
+ BWDIM.gates[BWDIM.dim].push([x,y,z])}
+
+// -- the rest of the world, told which world it is in
+{const _sky=bwSky;bwSky=function(x,y,z){return BWDIM.dim==='nether'?.55:_sky(x,y,z)}}
+{const _gm=bwGraveMake;bwGraveMake=function(){const r=_gm();if(r&&BWS.grave)BWS.grave.dim=BWDIM.dim;return r}}
+{const _sv=bwM11Save;bwM11Save=function(){const o=_sv(),other=BWDIM.dim==='nether'?'over':'nether',ed={};
+ for(const [ck,m] of BWDIM.store[other]){const a=[];for(const [i,b] of m)a.push(i,b);if(a.length)ed[ck]=a}
+ return {...o,dim:BWDIM.dim,edO:ed,gates:BWDIM.gates,life:BWDIM.life}}}
+{const _ld=bwM11Load;bwM11Load=function(sv){_ld(sv);
+ BWDIM.dim=sv&&sv.dim==='nether'?'nether':'over';BWDIM.store={over:new Map(),nether:new Map()};
+ BWDIM.gates={over:[],nether:[]};BWDIM.life={over:[],nether:[]};BWDIM.stand=0;BWDIM.cool=0;MARSAIR.share=1;MARSAIR.warned=false;
+ const other=BWDIM.dim==='nether'?'over':'nether';
+ if(sv&&sv.edO)for(const [k,a] of Object.entries(sv.edO)){const m=new Map();for(let i=0;i+1<a.length;i+=2)m.set(a[i],a[i+1]);BWDIM.store[other].set(k,m)}
+ if(sv&&sv.gates){BWDIM.gates.over=sv.gates.over||[];BWDIM.gates.nether=sv.gates.nether||[]}
+ if(sv&&sv.life){BWDIM.life.over=sv.life.over||[];BWDIM.life.nether=sv.life.nether||[]}}}
+{const _bd=bwDeath;bwDeath=function(){const was=BWDIM.dim;if(was==='nether'&&INV.mode!=='hardcore'){MARSAIR.share=1;MARSAIR.warned=false;bwSwitchDim('over',BWS.spawn?BWS.spawn.x:0,BWS.spawn?BWS.spawn.z:8,false)}
+ _bd();if(was==='nether'&&INV.mode==='hardcore'){BWDIM.dim='over';BWDIM.store={over:new Map(),nether:new Map()};BWDIM.gates={over:[],nether:[]};BWDIM.life={over:[],nether:[]}}}}
+// a life support unit the player places joins the list that refills their air; one they break leaves it
+{const _vs=vset;vset=function(x,y,z,b){const was=vget(x,y,z);const r=_vs(x,y,z,b);
+ if(b===BK.LIFESUP&&was!==BK.LIFESUP){const L=BWDIM.life[BWDIM.dim];if(!L.some(p=>p[0]===x&&p[1]===y&&p[2]===z))L.push([x,y,z])}
+ else if(was===BK.LIFESUP&&b!==BK.LIFESUP){const L=BWDIM.life[BWDIM.dim],i=L.findIndex(p=>p[0]===x&&p[1]===y&&p[2]===z);if(i>=0)L.splice(i,1)}
+ return r}}
+// the ring, the air and the sky each get their turn in the frame
+{const _tk=bwTick;bwTick=function(dt){_tk(dt);if(!BW.on)return;bwRingTick(dt);marsAirTick(dt);marsEnvTick(dt)}}
+// a power cell on an obsidian frame lights the ring
+{const _mo=bwMouse;bwMouse=function(e,down){if(BW.on&&down&&e.button===2&&S.state==='play'&&BWS.aim){const it=invHeld();if(it&&it.id==='pcell'&&BWS.aim.b===BK.OBSIDIAN&&bwRingUse(it,BWS.aim))return true}
+ return _mo(e,down)}}
+// the Mars blocks are part of the game again, so Creative offers them
+for(const b of [86,87,88,89,91,183,184,185,186,193,194,195,196,'quartz','glowdust','pcell'])NETHER_ONLY.delete(b);
+
 requestAnimationFrame(frame);
 applyGfx();showMenu('mMain');loadHero();fpsShow(FPSON);
 // test helper: turn to face the rival (used by the play-test scripts)
