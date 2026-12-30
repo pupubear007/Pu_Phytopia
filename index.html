@@ -224,7 +224,7 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-we
 .bar b{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:rgba(255,246,220,.75)}
 .riv .bar i{margin-left:auto;background:linear-gradient(#ff9fd8,var(--riv) 50%,#851a52)}
 .riv .bar b{left:auto;right:0}
-.mana{height:6px;margin-top:5px;width:70%;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}
+.mana{height:10px;margin-top:5px;width:70%;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}
 .mana i{display:block;height:100%;background:var(--mana)}
 .xp{position:relative;height:5px;margin-top:4px;width:70%;background:rgba(0,0,0,.45);border-radius:3px}.xp i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a24a,#ffe6a0);border-radius:3px;transition:width .2s}
 .xp span{position:absolute;left:calc(100% + 8px);top:-6px;font:600 12px Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;color:#ffe6a0;white-space:nowrap;text-shadow:0 1px 2px #000}
@@ -256,6 +256,7 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-we
 #sandbox .row{gap:6px}#codex .item span{font-size:13px;opacity:.9}
 #sbTag{position:absolute;top:92px;left:50%;transform:translateX(-50%);font:600 13px Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;color:#ffd98a;background:rgba(40,28,10,.7);border:1px solid #d9b46a;border-radius:10px;padding:2px 12px;pointer-events:none}#sbTag.hide{display:none}
 #nums div.mat{color:#e8f0c8;font-size:13.5px}
+#moneyP{font-variant-numeric:tabular-nums}
 #foodP{margin-top:3px;font:600 12.5px Cinzel,Noto Serif TC,Songti TC,PMingLiU,serif;color:#e8d8b0;text-shadow:0 1px 2px #000}#foodP.hide{display:none}#foodP.low{color:#ff9a7a}#foodP.fed{color:#b8f07a}
 #craft .mats{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}#craft .mat i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}#craft .mat b{color:#ffd98a}
 #craft .item{width:230px}#craft i.sb{display:block;width:120px;height:6px;border-radius:3px;background:linear-gradient(90deg,#ffd98a var(--p),#ffffff1c var(--p))}
@@ -317,8 +318,7 @@ body:has(#menu:not(.hide)) #lock,body:has(#shop:not(.hide)) #lock,body:has(#sand
 <div id="touch"></div>
 <div id="hud" class="hide">
  <div class="side you">
-  <div class="nm"><span>You</span><span id="hpPn">200</span></div>
-  <div class="bar"><b id="lagP"></b><i id="hpP"></i></div>
+  <div class="nm"><span id="stamN">Stamina</span><span id="moneyP">$0</span></div>
   <div class="mana"><i id="mpP"></i></div>
   <div id="foodP" class="hide"></div>
   <div id="wxP" class="hide"></div>
@@ -333,7 +333,7 @@ body:has(#menu:not(.hide)) #lock,body:has(#shop:not(.hide)) #lock,body:has(#sand
  <canvas id="map" class="hide" width="168" height="168"></canvas>
  <div id="fps" class="hide"></div>
  <div id="lock" class="hide">Click to take the mouse</div>
- <div id="hint">WASD move · Space jump · Left dig · Right place or use · E pack · J bestiary · V view · P pause · H hide</div>
+ <div id="hint">WASD move · Space jump · Left dig · Right place or use · E pack · J field guide · V view · P pause · H hide</div>
 </div>
 
 
