@@ -1260,3 +1260,35 @@ move runs with the line's disease rating at 0.19 to 0.58 across the crops, and t
 Nothing here touches a yield. The disease already takes what it takes; these figures only say how much of that
 loss was whole plants. The report carries both paragraphs wherever a stand was counted, so the player sees the
 rule and sees it bite.
+
+### Round 44, fourteenth pass: what the combine actually takes
+
+The sixth pass of this round made a plot's yield depend on its neighbours and left the standard remedy out.
+Real trials do not weigh the rows that touch the boundary. The University of Georgia takes its data from the
+middle four rows of an eight-row plot, the Iowa corn test sows four-row plots and harvests the centre two, and
+the European standard for maize asks for at least one treated border row on each side of the net plot. In both
+trials that give a count, half the rows sown are weighed, so the plot that is sown is twice the plot that is
+measured, and the cost follows from that with no figure of its own: a plot with a discarded border costs double.
+
+What the discard removes needs one assumption. A plant grows into the gap beside it, so the row against the
+boundary takes most of what crosses it and each row further in takes less. Taking the fall-off as a halving per
+row, the two outer rows of a four-row plot carry 1 / (1 + 0.5) of the effect, which is 0.67. The halving is the
+guess; the 0.67 follows from it.
+
+The sixth pass's own figure had to be read correctly for this to mean anything. Its NEIGH.share of 0.25 was
+calibrated against competition studies, and those studies measured competition in trials that weighed the border
+rows, which is why they could measure it at all. So the plot error stays pinned to a plot harvested whole, and a
+trial that discards its border is allowed to come out below it. At the usual setting nothing moves, and the
+whole suite confirms it.
+
+Then the measurement gave the verdict. Discarding the border takes 12 to 14% off the plot error at every stage,
+and the neighbours' stands stop explaining anything afterwards: the second covariate goes from a few percent
+gained to 11 to 39% lost, because there is nothing left for it to find and fitting it still costs a degree of
+freedom. But the least significant difference, the figure that decides whether two lines differ, falls only 2.5
+to 3.4%, because at these stages the lines reacting differently to different places dominates it rather than the
+plot error. Doubling the plot bill buys twice the replications or twice the entries instead, and either is worth
+far more than 3%.
+
+So the panel says plainly that discard rows earn their place where the competition is severe, as between a tall
+line and a short one, and not as routine insurance. That is also why programmes use them selectively, which is
+the honest reading of the published practice rather than a contradiction of it.

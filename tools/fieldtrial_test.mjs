@@ -241,6 +241,34 @@ for (const crop of Object.keys(FIELD)) {
           + (dn.length ? ', ' + want('and what it does to the least significant difference (%)', q(dn, 0.5), -6, 4) : '');
       })(),
       (() => {
+        /* Discarding the border rows, on its own random stream so the pair sees the same fields. It should
+           clean the plots and do very little for the figure that decides anything: the published practice
+           halves what is weighed, so the plot bill doubles, and what that buys has to be read against the
+           replications the same money would have bought. The least significant difference may come out level
+           in a trial where the plot error is already small beside the genotype-by-environment term, so the
+           range allows a point of movement the wrong way. */
+        if (!trialShapes(st)) return 'discard rows: no shape at this stage';
+        const sh = trialShapes(st, entries.length + 2)[0];
+        const mk = s0 => { let s = s0 >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; }; };
+        const dCv = [], dLsd = [], nb = [];
+        for (let i = 0; i < 40; i++) {
+          const u = runFieldTrial(crop, st, entries, mk(81000 + i), null, 0, { ...sh, count: true });
+          const v = runFieldTrial(crop, st, entries, mk(81000 + i), null, 0, { ...sh, count: true, trim: true });
+          if (!u || !v) continue;
+          if (u.cv && v.cv) dCv.push(100 * (v.cv / u.cv - 1));
+          if (u.lsd && v.lsd && u.grand && v.grand) dLsd.push(100 * ((v.lsd / v.grand) / (u.lsd / u.grand) - 1));
+          if (v.nbr && v.nbr.cut != null) nb.push(v.nbr.cut);
+        }
+        if (!dCv.length) return 'discard rows: no pairs';
+        return want('discard rows: what they take off the plot error (%)', -q(dCv, 0.5), 3, 30)
+          + ', ' + (dLsd.length ? want('and off the least significant difference (%)', -q(dLsd, 0.5), -1, 12) : 'no difference to read')
+          /* Negative is right and is the point: with the border discarded there is nothing left for the
+             neighbours' stands to find, so fitting them spends a degree of freedom and the error comes out
+             worse, the same way the sixth pass's own figures ran negative at the preliminary stage. */
+          + (nb.length ? '; ' + want('what the neighbours\' stands still explain afterwards (%)', q(nb, 0.5), -45, 5) : '')
+          + '; the plot bill doubles';
+      })(),
+      (() => {
         /* A count taken at harvest instead of at emergence. The covariate rule says it must be independent of
            the treatment, and a harvest stand is not, because the disease kills plants: adjusting on it credits
            the lines the disease thinned and docks the ones that stood. Three things are held: how far below

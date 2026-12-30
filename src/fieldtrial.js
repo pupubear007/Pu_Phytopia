@@ -528,6 +528,26 @@ export const LATE = {
   kill: { wm: 0.7, rot: 0.8, blight: 0.3, rust: 0.1, ctv: 0.2 },
 };
 
+/* Discard rows: harvesting only the middle of a plot, which is the standard remedy for the thing the sixth
+   pass of this round modelled and left unanswered. That pass made a plot's yield depend on its neighbours;
+   real trials deal with it by not harvesting the rows that touch the boundary.
+   The practice is published and it is consistent. The University of Georgia takes its data from "the middle
+   four rows" of an eight-row plot, the Iowa corn test sows four-row plots and harvests "the centre two rows",
+   and the European standard for maize asks for "at least one treated border row on each side of the net plot"
+   (quicktrials.com, collecting EPPO PP 1/272(2) and both trials, read 2026-12-30). Half the rows sown, half
+   the rows weighed, in both of the trials that give a count.
+   keep 0.5: the share of a plot's rows that are harvested when the border is discarded. Published, as the two
+       trials above both halve. Range of use 0.25 to 1.
+   cut 0.67: the share of the neighbour effect that discarding those rows removes. Derived, not measured: a
+       plant grows into the gap beside it, so the row against the boundary takes most of what crosses it and
+       each row further in takes less. Taking the fall-off as a halving per row, the two outer rows of a
+       four-row plot carry 1 / (1 + 0.5) of the effect, which is 0.67. The halving is the guess; everything
+       else follows from it. Range of use 0.4 to 0.9. Check: the field trial test runs the same trials with the
+       border discarded and without, and holds what it does to the neighbour covariate and the error.
+   The cost follows from keep and needs no figure of its own: to weigh the same area you sow twice the rows, so
+   a plot with a discarded border costs twice what a plot costs, and the bill says so. */
+export const BORDER = { keep: 0.5, cut: 0.67 };
+
 export const PLANT = {
   days: 14,
   loss: { wheat: 0.015, soy: 0.01, potato: 0.01, beet: 0.007, carrot: 0.01 },
@@ -1278,6 +1298,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
      what changes the numbers and nothing an earlier round published moves. See PLANT. */
   const warmed = !!(shape && shape.warm);
   const counted = !!(shape && shape.count);                   // somebody walked the plots and counted the stand
+  const trimmed = !!(shape && shape.trim);                   // the border rows were sown and not harvested
   const cntSd = countSd(crop);                                // what a count's own sample does to the number
   const standCv = STAND.cv * (warmed ? 1 - PLANT.cv : 1);     // warm soil brings a plot's stand up more evenly
   const dayLoss = PLANT.loss[crop] || 0;                      // what one day past the optimum date costs
@@ -1372,7 +1393,14 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
     /* comp is measured in a field, where the plants that fill a gap are the ones around it; in a trial some of
        them are in the plot next door, so the thin plot keeps only part of the compensation and the neighbours
        take the rest. See NEIGH. */
-    const compOwn = STAND.comp[crop] * (1 - NEIGH.share), takeC = STAND.comp[crop] * NEIGH.share;
+    /* With the border discarded, only what reaches the middle rows is weighed, so the share that crosses the
+       boundary is cut and the rest stays with the plot that grew it. See BORDER. */
+    const share = NEIGH.share * (trimmed ? 1 - BORDER.cut : 1);
+    const compOwn = STAND.comp[crop] * (1 - share), takeC = STAND.comp[crop] * share;
+    /* the same two for a plot harvested whole, which is the reference the plot error is pinned to: the
+       published competition figures were measured in trials that weighed the border rows, so a trial that
+       discards them is allowed to come out below them. See BORDER. */
+    const compOwn0 = STAND.comp[crop] * (1 - NEIGH.share), takeC0 = STAND.comp[crop] * NEIGH.share;
     const lin = (q, n) => n > 1 ? ((q + 0.5) / n - 0.5) * Math.sqrt(12) : 0;        // position, variance 1
     const qua = (q, n) => n > 2 ? (((q + 0.5) / n - 0.5) ** 2 - 1 / 12) * Math.sqrt(180) : 0;
     // only the pieces that can vary count toward the standardizing, so a one-range trial keeps the same spread
@@ -1426,12 +1454,13 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
        out of the plot error here is the one the usual date would have given, not the one this date gave: with
        the warm sowing the difference between the two stays out of the error instead of being handed back to the
        part that no analysis can reach. At the usual date the two are the same thing and nothing moves. */
-    const dStand0 = warmed
-      ? (i, k) => (1 - compOwn) * (emgOf[i] + STAND.cv * zsOf[i][k]
-          - Math.min(SEEDLING.cap, sdOf[i][k] / (1 - PLANT.sd)) - seedOf[i])
-        + takeC * (() => {
+    const dStand0 = (warmed || trimmed)
+      ? (i, k) => (1 - compOwn0) * (emgOf[i] + STAND.cv * zsOf[i][k]
+          - (warmed ? Math.min(SEEDLING.cap, sdOf[i][k] / (1 - PLANT.sd)) : sdOf[i][k]) - seedOf[i])
+        + takeC0 * (() => {
           const j = at[k][i], nb = [];
-          const s0 = (ii, kk) => Math.min(SEEDLING.cap, sdOf[ii][kk] / (1 - PLANT.sd)) + seedOf[ii] - emgOf[ii] - STAND.cv * zsOf[ii][kk];
+          const s0 = (ii, kk) => (warmed ? Math.min(SEEDLING.cap, sdOf[ii][kk] / (1 - PLANT.sd)) : sdOf[ii][kk])
+            + seedOf[ii] - emgOf[ii] - STAND.cv * zsOf[ii][kk];
           if (j > 0) nb.push(s0(rows[k][j - 1], k));
           if (j < all.length - 1) nb.push(s0(rows[k][j + 1], k));
           return nb.length ? mean(nb) : 0;
