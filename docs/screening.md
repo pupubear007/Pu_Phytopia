@@ -1227,3 +1227,36 @@ means change who you advance in about one trial in ten and the lines are no bett
 The report now says this where the moves are printed: read the adjustment as precision, and rank on the means
 as they stand. That is what the published advice amounts to, and it is the opposite of what a player would
 assume from seeing adjusted means in a report.
+
+### Round 44, thirteenth pass: when the count is taken
+
+The twelfth pass showed that the covariance adjustment moves entry means and picks no better lines. This one
+says why it was never licensed to move them, and what happens if the count is taken at the wrong time.
+
+An analysis of covariance has one rule above its arithmetic: the covariate must be independent of the
+treatment. Oklahoma State's note on the method puts it plainly, "Your potential covariate has to be
+independent of treatment", and says to test it by running an analysis of variance with the covariate as the
+dependent variable before using it at all. In a variety trial the treatment is the variety. The bean assay
+found the variety moves the stand in 85% of environments and this game reads nearly all, so by the rule's own
+test a stand barely qualifies, which is the honest reason the moves are reported and never used.
+
+Taking the count late makes it worse, and that is what this pass builds. A stand counted at emergence feels
+the variety only through how well it comes up. A stand counted at harvest feels it through resistance too,
+because these diseases kill plants: Minnesota Extension on white mould says plants "can be killed in patches"
+and are "usually killed after closure of the plant canopy", which is after any emergence count. So the game
+now works out what a harvest count would have read, from two figures. A share of the stand is gone by harvest
+with no disease at all: 10% for sugar beet, the middle of the University of Wisconsin's published 5 to 15% for
+established seedlings lost between thinning and harvest, and 5% for the other four as guesses at half of it,
+since none of them is thinned. And a share of what the disease costs in yield is whole plants dying rather
+than living plants filling less: 0.8 for root rot, 0.7 for white mould, 0.3 for blight, 0.2 for the virus and
+0.1 for rust, guesses in the direction every text states, since a rusted plant lives to harvest.
+
+The damage is measurable. A harvest count reads 5.9% below the emergence one in wheat and 14.8% below in
+soybean. Fit the adjustment on it and the slope is still positive, so a line whose harvest stand is low gets
+credited, its thin stand read as the seedbed's fault, while a line that stood gets docked for standing. The
+move runs with the line's disease rating at 0.19 to 0.58 across the crops, and the worst-hit line loses 1.1 to
+3.3 points of the check for having stayed healthy, out of the 10 to 24 points a good line holds over it.
+
+Nothing here touches a yield. The disease already takes what it takes; these figures only say how much of that
+loss was whole plants. The report carries both paragraphs wherever a stand was counted, so the player sees the
+rule and sees it bite.

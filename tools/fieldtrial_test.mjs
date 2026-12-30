@@ -241,6 +241,25 @@ for (const crop of Object.keys(FIELD)) {
           + (dn.length ? ', ' + want('and what it does to the least significant difference (%)', q(dn, 0.5), -6, 4) : '');
       })(),
       (() => {
+        /* A count taken at harvest instead of at emergence. The covariate rule says it must be independent of
+           the treatment, and a harvest stand is not, because the disease kills plants: adjusting on it credits
+           the lines the disease thinned and docks the ones that stood. Three things are held: how far below
+           the emergence count a harvest count reads, that a line's move runs with its disease rating rather
+           than against it, and how much the worst-hit line loses, which must be big enough to show the rule
+           biting and small enough to stay inside the lead a good line holds over the check. */
+        const cor = [], worst = [], lost = [];
+        for (const r of res) {
+          if (!r || !r.late) continue;
+          if (r.late.cor != null) cor.push(r.late.cor);
+          if (r.late.worst) worst.push(r.late.worst.by);
+          lost.push(r.late.lost);
+        }
+        if (!lost.length) return 'a harvest count: nothing to read';
+        return want('a harvest count: how far below the emergence one it reads (%)', q(lost, 0.5), 3, 25)
+          + (cor.length ? ', ' + want('a line\'s move runs with its disease rating (correlation)', q(cor, 0.5), 0, 1) : '')
+          + (worst.length ? '; ' + want('what the worst-hit line loses for having stayed healthy (points of check)', -q(worst, 0.5), 0.2, 8) : '');
+      })(),
+      (() => {
         /* Whether the covariance adjustment picks better lines, which is the question the whole round comes to.
            A truth is built first from the whole cohort over many trials, then short trials are run and the top
            three are taken twice, once on the entry means as they stand and once on the means the adjustment

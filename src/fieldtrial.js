@@ -493,6 +493,41 @@ export const COUNT = {
 /* The relative standard error of a stand count in this crop, from the sample it holds. See COUNT. */
 export const countSd = crop => Math.sqrt((1 - SEED_LOT.germMean) / (COUNT.sample[crop] || 100));
 
+/* What happens to a stand between the count and the harvest, and why the count is taken when it is.
+   An analysis of covariance has one rule above the arithmetic: the covariate has to be independent of the
+   treatment. Oklahoma State's own note on the method puts it plainly, "Your potential covariate has to be
+   independent of treatment", and says to test it by running an analysis of variance with the covariate as the
+   dependent variable before using it at all (nue.okstate.edu, read 2026-12-30). In a variety trial the
+   treatment is the variety, so the test is whether the variety moves the stand. The bean assay found it does
+   in 85% of environments and this game reads nearly all, which is already awkward; what makes it worse is
+   when the count is taken.
+   A stand counted at emergence feels the variety only through how well it comes up. A stand counted at harvest
+   feels it through resistance as well, because the diseases this game scores kill plants. Minnesota Extension
+   on white mould: "Scattered dead plants can often be seen standing upright in affected fields, or plants can
+   be killed in patches", and "plants are usually killed after closure of the plant canopy", which is to say
+   after any emergence count and before the harvest one (extension.umn.edu, read 2026-12-30). Adjust a yield on
+   a harvest stand and part of what comes out is the resistance the trial exists to measure.
+   So this game counts at emergence, and works out what a harvest count would have read in order to show the
+   damage. Nothing here touches a yield: the disease already takes what it takes, and these figures only say
+   how much of that loss was whole plants.
+   base: the share of established plants that are gone by harvest with no disease at all, by crop.
+       beet 0.10: the middle of the 5 to 15% the University of Wisconsin gives for the loss of established
+           seedlings between planting or thinning and harvest (corn.agronomy.wisc.edu, read 2026-12-28).
+           Published, and the highest of the five because a beet crop is thinned.
+       the other four 0.05: guesses at half of it, because none of them is thinned and no source gives a figure
+           a model can use. Range of use 0 to 0.3.
+   kill: the share of a plot's disease-driven yield loss that is whole plants dying rather than living plants
+       filling less. Guesses, in a direction every plant pathology text states: a white mould or a root rot
+       kills the plant it infects, while a rust leaves it standing and thin.
+       wm 0.7 and rot 0.8, because death is the symptom; blight 0.3; ctv 0.2; rust 0.1, because a rusted plant
+       lives to harvest. Range of use 0 to 1. Check: the field trial test holds what a harvest count would take
+       off a resistant line, which must be large enough to show the rule biting and no larger than the
+       resistance itself. */
+export const LATE = {
+  base: { wheat: 0.05, soy: 0.05, potato: 0.05, beet: 0.10, carrot: 0.05 },
+  kill: { wm: 0.7, rot: 0.8, blight: 0.3, rust: 0.1, ctv: 0.2 },
+};
+
 export const PLANT = {
   days: 14,
   loss: { wheat: 0.015, soy: 0.01, potato: 0.01, beet: 0.007, carrot: 0.01 },
@@ -1277,6 +1312,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const wm = all.map(() => envs.map(() => []));          // moisture at harvest, the two grain crops only
   const tw = all.map(() => envs.map(() => []));          // test weight, wheat only
   const sd = all.map(() => envs.map(() => []));          // what the seedling blights took from each plot's stand
+  const hv = all.map(() => envs.map(() => []));          // what a count taken at harvest would have read
   const st = all.map(() => envs.map(() => []));          // the plant stand counted in the plot
   const plan = [];                                    // plan[e][k][j] = the entry sitting in row k, column j
   /* The seed lot each entry was sown from. One lot carries the whole trial, which is the point of it: the same
@@ -1441,7 +1477,11 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
         if (crop === TW.crop) tw[i][e].push(tv - TW.dis * dl + TW.noise * gauss(rnd));
         if (Q) qt[i][e].push(qv + E.qs + Q.sd * gauss(rnd));
         if (lodges) lg[i][e].push(clamp(lt + AGRO.lodge.noise * gauss(rnd), 1, 9));
-        st[i][e].push(Math.max(0, STAND.target[crop] * (1 + emg + standCv * zs + cntSd * gauss(rnd)) * (1 - sdLoss - seedOf[i])));
+        const standNow = Math.max(0, STAND.target[crop] * (1 + emg + standCv * zs + cntSd * gauss(rnd)) * (1 - sdLoss - seedOf[i]));
+        st[i][e].push(standNow);
+        /* What a count taken at harvest would have read: the same plot less the plants the season took and the
+           plants this plot's disease killed. Reported as a warning, never used for a yield. See LATE. */
+        hv[i][e].push(Math.max(0, standNow * (1 - (LATE.base[crop] || 0) - (LATE.kill[d] || 0) * F.loss * E.P * sus)));
         /* What waiting cost this plot: the days at the crop's published rate, and more of it the later the
            line matures, because the season it lost is the season the late line needed. See PLANT. */
         const dDate = warmed ? -PLANT.days * dayLoss * (1 + PLANT.late * (md - ckMat)) : 0;
@@ -1507,7 +1547,7 @@ export function runFieldTrial(crop, stage, entries, rnd = Math.random, own = nul
   const dropped = envs.filter(E => E.drop).map(E => ({ loc: E.loc, year: E.year, why: E.drop }));
   const pick = a => kept.map(e => a[e]);
   const r2 = analyse(crop, stage, all, envs.filter(E => !E.drop), y.map(pick), sv.map(pick), years,
-    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: counted ? st.map(pick) : null, sd: counted ? sd.map(pick) : null, germ: germOf, aa: aaOf, seedShort: counted ? seedShortOf : null, seedGuess: counted ? seedGuessOf : null, plan: kept.map(e => plan[e]),
+    { mt: hasMat ? mt.map(pick) : null, lg: lodges ? lg.map(pick) : null, qt: Q ? qt.map(pick) : null, wm: MOIST.std[crop] != null ? wm.map(pick) : null, tw: crop === TW.crop ? tw.map(pick) : null, st: counted ? st.map(pick) : null, hv: counted ? hv.map(pick) : null, sd: counted ? sd.map(pick) : null, germ: germOf, aa: aaOf, seedShort: counted ? seedShortOf : null, seedGuess: counted ? seedGuessOf : null, plan: kept.map(e => plan[e]),
       gone: kept.map(e => envs[e].gone || null),
       /* when the trial was drilled, and what that date did to it. See PLANT. */
       date: { warmed, days: PLANT.days, loss: dayLoss, late: PLANT.late, cv: standCv, cvPlain: STAND.cv, sdCut: PLANT.sd },
@@ -1999,6 +2039,60 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
       };
     }
   }
+  /* What a count taken at harvest would have done instead. The same covariance analysis, fitted on the stand
+     a harvest count would have read, and then the move it makes in each line's percent of check is set beside
+     that line's disease rating. If the moves run with the ratings, the adjustment is crediting the lines the
+     disease thinned and docking the ones that stood, which is the rule about a covariate being independent of
+     the treatment, biting. See LATE. */
+  let late = null;
+  if (agro && agro.hv && agro.st && r >= 2 && mse != null && gm > 0 && acov) {
+    let sxx = 0, sxy = 0, n = 0;
+    envs.forEach((_, e) => {
+      const bm = Array.from({ length: r }, (_, k) => mean(y.map(row => row[e][k])));
+      let sm = 0, cnt = 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) { sm += agro.hv[i][e][k]; cnt++; }
+      const smean = cnt ? sm / cnt : 0;
+      for (let i = 0; i < g; i++) for (let k = 0; k < r; k++) {
+        const rr = y[i][e][k] - cell[i][e] - bm[k] + em[e], c = agro.hv[i][e][k] - smean;
+        n++; sxx += c * c; sxy += c * rr;
+      }
+    });
+    if (n > 0 && sxx > 0) {
+      const bH = sxy / sxx;
+      const hAll = all.flatMap((A, i) => agro.hv[i].flat());
+      const hBar = mean(hAll);
+      const adjH = all.map((A, i) => entryMean[i] - bH * (mean(agro.hv[i].flat()) - hBar));
+      const ckH = adjH[ck] > 0 ? adjH[ck] : null, ckM = entryMean[ck] > 0 ? entryMean[ck] : null;
+      if (ckH && ckM) {
+        const xs = [], ys = []; let worst = null;
+        for (let i = 0; i < g; i++) {
+          if (i === ck || all[i].role) continue;
+          const move = 100 * adjH[i] / ckH - 100 * entryMean[i] / ckM;
+          const rate = mean(dis[i]);
+          xs.push(rate); ys.push(move);
+          if (!worst || move < worst.by) worst = { id: all[i].id, by: r2(move), dis: r3(rate) };
+        }
+        /* the moves against the disease ratings. The slope is positive, because yield rises with stand, so a
+           line whose harvest stand is low is credited: its yield is raised as though the gap were the
+           seedbed's fault. A line that stayed healthy is docked for the same reason. So a positive correlation
+           between a line's move and its disease rating is resistance being taken out as if it were seedbed,
+           and that is what these trials show. */
+        let cor = null;
+        if (xs.length > 2) {
+          const mx = mean(xs), my = mean(ys);
+          let sxy2 = 0, sx2 = 0, sy2 = 0;
+          for (let i2 = 0; i2 < xs.length; i2++) { sxy2 += (xs[i2] - mx) * (ys[i2] - my); sx2 += (xs[i2] - mx) ** 2; sy2 += (ys[i2] - my) ** 2; }
+          if (sx2 > 0 && sy2 > 0) cor = r2(sxy2 / Math.sqrt(sx2 * sy2));
+        }
+        late = {
+          b: Math.round(bH * 1e5) / 1e5, cor, worst,
+          base: Math.round(100 * (LATE.base[crop] || 0)),
+          kill: Math.round(100 * (LATE.kill[DIS[crop]] || 0)),
+          lost: r2(100 * (1 - mean(hAll) / mean(all.flatMap((A, i) => agro.st[i].flat())))),
+        };
+      }
+    }
+  }
   /* Whether anybody counted the stand, and what the count bought: the covariance adjustment's own figures sit
      in the acov block, and what matters here is the price beside them. See COST.count. */
   let count = null;
@@ -2199,7 +2293,7 @@ export function analyse(crop, stage, all, envs, y, sv, years, agro = null) {
     grand: r2(gm), reps: r, cv: mse != null && gm > 0 ? r2(100 * Math.sqrt(mse) / gm) : null,
     lsd: lsd == null ? null : r2(lsd), dfge, h2: h2 == null ? null : r2(h2), h2on: set === lines ? 'lines' : 'all',
     vG: vG == null ? null : r3(vG), vGE: vGE == null ? null : r3(vGE), vE: mse == null ? null : r3(mse),
-    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed, date, count,
+    split, fits, mega, nn, blk, ib, rc, moist, acov, nbr, seed, date, count, late,
     need,
   };
 }
