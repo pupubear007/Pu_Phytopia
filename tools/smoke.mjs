@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources,hhCr,hhMzWalk,hhTomPlant,hhTomLift,hhTomGraft,hhBanSeason,hhBanPlant,hhCrew,hhHire,hhRobotBuy,hhCrewWeek,hhScoutHire,hhSp,hhSpBuild,hhOrbRun,hhOrbLook,hhOrbTest,hhMarsSow,hhMarsWash};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js','crops.js','crew.js','space.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,drawFarmTab,hhFld,hhTillPass,hhBuy,hhSoilTest,hhDrain,hhFarmSeason,hhFieldMult,hhSclerotiaMult,hhCover,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources,hhCr,hhMzWalk,hhTomPlant,hhTomLift,hhTomGraft,hhBanSeason,hhBanPlant,hhCrew,hhHire,hhRobotBuy,hhCrewWeek,hhScoutHire,hhSp,hhSpBuild,hhOrbRun,hhOrbLook,hhOrbTest,hhMarsSow,hhMarsWash,BWDIM,MARSAIR,marsH,genMars,bwSwitchDim,marsAirTick,marsTau,bwBuildRing,bwMarsSpot,BK,chunkAt,meshChunk,bwM11Load};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js','tillage.js','machinery.js','econ.js','crops.js','crew.js','space.js','mars.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -312,5 +312,58 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
  console.log('amaranth in clean simulant:',T.hhSp().mars.sown.up?'came up':'nothing came up');
  console.log('lamps must find',Math.round(SP.lightGap(1).needShare*100)+'% of an Earth day');
  T.INV.tab='gh';T.drawBwInv();}
+// -- the Mars site: a real place you travel to
+{const MS=await import(path.join(work,'mars.js'));
+ // the surface: rolling regolith with craters cut into it
+ {let lo=999,hi=-999;for(let i=0;i<400;i++){const h=T.marsH(i*13-2600,i*7-1400);lo=Math.min(lo,h);hi=Math.max(hi,h)}
+  console.log('the surface runs from y',lo,'to y',hi,'over a few thousand blocks: bowls and rims');}
+ T.bwSwitchDim('nether',0,0,true);
+ console.log('after crossing, you are on',T.BWDIM.dim==='nether'?'Mars':'Earth','at y',Math.round(T.player.pos.y));
+ const under=T.vget(Math.floor(T.player.pos.x),Math.floor(T.player.pos.y)-1,Math.floor(T.player.pos.z));
+ console.log('the block under your boots is',(T.BDEF[under]||['air'])[0]);
+ console.log('a life support unit waits by the ring:',T.BWDIM.life.nether.length,'placed');
+ // what the ground is made of: the surface across a patch, then what lies under it
+ {for(let cx=-2;cx<=2;cx++)for(let cz=-2;cz<=2;cz++)T.chunkAt(cx,cz,true);
+  const surf=new Map(),deep=new Map();
+  for(let x=-28;x<28;x+=2)for(let z=-28;z<28;z+=2){const top=T.marsH(x,z),b=T.vget(x,top,z);
+   const n=(T.BDEF[b]||['?'])[0];surf.set(n,(surf.get(n)||0)+1);
+   for(let y=top-1;y>-44;y-=3){const d=T.vget(x,y,z);const m=d===0?'open':(T.BDEF[d]||['?'])[0];deep.set(m,(deep.get(m)||0)+1)}}
+  const sh=m=>{const tot=[...m.values()].reduce((a,b)=>a+b,0);return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(([n,c])=>n+' '+Math.round(100*c/tot)+'%').join(', ')};
+  console.log('the surface here:',sh(surf));
+  console.log('under it:',sh(deep));}
+ // the lava tubes: walk out until one opens up, because the tube noise is slow and the landing site may sit between them
+ {let found=null;
+  for(let r=1;r<=40&&!found;r++){const cx=r*2,cz=r;T.chunkAt(cx,cz,true);
+   let air=0;for(let lx=0;lx<16;lx+=2)for(let lz=0;lz<16;lz+=2){const x=cx*16+lx,z=cz*16+lz;
+    for(let y=-14;y<=14;y+=2)if(T.vget(x,y,z)===0)air++}
+   if(air>20)found={cx,cz,air}}
+  console.log(found?'a lava tube opens about '+(found.cx*16)+' blocks east and '+(found.cz*16)+' north, '+found.air+' open samples in that chunk':'no lava tube within 40 chunks: the noise is too tight');}
+ // the ice band: nothing near the equator, a sheet to the north
+ {const col=(z)=>{T.chunkAt(0,Math.floor(z/16),true);const top=T.marsH(0,z);let d=null;for(let y=top;y>top-14;y--)if(T.vget(0,y,z)===T.BK.GRICE){d=top-y;break}return d};
+  console.log('ice under the landing site:',col(0)===null?'none in reach':col(0)+' blocks down','· 600 blocks north:',col(-600)===null?'none in reach':col(-600)+' blocks down','· 1600 north:',col(-1600)===null?'none in reach':col(-1600)+' blocks down');}
+ // the air: walk away from the unit and watch it run down, half a minute at a time
+ const far=T.BWDIM.life.nether[0];
+ T.player.pos.set(far[0]+40,T.marsH(far[0]+40,far[2]+40)+1,far[2]+40);T.MARSAIR.share=1;T.MARSAIR.warned=false;
+ for(let i=0;i<20;i++)T.marsAirTick(30);
+ console.log('ten minutes out, air at',Math.round(T.MARSAIR.share*100)+'%');
+ for(let i=0;i<18;i++)T.marsAirTick(30);
+ console.log('nineteen minutes out, air at',Math.round(T.MARSAIR.share*100)+'%','· warned?',T.MARSAIR.warned);
+ for(let i=0;i<4;i++)T.marsAirTick(30);
+ console.log('past twenty minutes the pack is empty and the suit sends you home: on Mars?',T.BWDIM.dim==='nether','· stamina',Math.round(T.player.mana));
+ // back beside the unit it refills
+ if(T.BWDIM.dim==='nether'){T.player.pos.set(far[0]+1,far[1],far[2]);T.MARSAIR.share=.2;for(let i=0;i<4;i++)T.marsAirTick(2);
+  console.log('beside the unit again, air at',Math.round(T.MARSAIR.share*100)+'%');}
+ else console.log('the suit ran dry and you woke back at the station, pack and all');
+ console.log('the dose where you stand:',MS.doseDay(0),'mSv a day, and three metres down',MS.doseDay(3));
+ console.log('the sol\'s dust reads',T.marsTau().toFixed(1),'·',MS.dustSay(T.marsTau()).en);
+ if(T.BWDIM.dim==='nether'){T.INV.tab='gh';T.drawBwInv();T.bwSwitchDim('over',0,8,true);}
+ console.log('and back:',T.BWDIM.dim==='over'?'on Earth':'still on Mars','· air reset to',Math.round(T.MARSAIR.share*100)+'%');
+ // an old save knows nothing of Mars: it must still load, on Earth, with no gates and no units
+ T.bwM11Load({furn:[]});
+ console.log('a save from before Mars loads as:',T.BWDIM.dim==='over'?'Earth':'Mars','· gates',T.BWDIM.gates.nether.length,'· units',T.BWDIM.life.nether.length,'· air',Math.round(T.MARSAIR.share*100)+'%');
+ // and a save written on Mars comes back on Mars
+ T.bwM11Load({furn:[],dim:'nether',gates:{over:[[1,2,3]],nether:[[4,5,6]]},life:{over:[],nether:[[7,8,9]]}});
+ console.log('a save written on Mars comes back:',T.BWDIM.dim==='nether'?'on Mars':'on Earth','· gates',T.BWDIM.gates.nether.length,'· units',T.BWDIM.life.nether.length);
+ T.bwM11Load({furn:[]});}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');
