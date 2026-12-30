@@ -1292,3 +1292,15 @@ far more than 3%.
 So the panel says plainly that discard rows earn their place where the competition is severe, as between a tall
 line and a short one, and not as routine insurance. That is also why programmes use them selectively, which is
 the honest reading of the published practice rather than a contradiction of it.
+
+### Round 44, panel: icons, short labels, and the explanations folded away
+
+Five passes of this round each added a tick box to the panel before planting, and each wrote its reasoning
+underneath in full. Together that was nine paragraphs standing open above the bill, which is a wall of text in
+front of a decision.
+
+The panel now shows five short labels, each with an icon and its price: count the stand, treat the seed, the
+ageing test, wait for warm soil, harvest the middle rows only. Every explanation moved into a fold of its own,
+headed by the same icon and a line saying what that option buys, so the player opens only the one they are
+weighing. Nothing was cut: all nine paragraphs are still there, a click away, and the text stays selectable and
+copyable inside the folds.
