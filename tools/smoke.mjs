@@ -7,8 +7,8 @@ const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'),wo
 let src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
 src=src.replace(/new (EffectComposer|RenderPass|UnrealBloomPass|SMAAPass|GTAOPass|OutputPass|ShaderPass|THREE\.WebGLRenderer)\(/g,'new globalThis.U_(');
 const end=src.lastIndexOf('}');
-src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources};\n'+src.slice(end);
-fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
+src=src.slice(0,end)+'\nglobalThis.__T={startBlockWorld,frame,S,BW,HH,player,vget,vset,VX,INV,BWS,W,WX,CROPS,BDEF,BITEM,bwSave,invAdd,invCount,invRemove,hhTick,hhExamine,hhUse,drawBwInv,hhKoch,hhMake,hhLab,hhBenchCross,hhLineTest,hhRelease,hhSeedIncrease,hhSeedClass,hhTrialRows,drawBreedTab,hhFieldTrial,FT,BASE_SEEDS,hhSave,hhLoad,bwCropHarvest,bwPlant,BWP,hk,DISEASE_ORDER,hhNextGoal,hhForecast,hhForecastLine,wxPick,bwGuide,drawClinicTab,ftPooled,ftWorth,ftLadderCost,ftTrialCost,ftShapes,ftWays,ftPooled,hhOnDig,hhOakDay,hhMonth,hhOakFind,hhTrenched,hhOakBase,BK,drawLabTab,drawManualTab,drawGhTab,hhGh,hhGhBuild,hhGhFit,hhGhNow,hhGhDay,hhGhPut,hhGhTake,hhGhClean,hhLabInstall,hhLabMedium,hhLabStart,hhLabSub,hhLabRoot,hhLabHarden,hhLabMeristem,hhLabSources};\n'+src.slice(end);
+fs.writeFileSync(path.join(work,'main.test.mjs'),src);for(const f of ['patho.js','breed.js','careers.js','screening.js','fieldtrial.js','nematodes.js','viruses.js','trees.js','abiotic.js','manual.js','tissue.js','greenhouse.js'])fs.copyFileSync(path.join(root,'src',f),path.join(work,f));
 // a stand-in that accepts anything
 const U=new Proxy(function(){},{get(t,k){if(k===Symbol.toPrimitive)return ()=>0;if(k==='then')return undefined;if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;if(k==='toString')return ()=>'';return U},
  apply(){return U},construct(){return U},set(){return true},has(){return true}});
@@ -202,5 +202,28 @@ console.log('save/load: infections',n0,'->',T.HH.inf.size,'lines',l0,'->',T.HH.l
   console.log('three subcultures gave',sh,'shoots; after hardening off, certified tubers in the pack',before,'->',T.invCount('potato_cert'))}
  for(const tab of ['lab','manual']){T.INV.tab=tab;T.drawBwInv()}
  T.HH.cult=[];}
+// -- the greenhouse: fit it, run it badly, then run it properly
+{for(let k=0;k<16;k++)T.INV.s[T.INV.s.length-1-k]=null;
+ T.invAdd('ghframe',1);for(const it of ['ghheat','ghvent','ghshade','ghirrig','ghlight','ghscreen','ghhaf'])T.invAdd(it,1);
+ T.invAdd('potato_cert',48);T.invAdd('cards',4);
+ T.hhGhBuild();console.log('greenhouse up:',T.hhGh().up);
+ for(const [it,k] of [['ghheat','heat'],['ghvent','vent'],['ghshade','shade'],['ghirrig','irrig'],['ghlight','lights'],['ghscreen','screen'],['ghhaf','haf']])T.hhGhFit(it,k);
+ console.log('fitted:',Object.keys(T.hhGh().gear).join(','));
+ const G=T.hhGh();
+ G.set={heat:0,vent:false,shade:false,lights:false,water:'evening',haf:false};
+ T.W.night=1;T.WX.front='wet';const bad=T.hhGhNow();
+ G.set={heat:18,vent:true,shade:false,lights:false,water:'morning',haf:true};
+ const good=T.hhGhNow();
+ console.log('night, wet front · nothing running:',bad.temp+'C',bad.rh+'%','vpd',bad.vpd,bad.condense?'condensing':'dry');
+ console.log('night, wet front · heat 18 and vents:',good.temp+'C',good.rh+'%','vpd',good.vpd,good.condense?'condensing':'dry');
+ // thirty days on the bench, run badly then run well
+ const run=(set)=>{const g=T.hhGh();g.set=set;g.bays=[];g.dead=0;g.thrips=4;g.bill=0;T.invAdd('potato_cert',24);T.hhGhPut('potato_cert',24);
+  for(let d=0;d<30;d++){T.W.days=(T.W.days|0)+1;T.hhGhDay()}
+  const left=g.bays.reduce((a,b)=>a+b.n,0);return {left,bill:Math.round(g.bill),thrips:g.thrips}};
+ const r1=run({heat:0,vent:false,shade:false,lights:false,water:'evening',haf:false});
+ const r2=run({heat:18,vent:true,shade:false,lights:false,water:'morning',haf:true});
+ console.log('30 days of 24 plants · nothing running: left',r1.left,'bill $'+r1.bill,'thrips',r1.thrips);
+ console.log('30 days of 24 plants · heat, vents, morning water, fans: left',r2.left,'bill $'+r2.bill,'thrips',r2.thrips);
+ T.INV.tab='gh';T.drawBwInv();}
 T.bwSave();console.log('saved (unsaved visit has no key, expected)');
 console.log(errs.length?'ERRORS:\n'+errs.join('\n'):'no unhandled errors');

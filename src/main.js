@@ -12,6 +12,7 @@ import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {pruneOak,graftChance,GRAFT,trenchLine,hazard,scabInfection} from './trees.js';
+import {climate,GH_GEAR,botrytis,cardSay,pestWeek,dayCost} from './greenhouse.js';
 import {MEDIUM,STERILANTS,sterilise,hormoneResult,meristem,BENCHES,transferRisk,SUBCULTURE,multiply,harden,rescue} from './tissue.js';
 import {IC as MIC,TABS as MTABS,PAGES as MPAGES,pagesOf as mPagesOf} from './manual.js';
 import {GROUPS,FAVOUR,DISEASES,DISEASE_ORDER,WHITE_MOLD,canopyClosed,apothecialChance,protection,spreadChance,latentSeconds,LAB_TESTS,labResult,kochSteps,seasonGrade} from './patho.js';
@@ -3418,7 +3419,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  if(INV.sel!=null&&INV.s[INV.sel]&&!cr){const sr=scrapOf(INV.s[INV.sel].id);if(sr&&INV.s[INV.sel].n>=sr[2]){const sb=mk('button','bwiBtn',T('Scrap it (half of what it took comes back)','分解（拿回一半材料）'));sb.onclick=()=>bwScrap(INV.sel);left.append(sb)}}
  // right: crafting, or in Creative every block
  const right=mk('div','bwiRight');body.append(right);
- const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['lab','Lab','實驗室'],['manual','Manual','手冊'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
+ const tabs=mk('div','bwiTabs');for(const [k,en,z] of [...(INV.trader&&!INV.trader.dead?[['trade','Trade','交易']]:[]),...(CHST.cur?[['chest',CHST.cur.length>1?'Large chest':'Chest',CHST.cur.length>1?'大箱子':'箱子']]:[]),...(FURN.cur&&BWP.furnace==='fuel'?[['furnace','Furnace','熔爐']]:[]),['craft','Crafting','製作'],['brew','Brewing','熬藥'],['clinic','Plant clinic','植物診所'],['lab','Lab','實驗室'],['gh','Greenhouse','溫室'],['manual','Manual','手冊'],['breed','Breeding','育種'],['career','Careers','職涯'],['arcana','Attach & upgrade','加裝與改良'],['bp','Blueprints','藍圖'],['prefs','Preferences','偏好'],...(cr?[['all','All blocks','所有方塊']]:[])]){const b=mk('button','bwiBtn'+(INV.tab===k?' on':''),T(en,z));b.onclick=()=>{INV.tab=k;drawBwInv()};tabs.append(b)}
  if(!cr&&INV.tab==='all')INV.tab='craft';if(INV.tab==='trade'&&!(INV.trader&&!INV.trader.dead))INV.tab='craft';if(INV.tab==='furnace'&&!(FURN.cur&&BWP.furnace==='fuel'))INV.tab='craft';if(INV.tab==='chest'&&!CHST.cur)INV.tab='craft';right.append(tabs);
  if(INV.tab==='all'){const g=mk('div','bwiGrid wide');for(const id of [...Object.keys(BDEF).map(Number).filter(b=>b!==BK.WATER&&b!==BK.BEDROCK&&b!==BK.LAVA&&b!==BK.PORTAL&&b!==BK.DOORTOP&&b!==BK.BEDHEAD&&!NETHER_ONLY.has(b)),...Object.keys(BITEM).filter(k=>k!=='staff'&&!NETHER_ONLY.has(k))]){const s=mk('div','bwiSlot');s.append(slotFace({id,n:1,d:FOCUS[id]?FOCUS[id].dur:undefined}));s.title=bwName(id);
    s.onclick=()=>{invAdd(id,stackMax(id));bwHud(true)};g.append(s)}right.append(mk('p','bwiTip',T('Click a block to put a full stack in your pack.','點一下方塊，就會放一整疊進背包。')),g)}
@@ -3426,6 +3427,7 @@ function drawBwInv(){const zh=LANG==='zh',T=(a,b)=>zh?b:a,el=BWI,cr=INV.mode==='
  else if(INV.tab==='brew')drawBrewTab(right,mk,T,zh,cr);
  else if(INV.tab==='clinic')drawClinicTab(right,mk,T,zh,cr);
  else if(INV.tab==='lab')drawLabTab(right,mk,T,zh,cr);
+ else if(INV.tab==='gh')drawGhTab(right,mk,T,zh,cr);
  else if(INV.tab==='manual')drawManualTab(right,mk,T,zh);
  else if(INV.tab==='breed')drawBreedTab(right,mk,T,zh,cr);
  else if(INV.tab==='career')drawCareerTab(right,mk,T,zh,cr);
@@ -4756,7 +4758,8 @@ const VPROF={
   sell:[['agar',4,16],['salts',4,22],['sugar',8,5],['auxin',2,14],['cytok',2,14],['bleachb',4,6],['bottle',4,5],
    ['stillbox',1,145],['cshelf',1,310],['dscope',1,455],['autoclave',1,540],['hood',1,1080]]},
  builder:{n:['Builder','建材商'],col:0x9a7a3a,buy:[[BK.LOG,16,5],[BK.COBBLE,32,4]],
-  sell:[[BK.PLANKS,16,6],[BK.GLASS,8,8],[BK.STONEBRICK,16,7],[BK.LAMP,2,9],[BK.FARMLAND,8,4]]}};
+  sell:[[BK.PLANKS,16,6],[BK.GLASS,8,8],[BK.STONEBRICK,16,7],[BK.LAMP,2,9],[BK.FARMLAND,8,4],
+   ['ghframe',1,860],['ghheat',1,340],['ghvent',1,230],['ghshade',1,120],['ghirrig',1,160],['ghlight',1,180],['ghscreen',1,95],['ghhaf',1,70],['cards',8,5]]}};
 const VPROF_K=Object.keys(VPROF);
 Object.assign(KIN,{villager:{name:'Villager',hp:60,spd:4.5,dmg:0,r:.5,cH:1.25,blood:0xc04040,eco:'prey',pack:1}});
 
@@ -5942,7 +5945,13 @@ Object.assign(BITEM,{soybean:['Soybeans','黃豆','seed:#e8d48a',64],soy_tol:['T
  dscope:['Stereo microscope','解剖顯微鏡','nug:#6a7a8a',1],
  agar:['Agar powder','洋菜粉','dust:#f0e8d0',16],salts:['MS salt mixture','MS 鹽類','dust:#e8f0f8',16],sugar:['Sugar','糖','dust:#ffffff',16],
  auxin:['Auxin (NAA)','生長素（NAA）','potion:#d8c070',16],cytok:['Cytokinin (BAP)','細胞分裂素（BAP）','potion:#a8d8f0',16],
- bleachb:['Bleach for sterilising','消毒用漂白水','potion:#eaf8ff',16]});
+ bleachb:['Bleach for sterilising','消毒用漂白水','potion:#eaf8ff',16],
+ // the greenhouse, bought as a frame and then fitted out
+ ghframe:['Greenhouse frame and glazing','溫室骨架與覆蓋材','nug:#cfe4ee',1],ghheat:['Greenhouse heater','溫室加溫機','nug:#e08a5a',1],
+ ghvent:['Vents and exhaust fans','通風窗與排風扇','nug:#b8c8d8',1],ghshade:['Shade screen','遮陰網','moss:#6a8a5a',1],
+ ghirrig:['Irrigation line','灌溉管線','nug:#5a9ad8',1],ghlight:['Grow lights','補光燈','nug:#f0e08a',1],
+ ghscreen:['Insect screen for the vents','通風口防蟲網','moss:#dcdcd0',1],ghhaf:['Air circulation fans','水平循環風扇','nug:#a8b8c8',1],
+ cards:['Yellow sticky cards','黃色黏蟲板','moss:#f0d84a',16]});
 COMPV.soybean=.65;
 RECIPES.push(['table',238,1,[[BK.PLANKS,4],['bottle',1]]],['hand','lens',1,[[BK.GLASS,1],['stick',1]]],['hand','tag',1,[[BK.PLANKS,1],['stick',1]]],['hand','brush',1,[['feather',1],['stick',1]]]);
 // tiles 220-234: called from the atlas before this part runs, so it may only use its arguments
@@ -5982,7 +5991,7 @@ function hhFresh(){return {inf:new Map(),apo:new Map(),bio:new Map(),geno:new Ma
  // the sprayer carries one product at a time, and each pathogen counts how often it has met each group: that count
  // is what wears a single-site group out (SPRAYS in patho.js)
  product:'multisite',uses:{},abq:{},open:{},oak:{},haz:{},lastDay:null,
- lab:{},media:{},cult:[],cultN:0,
+ lab:{},media:{},cult:[],cultN:0,gh:null,
  // what the laboratory last reported for each crop's soil, and the true count it does not show you
  soil:{}}}
 const HH=hhFresh();   // reset in place (Object.assign), so other parts keep the same object
@@ -6035,6 +6044,9 @@ const hhLineOf=id=>{if(typeof id!=='string')return null;if(id.startsWith('ln'))r
 
 // -- field notes: each one shows once per world (unless the player turned them off) and stays readable in the clinic
 const HH_NOTES={
+ gh:['The greenhouse is up','溫室搭好了',
+  'From here on you set the weather. Fit it piece by piece: a heater to hold a night temperature, vents to change the air, a shade screen, an irrigation line, lights, a screen on the vents to keep insects out and fans to keep the air moving. Whatever you set will favour something, so watch the humidity against the temperature, not on its own.',
+  '從現在起天氣由你決定。設備一件一件裝：加溫機維持夜溫、通風設備換氣、遮陰網、灌溉管線、補光燈、通風口防蟲網，還有讓空氣流動的循環風扇。你設什麼條件就會偏袒某些東西，所以濕度要搭配溫度一起看，不能只看濕度。'],
  medium:['Four jars of medium','四瓶培養基',
   'Salts, sugar, agar and the hormones, boiled, poured and autoclaved at 121 degrees Celsius for 15 minutes. From here on everything that touches it has been through a flame or an autoclave, and every time a jar is opened something can get in.',
   '鹽類、糖、洋菜和荷爾蒙，煮好倒瓶，再用攝氏 121 度滅菌 15 分鐘。從這裡開始，碰到它的每樣東西都要過火或滅菌過，而每開一次瓶就可能有東西進去。'],
@@ -6096,7 +6108,7 @@ const HH_NOTES={
  marker:['DNA marker test','DNA 標記檢測','A DNA marker sits next to a gene, so testing the DNA tells you which plants carry the gene without waiting for disease. This is marker-assisted selection.','DNA 標記就在基因旁邊，所以檢測 DNA 就知道哪些植株帶這個基因，不用等病害出現。這叫標記輔助選拔。'],
  screen:['Disease screen','抗病篩選','Breeders test lines by growing seedlings with the pathogen in a greenhouse or a disease nursery, then keep only the lines that stay healthy.','育種家在溫室或病圃裡讓幼苗接種病原來測試品系，只留下保持健康的品系。'],
  release:['A new variety','新品種','You released a new variety: true-breeding, resistant and high-yielding. Real varieties take about 8 to 12 years of crossing, selecting and field trials in many places.','你發表了一個新品種：純系、抗病又高產。真實的品種要花大約 8 到 12 年雜交、選拔，再到許多地方做田間試驗。']};
-const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release','nemloss','soil','oakprune','oakwound','oakcut','medium','culture','meristem'];
+const HH_NOTE_ORDER=['welcome','lens','triangle','latent','apo','sclform','harvest','rotation','rustin','resist','blseed','cert','dirty','sanitize','hopper','cover','spray','spraywrong','bio','biodone','tag','brush','f1','f2','marker','screen','release','nemloss','soil','oakprune','oakwound','oakcut','medium','culture','meristem','gh'];
 function hhCard(title,text,force){if(!force&&BWP.notes==='off')return;let el=$('#hhNote');if(!el){el=document.createElement('div');el.id='hhNote';el.className='hide';document.body.append(el)}
  el.textContent='';const h=document.createElement('h3');h.textContent=title;const p=document.createElement('p');p.textContent=text;const b=document.createElement('button');b.textContent=hhT('Got it','知道了');
  b.onclick=()=>el.classList.add('hide');el.append(h,p,b);el.classList.remove('hide');clearTimeout(HH.cardT);HH.cardT=setTimeout(()=>el.classList.add('hide'),18000)}
@@ -6192,7 +6204,7 @@ function hhInfect(k,d){if(HH.inf.has(k))return false;HH.inf.set(k,{d,ph:0,t:late
 
 // -- once a second: every disease cycle in the chunks round you
 function hhTick(dt){if(!BW.on)return;const it=invHeld(),lens=!!(it&&it.id==='lens');
- if(HH.lastDay==null)HH.lastDay=W.days|0;else if((W.days|0)!==HH.lastDay){HH.lastDay=W.days|0;hhOakDay()}
+ if(HH.lastDay==null)HH.lastDay=W.days|0;else if((W.days|0)!==HH.lastDay){HH.lastDay=W.days|0;hhOakDay();hhGhDay()}
  if(lens!==HH.lensOn){HH.lensOn=lens;if(lens){hhNote('lens');floatNum(center(player).add(new V3(0,1.5,0)),hhT('hand lens: right-click to examine','放大鏡：按右鍵檢查'),'word')}}
  if(lens){HH.lensT-=dt;if(HH.lensT<=0){HH.lensT=.45;hhReveal()}}
  HH.t-=dt;if(HH.t>0)return;HH.t=1;HH.clock++;if(HH.dirty>0)HH.dirty--;
@@ -6371,6 +6383,54 @@ function hhOakDay(){const keys=Object.keys(HH.oak);if(!keys.length)return;
  bwSave()}
 function hhOakDrop(x,y,z,step){let n=0;for(let dy=0;dy<12&&n<14;dy++)for(let dx=-3;dx<=3&&n<14;dx++)for(let dz=-3;dz<=3&&n<14;dz++){
  const X=x+dx,Y=y+dy+2,Z=z+dz;if(vget(X,Y,Z)===BK.LEAVES&&Math.random()<.1*step){vset(X,Y,Z,BK.AIR);n++}}}
+/* ---------------- The greenhouse ----------------
+   A frame, and then whatever you fit it with. You set the climate and live with what it favours: the rules are
+   in greenhouse.js and tested there. What the player sets is a night temperature, whether the vents run, the
+   shade, the lights, when the water goes on and whether the air is kept moving; what the greenhouse answers
+   with is a temperature, a humidity, a vapour pressure deficit and a bill. */
+const GH_PARTS=[
+ ['ghheat','heat'],['ghvent','vent'],['ghshade','shade'],['ghirrig','irrig'],['ghlight','lights'],['ghscreen','screen'],['ghhaf','haf'],
+];
+function hhGhFresh(){return {up:false,gear:{},set:{heat:0,vent:false,shade:false,lights:false,water:'morning',haf:false},bays:[],thrips:0,dead:0,card:null,bill:0,day:null}}
+const hhGh=()=>HH.gh||(HH.gh=hhGhFresh());
+const hhGhHas=k=>!!hhGh().gear[k];
+function hhGhBuild(){const G=hhGh();if(G.up||!invCount('ghframe')||!hhAtBench())return;
+ invRemove('ghframe',1);G.up=true;hhNote('gh');bwSave();drawBwInv()}
+function hhGhFit(item,key){const G=hhGh();if(!G.up||G.gear[key]||!invCount(item)||!hhAtBench())return;
+ invRemove(item,1);G.gear[key]=true;bwSave();drawBwInv()}
+// the climate right now, from the weather outside and what is running
+function hhGhNow(){const G=hhGh(),S=G.set,night=(W.night||0)>.5||DAY.t<.22||DAY.t>.8;
+ const out=Math.round(12+(WX.w&&WX.w.temp!=null?WX.w.temp:0)+(night?-6:4)+(WX.front==='wet'?-3:0));
+ return climate({out,night,wet:WX.front==='wet',heat:hhGhHas('heat')?S.heat:0,vent:hhGhHas('vent')&&S.vent,
+  shade:hhGhHas('shade')&&S.shade,lights:hhGhHas('lights')&&S.lights,watered:hhGhHas('irrig')?S.water:'morning',
+  plants:Math.min(4,1+hhGh().bays.reduce((a,b)=>a+b.n,0)/12)})}
+function hhGhDay(){const G=hhGh();if(!G.up)return;const S=G.set,C=hhGhNow();
+ // the bill: a night of heating, the venting cycles and the lights
+ const bill=dayCost({out:C.temp-(hhGhHas('heat')&&S.heat?Math.max(0,S.heat-C.temp):0)-6,heat:hhGhHas('heat')?S.heat:0,
+  vent:hhGhHas('vent')&&S.vent,hours:14,lights:hhGhHas('lights')&&S.lights});
+ G.bill=+(G.bill+bill.total).toFixed(2);moneyAdd(-Math.round(bill.total));
+ // grey mould, on whatever is on the benches
+ const B=botrytis({condense:C.condense,over:C.over,dead:G.dead,haf:hhGhHas('haf')&&S.haf});
+ for(const b of G.bays){let lost=0;for(let i=0;i<b.n;i++)if(Math.random()<B.p/7)lost++;   // B.p is a week's chance; this is one day of it
+  b.n-=lost;b.lost=(b.lost|0)+lost;if(lost)G.dead=Math.min(3,G.dead+.4)}
+ G.bays=G.bays.filter(b=>b.n>0);
+ // thrips, once a week in game days
+ if(((W.days|0)%7)===0){const P=pestWeek(G.thrips,{tempC:C.temp,screen:hhGhHas('screen'),sprayed:!!G.sprayed,predators:false});
+  G.thrips=P.n;G.sprayed=false;G.card=Math.round(G.thrips*.6)}
+ bwSave()}
+function hhGhPut(id,n){const G=hhGh();if(!G.up||!hhAtBench())return;const have=invCount(id);if(!have)return;
+ const put=Math.min(n,have);invRemove(id,put);
+ const b=G.bays.find(x=>x.id===id);if(b)b.n+=put;else G.bays.push({id,n:put,day:W.days|0,lost:0});
+ bwSave();drawBwInv()}
+function hhGhTake(b){const G=hhGh();if(!hhAtBench())return;invAdd(b.id,b.n);G.bays=G.bays.filter(x=>x!==b);
+ bwNote(LANG==='zh'?('從苗床拿回 '+b.n+' 株'+(b.lost?('，這一批總共損失 '+b.lost+' 株'):'')+'。'):('Took '+b.n+' back off the bench'+(b.lost?', having lost '+b.lost+' along the way':'')+'.'));
+ bwSave();drawBwInv()}
+function hhGhClean(){const G=hhGh();if(!hhAtBench())return;G.dead=0;
+ bwNote(LANG==='zh'?'落葉、殘花和病株都清掉了。灰黴病先長在死掉的組織上，所以這一步就是把它的食物拿走。':'Fallen leaves, spent flowers and sick plants cleared. Botrytis lives on dead tissue first, so this takes its food away.');
+ bwSave();drawBwInv()}
+function hhGhSpray(){const G=hhGh();if(!hhAtBench()||!invCount('spray'))return;invRemove('spray',1);G.sprayed=true;
+ bwNote(LANG==='zh'?'噴過了。薊馬躲在花裡和生長點裡，噴到的只是暴露在外的那些，所以下一次計數才算數。':'Sprayed. Thrips sit inside flowers and growing points where nothing reaches them, so only the exposed ones were hit: the next count is what tells you.');
+ bwSave();drawBwInv()}
 /* ---------------- The tissue culture laboratory ----------------
    Built one piece at a time, and each piece lets you do something you could not do before: an autoclave makes
    sterile medium, a still-air box or a laminar flow hood lets a jar be opened without losing it, a lighted shelf
@@ -6567,6 +6627,72 @@ function drawLabTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('di
   hhExplain(box,mk,T('When a cross fails for want of an endosperm','當雜交是敗在胚乳'),[
    T('In many wide crosses the pollen grows, the egg is fertilised, and the seed still fails, because the endosperm, the tissue that feeds the embryo, does not develop. The embryo is alive for a while inside a seed that is starving it.','很多遠緣雜交裡，花粉發芽了、卵也受精了，種子還是失敗，因為供養胚的胚乳發育不起來。胚在一顆正在餓死它的種子裡，還活著一段時間。'),
    T('So it is cut out and put on a medium that feeds it instead. Timing is the whole thing: too early and it is a few cells with no reserves and nothing to handle it by, too late and it has already died. That window is why wild relatives can be crossed in at all.','所以把胚取出來，放到能供養它的培養基上。時機就是一切：太早，它只有幾個細胞、沒有儲藏養分、也沒地方下鑷子；太遲，它已經死了。有這個時間窗，野生近緣種才進得來。')]);}});
+}
+function drawGhTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('div','hhClinic'),G=hhGh();right.append(box);
+ const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+ const sel=(opts,val,fn)=>{const s2=mk('select',null);for(const [v,label] of opts){const o=mk('option',null,label);o.value=String(v);if(String(val)===String(v))o.selected=true;s2.append(o)}
+  s2.onchange=()=>{fn(s2.value);bwSave();drawBwInv()};return s2};
+ const setRow=(label,node)=>{const r=mk('div','bwiRec');r.style.gridTemplateColumns='auto 1fr';r.append(mk('b',null,label),node);box.append(r)};
+ if(!G.up){p(T('No greenhouse yet. The builder in the hamlet sells the frame and the glazing, and then each piece of equipment separately.','還沒有溫室。村裡的建材商賣骨架和覆蓋材，設備則是一件一件分開賣。'));
+  hhRow(box,mk,T('Put up the frame','搭起骨架'),T('needs the frame and glazing, and you have to be at the bench','需要骨架與覆蓋材，而且要在實驗桌旁'),
+   [[T('Build','搭建'),near&&invCount('ghframe')>0,()=>hhGhBuild()]]);
+  hhExplain(box,mk,T('What a greenhouse is for','溫室是做什麼的'),[
+   T('It is not warmth. It is control: you decide the temperature, the humidity, the light and when the water goes on, which means you can raise a crop out of season, protect something valuable, and keep a clean plant clean. And because you set the weather, whatever you set favours something.','重點不是保暖，是控制：溫度、濕度、光照和給水時間都由你決定，所以你可以在非產季栽培、保護珍貴的材料、讓乾淨的植株維持乾淨。而既然天氣是你設的，你設出來的條件就一定會偏袒某些東西。'),
+   T('What it favours, if you let it, is Botrytis, the grey mould that grows on dead and damaged tissue in still, saturated air, and thrips and whitefly, which breed faster indoors than anything outside can eat them.','如果你放著不管，它偏袒的就是灰黴病——在靜止、飽和的空氣裡長在死組織和受傷組織上的灰色黴——以及薊馬和粉蝨，牠們在室內繁殖的速度比外面任何天敵能吃掉的還快。')]);
+  return}
+ const C=hhGhNow(),fitted=GH_PARTS.filter(([,k])=>hhGhHas(k)).length;
+ // the climate, which is the whole point
+ p(T('Inside now: ','現在裡面：')+C.temp+'°C · '+T('humidity ','濕度 ')+C.rh+'% · '+T('vapour pressure deficit ','蒸氣壓差 ')+C.vpd+' kPa · '+hhL(C.say),'bwiGuide');
+ if(C.condense)p(T('Water is condensing on the leaves: the leaf sits at ','葉片上在結露：葉溫 ')+C.leaf+T('°C and the air gives up its water at ','°C，空氣在 ')+C.dew+T('°C.','°C 就會凝結。'));
+ else if(C.over)p(T('The air is wetter than it should be at this temperature: ','以這個溫度來說空氣太濕了：')+C.rh+T('% against a target of ','%，目標是 ')+C.target+'%.');
+ hhSection(box,mk,'ghset',T('What you are running','你現在開著什麼'),fitted+T(' of 7 fitted',' / 7 件已裝')+' · '+T('bill so far $','累計電費 $')+Math.round(G.bill),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  for(const [item,key] of GH_PARTS){const have=hhGhHas(key),g=GH_GEAR[key];
+   hhRow(box,mk,hhL(g)+(have?' ✓':''),hhL(g.note),
+    [[have?T('fitted','已裝'):T('Fit','安裝'),!have&&near&&invCount(item)>0,()=>hhGhFit(item,key)]])}
+  if(hhGhHas('heat'))setRow(T('Night temperature','夜溫'),sel([0,10,14,16,18,21].map(v=>[v,v?v+'°C':T('heater off','不加溫')]),G.set.heat,v=>G.set.heat=+v));
+  if(hhGhHas('vent'))setRow(T('Vent and heat cycles','換氣與加溫循環'),sel([['on',T('running at dusk and dawn','黃昏與清晨運轉')],['off',T('off','關閉')]],G.set.vent?'on':'off',v=>G.set.vent=v==='on'));
+  if(hhGhHas('shade'))setRow(T('Shade screen','遮陰網'),sel([['on',T('drawn','拉上')],['off',T('open','收起')]],G.set.shade?'on':'off',v=>G.set.shade=v==='on'));
+  if(hhGhHas('lights'))setRow(T('Grow lights','補光燈'),sel([['on',T('on','開')],['off',T('off','關')]],G.set.lights?'on':'off',v=>G.set.lights=v==='on'));
+  if(hhGhHas('irrig'))setRow(T('Water at','給水時間'),sel([['morning',T('early in the day','一早')],['evening',T('late in the day','傍晚')]],G.set.water,v=>G.set.water=v));
+  if(hhGhHas('haf'))setRow(T('Air circulation fans','循環風扇'),sel([['on',T('running','運轉')],['off',T('off','關閉')]],G.set.haf?'on':'off',v=>G.set.haf=v==='on'));
+  const bill=dayCost({out:C.temp-6,heat:hhGhHas('heat')?G.set.heat:0,vent:hhGhHas('vent')&&G.set.vent,hours:14,lights:hhGhHas('lights')&&G.set.lights});
+  p(T('At this setting a day costs about $','照這個設定，一天大約花 $')+bill.total.toFixed(2)+T(': heating $','：加溫 $')+bill.heating.toFixed(2)+T(', venting $',' 、換氣 $')+bill.venting.toFixed(2)+(bill.lights?T(', lights $',' 、燈 $')+bill.lights.toFixed(2):'')+'.','bwiGuide');
+  hhExplain(box,mk,T('Why venting and heating go together','為什麼換氣要和加溫一起'),[
+   T('Humidity on its own tells you very little, because warm air holds far more water than cold air does. What matters to the plant is the vapour pressure deficit, how much more water the air could take, and what matters to the disease is whether the leaf is colder than the point at which the air gives up its water. A leaf radiating to cold glass at night sits a degree or two below the air, which is why the first dew of the night forms on leaves and not on the path.','單看濕度幾乎說明不了什麼，因為溫暖的空氣能容納的水比冷空氣多得多。對植物重要的是蒸氣壓差，也就是空氣還能再吸收多少水；對病害重要的是葉溫有沒有低於空氣開始凝結水的溫度。夜裡葉片對著冷玻璃輻射散熱，溫度比空氣低一兩度，所以夜裡最早的露水結在葉子上，不是結在走道上。'),
+   T('So you cannot dry a house by venting cold air into it: that drops the temperature and the air gives up its water on the leaves. The practice is to run the heat and crack the vents together, two or three short cycles an hour after sunset and at sunrise. The University of Massachusetts puts a cycle at about four cents for a thousand square feet, which is the cheapest disease control there is.','所以不能靠灌冷空氣來除濕：那會讓溫度下降，空氣就把水吐在葉片上。正確做法是加溫和開窗同時進行，日落後和日出時每小時短循環兩到三次。麻州大學估一次循環在一千平方英尺的溫室大約四美分，這是最便宜的病害防治。'),
+   T('Water early in the day so the leaves dry before dark, and keep the air moving all the time, so there is no still wet pocket in the canopy. Enough air movement is when the leaves move slightly.','一早給水，葉片在天黑前就乾；空氣全天保持流動，植冠裡才不會有靜止的濕區。判斷氣流夠不夠，看葉子會不會微微晃動。')]);});
+ // the benches
+ hhSection(box,mk,'ghbays',T('On the benches','苗床上'),G.bays.length?G.bays.reduce((a,b)=>a+b.n,0)+T(' plants',' 株'):T('empty','空的'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  const B=botrytis({condense:C.condense,over:C.over,dead:G.dead,haf:hhGhHas('haf')&&G.set.haf});
+  p(hhL(B)+T(' Grey mould would take about ',' 這樣下去灰黴病一週大約會帶走 ')+Math.round(B.p*100)+T('% of what is on the benches over a week at this setting.','% 的苗。'),'bwiGuide');
+  if(G.dead>0)p(T('There is dead tissue lying about: fallen leaves and the plants it has already taken. That is what it feeds on first.','現在有死掉的組織堆著：落葉和已經被它帶走的苗。那就是它最先吃的東西。'));
+  hhRow(box,mk,T('Clear the dead tissue','清除殘體'),T('sanitation, and the cheapest thing you will do all week','清園，這是你這週會做的事情裡最便宜的一件'),
+   [[T('Clear','清除'),near&&G.dead>0,()=>hhGhClean()]]);
+  for(const b of G.bays)hhRow(box,mk,bwName(b.id)+' ×'+b.n,(W.days|0)-b.day+T(' days on the bench',' 天')+(b.lost?' · '+T('lost ','已損失 ')+b.lost:''),
+   [[T('Take off the bench','取回'),near,()=>hhGhTake(b)]]);
+  // what can go on
+  const put=['potato_cert','beet_seed','carrot','wheat_seed','soybean',...HH.lines.map(L=>'ln'+L.n)].filter(id=>invCount(id)>0);
+  if(put.length){const st=HH.ghForm=HH.ghForm||{id:put[0],n:6};if(!put.includes(st.id))st.id=put[0];
+   const r=mk('div','bwiRec');r.style.gridTemplateColumns='auto auto';
+   r.append(sel(put.map(id=>[id,bwName(id)]),st.id,v=>st.id=v),sel([3,6,12,24].map(n=>[n,'×'+n]),st.n,v=>st.n=+v));box.append(r);
+   hhRow(box,mk,T('Put them on the bench','放上苗床'),T('raised under cover, out of the weather and out of season','在覆蓋下育苗，不受天氣影響，也不受季節限制'),
+    [[T('Put on','放上'),near,()=>hhGhPut(st.id,st.n)]]);}
+  else p(T('Nothing in your pack to raise. Seeds, tubers and your own lines all work, and so do the plants that came out of the laboratory.','背包裡沒有可以育的苗。種子、塊莖、你自己的品系都可以，從實驗室出瓶的苗也可以。'));});
+ // scouting
+ hhSection(box,mk,'ghscout',T('Scouting','偵察'),G.card==null?T('no card out yet','還沒掛黏板'):G.card+T(' thrips on the card',' 隻薊馬在黏板上'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  if(G.card==null)p(T('Hang a yellow sticky card at canopy height, near a vent or a door, and read it once a week. One card to a thousand square feet.','在植冠高度、靠近通風口或門邊掛一張黃色黏蟲板，每週看一次。每一千平方英尺掛一張。'));
+  else{const S=cardSay(G.card,{virus:false});p(hhL(S),S.over?'bwiTip':'bwiGuide');}
+  hhRow(box,mk,T('Hang a card','掛黏蟲板'),T('read weekly, and write the number down','每週讀一次，把數字記下來'),
+   [[T('Hang','掛上'),near&&invCount('cards')>0,()=>{invRemove('cards',1);G.card=Math.round(hhGh().thrips*.6);bwSave();drawBwInv()}]]);
+  hhRow(box,mk,T('Spray the benches','噴藥'),T('hits what is exposed, not what is inside the flowers','打得到暴露在外的，打不到躲在花裡的'),
+   [[T('Spray','噴'),near&&invCount('spray')>0,()=>hhGhSpray()]]);
+  hhExplain(box,mk,T('Why a number on a card beats a glance','為什麼黏板上的數字勝過看一眼'),[
+   T('Thrips are a millimetre and a half long and they live inside flowers and folded leaves, so by the time a plant looks damaged there are thousands. A yellow card catches the adults as they fly between plants, and the count on it each week is the only thing that tells you whether the population is going up or down.','薊馬只有一點五毫米，住在花裡和捲起來的葉片中，等到植株看得出受害時已經有好幾千隻。黃色黏板會黏住在植株之間飛行的成蟲，每週的數字是唯一能告訴你族群在增加還是減少的東西。'),
+   T('Rutgers Cooperative Extension gives a starting threshold of 15 adults a card a week for one card to a thousand square feet, and says plainly that the figure is arbitrary: under 10 on a sensitive crop, 18 to 30 on a moderately sensitive one, 40 or more on a poinsettia once its leaves have matured, 2 while predatory mites are being released, and 1 where a tospovirus is about, because there every thrips is carrying a virus from plant to plant.','羅格斯大學推廣部給的起始閾值是每千平方英尺一張板、每週 15 隻成蟲，而且明講這個數字是任意訂的：敏感作物低於 10 隻，中度敏感的 18 到 30 隻，聖誕紅葉片成熟後 40 隻以上，釋放捕食蟎期間 2 隻，而有番茄斑萎病毒類存在時是 1 隻，因為那時每一隻薊馬都在把病毒從一株帶到另一株。'),
+   T('A screen on the vents stops what is trying to get in and does nothing about what is already inside, and a mesh fine enough for thrips cuts the airflow badly, so the vents have to be made bigger to match.','通風口的防蟲網擋的是想進來的，對已經在裡面的沒有作用；而細到能擋薊馬的網目會嚴重阻礙氣流，所以通風口必須相應加大。')]);});
 }
 /* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
    The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
@@ -6769,13 +6895,13 @@ function hhSave(){return {v:2,inf:[...HH.inf].map(([k,v])=>[k,v.d,v.ph,v.t,v.scl
  geno:[...HH.geno].map(([k,g])=>[k,g.g,g.crop,g.gen,g.line,+g.env.toFixed(2)]),tags:[...HH.tags],crossed:[...HH.crossed].map(([k,c])=>[k,c.g,c.from]),pollen:HH.pollen,
  spray:HH.spray.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until,s.product||'multisite']),cover:HH.cover.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),s.until]),seen:[...HH.seen],koch:HH.koch,ided:[...HH.ided],
  exam:HH.exam,foundSick:HH.foundSick,used:[...HH.used],lines:HH.lines,bst:HH.bst,ranks:[...HH.ranks],st:HH.st,clock:HH.clock,dirty:HH.dirty,
- product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz,lab:HH.lab,media:HH.media,cult:HH.cult,cultN:HH.cultN}}
+ product:HH.product,uses:HH.uses,soil:HH.soil,abq:HH.abq,open:HH.open,oak:HH.oak,haz:HH.haz,lab:HH.lab,media:HH.media,cult:HH.cult,cultN:HH.cultN,gh:HH.gh}}
 function hhLoad(sv){const d=sv&&sv.hh;Object.assign(HH,hhFresh());
  if(d&&d.v===2){for(const [k,dd,ph,t,scl] of d.inf||[])HH.inf.set(k,{d:dd,ph,t,scl});for(const [k,t] of d.apo||[])HH.apo.set(k,t);for(const [k,t] of d.bio||[])HH.bio.set(k,t);
   for(const [k,g,crop,gen,line,env] of d.geno||[])HH.geno.set(k,{g,crop,gen,line,env});HH.tags=new Set(d.tags||[]);for(const [k,g,from] of d.crossed||[])HH.crossed.set(k,{g,from});HH.pollen=d.pollen||null;
   HH.spray=(d.spray||[]).map(([x,z,u,prod])=>({x,z,until:u,product:prod||'multisite'}));HH.cover=(d.cover||[]).map(([x,z,u])=>({x,z,until:u}));HH.seen=new Set(d.seen||[]);HH.koch=d.koch||{};HH.ided=new Set(d.ided||[]);
   HH.exam=d.exam|0;HH.foundSick=!!d.foundSick;HH.used=new Set(d.used||[]);HH.lines=d.lines||[];HH.lines.forEach(hhRegLine);Object.assign(HH.bst,d.bst||{});HH.ranks=new Set(d.ranks||[]);
-  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};HH.lab=d.lab||{};HH.media=d.media||{};HH.cult=d.cult||[];HH.cultN=d.cultN|0;
+  HH.product=d.product||'multisite';HH.uses=d.uses||{};HH.soil=d.soil||{};HH.abq=d.abq||{};HH.open=d.open||{};HH.oak=d.oak||{};HH.haz=d.haz||{};HH.lab=d.lab||{};HH.media=d.media||{};HH.cult=d.cult||[];HH.cultN=d.cultN|0;HH.gh=d.gh||null;
   Object.assign(HH.st,d.st||{});HH.clock=d.clock|0;HH.dirty=d.dirty|0;return}
  if(d)return;   // a world saved by an older version: keep it as it is
  hhLesson();
