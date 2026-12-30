@@ -323,5 +323,22 @@ Object.assign(PAGES, {
   ], 'Purdue ID-166, January 2026, for the maize figures'),
 });
 
+
+/* ---- Management: who does the work, and what a machine replaces. */
+Object.assign(PAGES, {
+  crew: P('manage', 'bench', 'Who does the work', '工作該交給誰', { en: 'the ladder of judgement', zh: '判斷力的階梯' }, [
+    { en: 'A farm and a laboratory are staffed around judgement, not hours. A robot counts, and does not know what it is looking at. A farm hand sees, and reports what looked odd without being able to name it. A technician runs the test correctly, and the test answers only the question it was given. A scientist chooses which question to ask.', zh: '農場和實驗室配人，配的是判斷力，不是時數。機器人會數，但不知道自己在看什麼。工人會看，會回報哪裡怪，但叫不出名字。技術員會把檢測做對，而檢測只回答交給它的那個問題。科學家決定要問哪一個問題。' },
+    { en: 'What makes this worth thinking about is that putting the wrong one on a job does not look like a failure. The work still happens. The field is walked, the plate is run, the rows are counted. What fails is the decision at the end of it, and nothing in the day tells you that it failed.', zh: '值得想清楚的地方在於：把工作交給錯的人，看起來不像出錯。工作照樣完成：田走了、培養基做了、株數也數了。出錯的是最後那個判斷，而當天沒有任何東西會告訴你它錯了。' },
+    { en: 'So hire for the decision you need. A field walked by someone who cannot name what they are seeing is still worth walking, because they will tell you the corner looked wrong and you will go and look yourself. A diagnosis asked of that same person is worse than no diagnosis, because you will act on it.', zh: '所以要為你需要的那個判斷而雇人。一個叫不出自己看到什麼的人去走田，還是值得走，因為他會告訴你那個角落看起來不對，而你會自己去看。但要同一個人下診斷，比沒有診斷更糟，因為你會照著它去做。' },
+    { en: 'The wages are published and they are not small: the federal minimum for an H-2A farm worker averages $12.31 an hour at the entry level for 2026-2027 and $16.07 at the experienced level, a laboratory technician\'s median is $24.60 an hour, and an agricultural scientist\'s is $39.41. A budget\'s labour line is the yardstick, and a farm with a laboratory in it will sit above that line on purpose.', zh: '這些工資是公開的，而且不低：2026-2027 年 H-2A 農場工人的聯邦最低工資，入門級平均每小時 $12.31、熟練級 $16.07；實驗室技術員時薪中位數 $24.60；農業科學家 $39.41。預算表上的人工那一行是尺，而一座有實驗室的農場，會刻意高於那條線。' },
+  ], 'AEWR 2026-2027 national averages; US Bureau of Labor Statistics, May 2025'),
+  robotecon: P('manage', 'tractor', 'What a machine actually replaces', '機器真正取代的是什麼', { en: 'capital against hours, and an open question', zh: '資本對上工時，以及一個未定的問題' }, [
+    { en: 'A hire is paid by the hour and a machine is capital, so where the two cross depends on the acres and the hours, the same arithmetic as deciding whether to buy a combine or hire the job done. The yearly share of a machine\'s price does not care how little you use it; the wage stops when the work does.', zh: '雇人按小時付錢，機器是資本，所以兩者的交叉點取決於英畝數和時數——和決定要買聯合收穫機還是請人代耕，是同一道算式。機器價格的年攤提不管你用得多少；工資則是工作停了就停。' },
+    { en: 'The University of California trials of automated weeders in Salinas Valley lettuce measured the two things that can be measured. The machines took out about twice the weeds of standard cultivation in the six-inch band along the seedline, and they cut the hand weeding that followed by about four hours an acre. The 2015 evaluations of two earlier machines removed 51% of the weeds in that band.', zh: '加州大學在 Salinas Valley 萵苣田做的自動除草機試驗，量了兩件量得出來的事：機器在播種行兩側六英寸帶狀區裡除掉的雜草，大約是一般中耕機的兩倍；而且讓後續的人工除草每英畝少掉約四小時。2015 年對兩台較早期機器的評估，則是除掉那個帶狀區裡 51% 的雜草。' },
+    { en: 'On whether that pays for the machine, the report says plainly that the economic threshold is still an open question. That is worth noticing, because a machine is usually sold with the answer already filled in. The honest version is the one you work out on your own acres, at the wage you actually pay, for the number of weedings you actually make.', zh: '至於這樣划不划得來，報告明白地說，經濟門檻仍是未定的問題。這點值得注意，因為機器通常是連同答案一起賣給你的。誠實的版本是你自己算出來的那一個：用你自己的英畝數、你實際付的工資、你實際除草的次數。' },
+    { en: 'And a machine replaces hours, not judgement. It will count every row every week without tiring, and it will walk straight past the one thing nobody thought to program. That is not a fault to be fixed in the next model; it is what a count is.', zh: '而且機器取代的是工時，不是判斷。它會每一行、每一週都數，不會累；它也會直接走過沒有人想到要寫進去的那一件事。那不是下一代機型會修好的缺點，那就是「數字」這件事的本質。' },
+  ], 'University of California ANR, automated weeder evaluations in lettuce (2020 and 2015)'),
+});
+
 export const PAGE_ORDER = Object.keys(PAGES);
 export const pagesOf = tab => PAGE_ORDER.filter(k => PAGES[k].tab === tab);

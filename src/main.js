@@ -26,6 +26,7 @@ import {CROP_INFO,BASE_SEEDS,sampleLine,phenotype,nextGen,markerReport,screen,ca
 import {ASSAYS,assayFor,assayReport,QUALITY,qualityReport,YIELD,YIELD_CHECK,CHECKS,plantYield,trialRow,WHY} from './screening.js';
 import {CAREERS} from './careers.js';
 import {NCLB_RACES,nclbLesion,nclbLoss,glsRisk,seedLot,MI1,miEggShare,miSay,fusResult,GRAFT as HEAL,graftTake,tr4Entry,tr4Destroy} from './crops.js';
+import {ROLES,ROBOTS,SCOUT_SERVICE,scoutCost,JOBS,canDo,weekCost,weederBreakEven,WEEDER_NOTE,labourAgainstBudget} from './crew.js';
 import {runFieldTrial,AGRO as FT_AGRO,SEASON as FT_SEASON,DROP as FT_DROP,NURSERY as FT_NURSERY,ROT as FT_ROT,SEED_RELEASE as FT_SEED,SEED_CLASS as FT_SEED_CLASS,SEED_INC as FT_SEED_INC,SEED_STD as FT_SEED_STD,seedTest as ftSeedTest,BOOM as FT_BOOM,DURABLE as FT_DURABLE,FIELD,FIELD_SCALE as FT_SCALE,STAGES as FT_STAGES,STAGE_ORDER as FT_STAGE_ORDER,MAX_ENTRIES as FT_MAX,fieldChecks as ftChecks,locOf as ftLoc,disOf as ftDis,yearWord as ftYearWord,stabilityShort as ftStabShort,behindWord as ftBehind,stagePredict as ftPredict,PREDICT as FT_PREDICT,PRICE as FT_PRICE,QPAY as FT_QPAY,worth as ftWorth,trialCost as ftTrialCost,ladderCost as ftLadderCost,PLOT as FT_PLOT,trialShapes as ftShapes,COST as FT_COST,LOCATIONS as FT_LOCS,selectGain as ftSelectGain,chooseWays as ftWays,pooled as ftPooled,TW as FT_TW,twGrade as ftTwGrade,twDiscount as ftTwDisc,STAND as FT_STAND,SEED_TREAT as FT_TREAT,NEIGH as FT_NEIGH,PLANT as FT_PLANT} from './fieldtrial.js';
 {
 /* ---------- dev error overlay ----------
@@ -6871,6 +6872,7 @@ function drawFarmTab(right,mk,T,zh,cr){const near=cr||nearStation(238),box=mk('d
    T('Two figures are worth carrying in your head. The breakeven yield is how much has to come off the field to cover every cost at today\'s price. The breakeven price is what it has to sell for at the yield you expect. A disease that takes ten per cent in a year when you are five per cent above breakeven is not a yield problem, it is the whole margin.','有兩個數字值得記在腦子裡。損益平衡產量，是在今天的價格下，田裡要收多少才能打平全部成本。損益平衡價格，是在你預期的產量下，要賣到多少錢。在你只比損益平衡高 5% 的那一年，拿走 10% 的病害不是產量問題，那是你全部的利潤。'),
    T('And every decision in the field is a partial budget: what it adds, what it saves, what it costs and what it gives up. A fungicide does not have to work. It has to save more than it costs, at this price, on this crop, and above the point where the four numbers meet it does and below it does not, however good the product is.','而且田裡的每一個決定都是一份部分預算：它增加什麼、省下什麼、花掉什麼、放棄什麼。殺菌劑不是「有效」就夠了，它必須在這個價格、這個作物上省下的比花掉的多。四個數字相交的那一點之上它划算，之下就不划算，不管藥本身有多好。')]);});
  hhMaizeSection(box,mk,T,near);
+ hhCrewSection(box,mk,T,near);
 }
 /* ───────────────────────── three more crops in the world ─────────────────────────
    The rules are in crops.js, with their sources. What follows is how the player meets them: maize in the field,
@@ -7045,6 +7047,80 @@ function hhBananaSection(outer,mk,T,near){const C=hhCr();
    T('FAO\'s guidance says plainly that eradication from the soil is not technically feasible: the chlamydospores stay there. So the measures are all about movement, because the fungus mostly moves the way people do. Infected planting material is the biggest way in, then soil on vehicles and machinery, then boots and tools; run-off and weevils do the rest, and those are not yours to close.','聯合國糧農組織的指引明講：要把它從土裡根除，技術上做不到——厚膜孢子會留在那裡。所以所有措施講的都是移動，因為這個病菌主要是跟著人移動。帶病的種苗是最大的入口，其次是車輛和機具上的土，再來是鞋子和工具；逕流和象鼻蟲負責剩下的，而那些不是你關得掉的。'),
    T('Two details are worth having. A footbath over muddy boots does very little, because soil stops the disinfectant working; the brush and the water come first, and then the bath. And spray grids and dips do not clean a dirty vehicle, so heavily soiled machinery needs a wash-down bay. Twelve per cent DDAC at its label rate of 1,200 ppm is commonly used, and a study of 32 products found quaternary ammonium at 10% the most effective of them.','有兩個細節值得記住。踏在泥濘鞋底上的消毒墊作用很小，因為土會讓消毒劑失效；要先刷、先沖水，再踏消毒墊。另外，噴霧架和浸泡槽洗不乾淨髒車，所以沾滿泥的機具需要一個清洗區。常用的是 12% DDAC 以標示濃度 1,200 ppm 使用；一項比較 32 種產品的研究則發現 10% 的四級銨最有效。'),
    T('When it does arrive, the plant is destroyed and so are the plants around it: OIRSA\'s contingency plan takes out about 7.5 m round the infected one, with the real size judged case by case, and the ground is fenced off rather than replanted. That is the cost of a crop that is one clone, and it is the argument for the laboratory you built: tissue-culture plantlets are named one of the most promising prevention measures there is, because they are the one source of planting material that carries nothing with it.','真的進來之後，病株要銷毀，周圍的植株也一起：OIRSA 的應變計畫是把感染株周圍約 7.5 公尺內清除，實際範圍視情況判斷，然後把那塊地圍起來，不再補種。這就是「整個作物只有一個無性系」的代價，也正是你蓋那間實驗室的理由：組培苗被指為最有希望的預防措施之一，因為它是唯一不會夾帶任何東西進來的種苗來源。')]);})}
+
+/* ───────────────────────── the crew: people and robots ─────────────────────────
+   The rules are in crew.js with their sources. Here the player hires, buys and assigns, and the section's point
+   is the ladder of judgement: put the wrong one on a job and the work still happens, but the decision at the end
+   of it is wrong. The wages are real, so the bill is a real bill, and it goes in the same ledger as everything
+   else on the farm. */
+function hhCrewFresh(){return {hand:0,leadhand:0,tech:0,scientist:0,hours:40,robots:{},job:'diagnose',who:'hand',scout:false,weeks:0,paid:0}}
+const hhCrew=()=>{const C=hhCr();if(!C.crew||typeof C.crew!=='object')C.crew=hhCrewFresh();
+ else C.crew={...hhCrewFresh(),...C.crew,robots:C.crew.robots&&typeof C.crew.robots==='object'?C.crew.robots:{}};
+ return C.crew};
+const hhCrewOf=W=>({hand:W.hand,leadhand:W.leadhand,tech:W.tech,scientist:W.scientist});
+function hhHire(role,by){const W=hhCrew();if(!ROLES[role])return;
+ W[role]=Math.max(0,Math.min(9,(W[role]|0)+by));bwSave();drawBwInv()}
+function hhRobotBuy(id){const W=hhCrew(),R=ROBOTS[id];if(!R||W.robots[id])return;
+ if(R.price>(BWS.money|0)){bwNote(hhT('Not enough for that machine. A machine you cannot buy is the argument for hiring the work done.','這台機器買不起。買不起機器的時候，把工作外包出去就是答案。'));return}
+ hhLedger({en:'Bought a '+R.en,zh:'買了'+R.zh},R.price);W.robots[id]=true;bwSave();drawBwInv();
+ if(id==='weeder'){const b=weederBreakEven({wage:ROLES.hand.hour,acres:FARM_ACRES,passes:3});
+  hhCard(hhT('Bought: '+R.en,'買下：'+R.zh),hhL(b)+' '+hhL(WEEDER_NOTE),true)}}
+function hhCrewWeek(){const W=hhCrew(),F=hhFld();
+ const w=weekCost(hhCrewOf(W),W.hours);
+ let run=0;for(const id of Object.keys(W.robots))if(ROBOTS[id])run+=ROBOTS[id].hour*Math.min(W.hours,20);
+ const bill=Math.round((w.total+run)*100)/100;
+ if(bill<=0){bwNote(hhT('Nobody hired and nothing running, so there is no wage bill.','沒有雇人、也沒有機器在跑，所以沒有工資帳單。'));return}
+ if(bill>(BWS.money|0)){bwNote(hhT('Not enough to make the payroll. That is the week a farm finds out what its crew costs.','發不出薪水。農場就是在這種星期才真正知道自己的人力要多少錢。'));return}
+ hhLedger({en:'A week of wages and running costs',zh:'一週的工資與機器運轉費'},bill);
+ W.weeks++;W.paid=Math.round((W.paid+bill)*100)/100;bwSave();drawBwInv();
+ const B=BUDGETS[F.crop]||BUDGETS.soy;
+ const a=labourAgainstBudget(hhCrewOf(W),W.hours,FARM_ACRES,B.labour);
+ hhCard(hhT('The week\'s payroll','這一週的薪資'),hhL({
+  en:`$${bill.toLocaleString('en-US')} for the week: $${w.total.toLocaleString('en-US')} in wages and $${Math.round(run)} to run the machines. ${a.en}`,
+  zh:`這一週 $${bill.toLocaleString('en-US')}：工資 $${w.total.toLocaleString('en-US')}，機器運轉 $${Math.round(run)}。${a.zh}`}),true)}
+function hhAssign(){const W=hhCrew(),r=canDo(W.who,W.job);
+ const who=ROLES[W.who]||ROBOTS[W.who]||{en:'nobody',zh:'沒有人'};
+ hhCard(hhT(hhL(who)+' · '+hhL(JOBS[W.job]||{en:W.job,zh:W.job}),hhL(who)+'·'+hhL(JOBS[W.job]||{en:W.job,zh:W.job})),
+  (r.ok?hhT('Yes, that is their work. ','可以，那是他們的工作。'):'')+hhL(r)+' '+hhL(who.note),true)}
+function hhScoutHire(){const W=hhCrew();if(W.scout)return;
+ const c=scoutCost(FARM_ACRES,'grain');
+ if(c>(BWS.money|0)){bwNote(hhT('Not enough for the scouting contract.','錢不夠簽巡田約。'));return}
+ hhLedger({en:'Crop scouting service for the season',zh:'本季巡田服務'},c);W.scout=true;bwSave();drawBwInv();
+ hhCard(hhT('Scouting contract signed','簽下巡田約'),hhL({
+  en:`$${c} for the season: a $${SCOUT_SERVICE.baseFee} base fee and $${SCOUT_SERVICE.perAcre.grain} an acre on ${FARM_ACRES} acres, with the fields walked once a week. The consultant brings you counts and a recommendation; the decision is still yours, which is the part no contract buys.`,
+  zh:`本季 $${c}：基本費 $${SCOUT_SERVICE.baseFee} 加上 ${FARM_ACRES} 英畝每英畝 $${SCOUT_SERVICE.perAcre.grain}，每週走一次田。顧問會給你數字和建議；決定還是你的，而那是任何合約都買不到的部分。`}),true)}
+
+function hhCrewSection(outer,mk,T,near){const W=hhCrew(),F=hhFld();
+ const w=weekCost(hhCrewOf(W),W.hours),heads=W.hand+W.leadhand+W.tech+W.scientist,bots=Object.keys(W.robots).length;
+ hhSection(outer,mk,'crew',T('Crew: people and robots','人力與機器人'),
+  heads+T(' hired',' 人')+' · '+bots+T(' machines',' 台機器')+' · $'+Math.round(w.total)+T(' a week',' ／週'),box=>{
+  const p=(t,c='bwiTip')=>box.append(mk('p',c,t));
+  p(T('A robot counts and does not know what it is looking at. A hand sees and reports. A technician runs the test. A scientist decides which question to ask. Hire for the decision you need, not for the hours.','機器人會數，但不知道自己在看什麼。工人會看、會回報。技術員會把檢測做對。科學家決定要問哪一個問題。你要雇的是你需要的那個判斷，不是時數。'),'bwiGuide');
+  for(const id of ['hand','leadhand','tech','scientist']){const R=ROLES[id];
+   hhRow(box,mk,hhL(R)+' · $'+R.hour.toFixed(2)+T(' an hour','／小時'),(W[id]?W[id]+T(' hired',' 人在職')+' · ':'')+hhL(R.note),
+    [['−',near&&W[id]>0,()=>hhHire(id,-1)],['+',near&&W[id]<9,()=>hhHire(id,1)]])}
+  hhSelRow(box,mk,T('Hours each a week','每人每週時數'),[[10,'10'],[20,'20'],[40,'40'],[50,'50']],W.hours,v=>{W.hours=+v});
+  hhRow(box,mk,T('Pay the week','發這一週的薪水'),
+   '$'+Math.round(w.total)+T(' in wages',' 工資')+(bots?T(' plus the machines',' 加上機器'):'')+(W.weeks?' · '+W.weeks+T(' weeks paid so far',' 週已付'):''),
+   [[T('Pay it','發薪'),near&&heads+bots>0,()=>hhCrewWeek()]]);
+  // the ladder, as a thing you can try
+  hhSelRow(box,mk,T('Give the job to','把工作交給'),[...Object.keys(ROLES).map(k=>[k,hhL(ROLES[k])]),...Object.keys(ROBOTS).map(k=>[k,hhL(ROBOTS[k])])],W.who,v=>{W.who=v});
+  hhSelRow(box,mk,T('The job','工作內容'),Object.keys(JOBS).map(k=>[k,hhL(JOBS[k])]),W.job,v=>{W.job=v});
+  hhRow(box,mk,T('Can they do it?','他們做得來嗎？'),hhL(canDo(W.who,W.job)),[[T('Ask','問問看'),true,()=>hhAssign()]]);
+  // the machines
+  for(const id of Object.keys(ROBOTS)){const R=ROBOTS[id],have=W.robots[id];
+   const sub=id==='weeder'?hhL(weederBreakEven({wage:ROLES.hand.hour,acres:FARM_ACRES,passes:3})):hhL(R.note);
+   hhRow(box,mk,hhL(R)+' · $'+R.price.toLocaleString('en-US')+' · $'+R.hour+T(' an hour to run','／小時運轉'),sub,
+    [[have?T('owned','已擁有'):T('Buy','購買'),near&&!have,()=>hhRobotBuy(id)]])}
+  hhRow(box,mk,T('Crop scouting service','委託巡田服務'),
+   W.scout?T('signed for the season','本季已簽約'):'$'+SCOUT_SERVICE.baseFee+T(' base plus $',' 基本費，加上每英畝 $')+SCOUT_SERVICE.perAcre.grain+T(' an acre, walked weekly',' ，每週走一次'),
+   [[W.scout?T('signed','已簽約'):T('Sign it · $','簽約 · $')+scoutCost(FARM_ACRES,'grain'),near&&!W.scout,()=>hhScoutHire()]]);
+  if(heads)p(hhL(labourAgainstBudget(hhCrewOf(W),W.hours,FARM_ACRES,(BUDGETS[F.crop]||BUDGETS.soy).labour)),'bwiGuide');
+  hhExplain(box,mk,T('What you are really paying for','你真正付錢買的是什麼'),[
+   T('The wages here are published. The Adverse Effect Wage Rate is the minimum a farm must pay an H-2A guestworker, set from the official wage statistics for field and livestock workers, and for 2026-2027 it averages $12.31 an hour at the entry level and $16.07 at the experienced level across the states, running from $8.84 in Mississippi to $14.91 in Nebraska at the lower level. A laboratory technician\'s median is $51,160 a year, $24.60 an hour; an agricultural or food scientist\'s is $81,970, $39.41 an hour, and soil and plant scientists specifically $78,850.','這裡的工資是公開數字。Adverse Effect Wage Rate 是農場雇用 H-2A 外籍工人必須付的最低工資，依官方的田間與畜牧工人薪資統計訂定，2026-2027 年各州平均入門級每小時 $12.31、熟練級 $16.07，入門級從密西西比的 $8.84 到內布拉斯加的 $14.91。實驗室技術員年薪中位數 $51,160、時薪 $24.60；農業與食品科學家 $81,970、時薪 $39.41，其中土壤與植物科學家是 $78,850。'),
+   T('Those numbers say what an hour costs. They do not say what you are buying, and that is the thing worth learning here. The same hour from four people is four different things: a count, a count with a pair of eyes attached, a correct test, and a question worth asking. A field walked by someone who cannot name what they are seeing is still worth walking, because they will tell you the corner looked wrong and you will go and look. A test run by someone who did not choose it is still a correct test of the wrong thing.','這些數字說的是一小時要多少錢。它們沒有說你買到什麼，而那才是這裡值得學的事。同樣一小時，四種人給你的是四種東西：一個數字；一個數字加上一雙眼睛；一次正確的檢測；以及一個值得問的問題。一個叫不出自己看到什麼的人去走田，還是值得走，因為他會告訴你那個角落看起來怪怪的，而你會自己去看。一次由沒有選題的人做的檢測，仍然是一次對錯誤問題的正確檢測。'),
+   T('A robot is the far end of that: it counts every row every week and never tires, and it walks straight past the one thing nobody thought to program. The published trials of automated weeders in lettuce measured what could be measured, that the machines took out about twice the weeds of standard cultivation in the band along the seedline and cut the hand weeding that followed by about four hours an acre, and said plainly that whether this pays for the machine is still an open question. So the breakeven above is your own arithmetic on your own acres and wage, not a published result.','機器人是這條線的另一端：每一行、每一週都數，而且不會累；同時它會直接走過沒有人想到要寫進去的那一件事。萵苣田裡自動除草機的公開試驗量了量得出來的部分——機器在播種行帶狀區裡除掉的雜草大約是一般中耕機的兩倍，後續人工除草每英畝少掉約四小時——並且明說這樣划不划得來仍是未定的問題。所以上面那個損益平衡是用你自己的英畝數和工資算的，不是已發表的結論。'),
+   T('And the shape of the arithmetic is one you have already met: a hire is paid by the hour and a machine is capital, so the crossover depends on the acres and the hours, exactly as it did when you decided whether to buy the combine or hire the job done. The budget\'s labour line is the yardstick to hold your crew against, and being above it is a decision rather than a mistake: the average farm in that budget has no laboratory in it.','而這個算式的形狀你已經見過：雇人按小時付，機器是資本，所以交叉點取決於英畝數和時數，和你當初決定要買聯合收穫機還是請人代耕時完全一樣。預算表上的人工那一行是衡量你人力的尺，而高於它是一個選擇，不是錯誤：那份預算裡的平均農場，沒有一間實驗室。')]);})}
 /* -- the manual: a picture-first handbook. Six tabs of icon tiles; a tile opens one page.
    The pages live in manual.js, so this is only the drawing. Nothing in the game depends on it being read. */
 function mIcon(name,size=30,col='#ffd98a'){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');
