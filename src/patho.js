@@ -116,11 +116,62 @@ export function apothecialChance({ closed, rain, hydrated, night }) {
   return WHITE_MOLD.apoChance;
 }
 
-/* Things that stop an infection. Each is a share from 0 to 1 of infections stopped. */
-export function protection(d, { sprayed = false, covered = false, hasR = false, partial = 0 } = {}) {
+/* Sprays, sorted by how they work. Growers and the Fungicide Resistance Action Committee (FRAC) group products by
+   their mode of action (the one process in the pathogen they stop) and give each group a code. What the game needs from
+   that: a product only works on the pathogens that have its target, some only protect a leaf before infection, and the
+   single-site groups lose ground when one is sprayed over and over, because the few resistant pathogens survive and
+   multiply.
+
+   eff: share of new infections stopped on a fresh, sensitive population. These are game settings, not label rates: they
+     keep the order a plant pathologist would expect (a phenylamide is the best against late blight; a demethylation
+     inhibitor does nothing to a water mold, which makes no ergosterol for it to block; copper is a weak protectant and
+     barely touches a bacterium already inside a carrot root).
+   risk: how fast resistance builds with repeated use of the same group. half is the number of sprays of that group on
+     that pathogen after which half its effect is gone. Guesses, set so that the high-risk group fails within a season
+     or two of spraying nothing else and the multi-site groups never do. Late blight's resistance to the phenylamides
+     (metalaxyl, mefenoxam) is the textbook case; multi-site products have no known resistance in these pathogens. */
+export const SPRAYS = {
+  multisite: {
+    en: 'Multi-site protectant (FRAC M, e.g. chlorothalonil or mancozeb)', zh: '多作用點保護劑（FRAC M 類，例如四氯異苯腈或錳乃浦）',
+    frac: 'M', systemic: false, half: Infinity,
+    eff: { wm: 0.3, rust: 0.6, blight: 0.75, rot: 0, ctv: 0 },
+    note: { en: 'Stays on the leaf surface and stops spores from germinating there, so it must go on before infection and washes off in rain. It hits many processes at once, so pathogens have not become resistant to it.', zh: '留在葉面上，讓孢子在那裡無法發芽，所以要在感染前噴，下雨會沖掉。它同時打擊很多生理作用，病原到現在還沒產生抗藥性。' },
+  },
+  dmi: {
+    en: 'Demethylation inhibitor (FRAC 3, e.g. tebuconazole)', zh: '去甲基化抑制劑（FRAC 3，例如得克利）',
+    frac: '3', systemic: true, half: 14,
+    eff: { wm: 0.5, rust: 0.85, blight: 0, rot: 0, ctv: 0 },
+    note: { en: 'Moves into the leaf and blocks the making of ergosterol, a sterol in true fungal membranes. Water molds such as Phytophthora make no ergosterol, so it does nothing to late blight.', zh: '會進入葉片，阻斷麥角固醇的合成，這是真菌細胞膜裡的固醇。疫病菌這類水黴不會合成麥角固醇，所以對晚疫病沒有效。' },
+  },
+  phenylamide: {
+    en: 'Phenylamide (FRAC 4, e.g. mefenoxam)', zh: '苯醯胺類（FRAC 4，例如右滅達樂）',
+    frac: '4', systemic: true, half: 4,
+    eff: { wm: 0, rust: 0, blight: 0.9, rot: 0, ctv: 0 },
+    note: { en: 'Made for water molds: it stops their RNA synthesis and moves through the plant. It works on a single site, and late blight populations resistant to it spread in the 1980s, so it is sold mixed with a multi-site partner and used only a few times a season.', zh: '專門對付水黴：阻斷它們的 RNA 合成，能在植株體內移動。它只打一個作用點，1980 年代對它有抗藥性的晚疫病菌族群就擴散開了，所以市售都和多作用點藥劑混合，一季只用幾次。' },
+  },
+  copper: {
+    en: 'Copper (FRAC M01)', zh: '銅劑（FRAC M01）',
+    frac: 'M01', systemic: false, half: 40,
+    eff: { wm: 0.1, rust: 0.3, blight: 0.5, rot: 0.1, ctv: 0 },
+    note: { en: 'The one spray that touches bacteria, but only on the plant surface: it does little to a soft rot already inside a root. A weaker protectant than the modern fungicides, allowed in organic farming, and bacteria can become tolerant to it.', zh: '唯一碰得到細菌的噴劑，但只在植物表面：對已經在根裡的軟腐病幾乎沒用。保護效果比現代殺菌劑弱，有機農業可以用，細菌也會對它產生耐受性。' },
+  },
+};
+
+/* What one spray still stops, after the pathogen has met that group uses times. */
+export function sprayEfficacy(id, d, uses = 0) {
+  const S = SPRAYS[id]; if (!S) return 0;
+  const e = S.eff[d] || 0;
+  return S.half === Infinity ? e : e * S.half / (S.half + Math.max(0, uses));
+}
+
+/* Things that stop an infection. Each is a share from 0 to 1 of infections stopped.
+   sprayed is the old all-purpose spray (each disease's fungicide value); spray names a group in SPRAYS, and uses is how
+   many times this pathogen has met that group. */
+export function protection(d, { sprayed = false, spray = null, uses = 0, covered = false, hasR = false, partial = 0 } = {}) {
   const D = DISEASES[d];
   let keep = 1;
-  if (sprayed && D.fungicide) keep *= 1 - D.fungicide;
+  if (spray) keep *= 1 - sprayEfficacy(spray, d, uses);
+  else if (sprayed && D.fungicide) keep *= 1 - D.fungicide;
   if (covered && D.cover) keep *= 1 - D.cover;
   if (hasR && D.rGene) keep *= 1 - D.rGene.keeps;
   keep *= 1 - Math.min(0.75, partial);
@@ -145,6 +196,7 @@ export const LAB_TESTS = {
   plate: { en: 'Grow on an agar plate', zh: '用培養皿培養', needs: [['pda', 1]] },
   ooze: { en: 'Bacterial ooze test', zh: '細菌溢出測試', needs: [] },
   strip: { en: 'Virus test strip (antibody test)', zh: '病毒試紙（抗體檢測）', needs: [['strip', 1]] },
+  slice: { en: 'Potato slice test', zh: '馬鈴薯切片測試', needs: [['potato', 1]] },
 };
 export function labResult(d, test) {
   const D = DISEASES[d], g = D.group;
@@ -159,17 +211,24 @@ export function labResult(d, test) {
   if (test === 'plate') {
     if (d === 'wm') return R('A fast white fluffy fungus covers the plate in two days, then makes black sclerotia at the edge.', '白色蓬鬆的真菌兩天就長滿培養皿，然後在邊緣長出黑色菌核。', true);
     if (d === 'blight') return R('Almost nothing grows on plain potato agar. This water mold needs rye agar: it grows there slowly.', '在普通馬鈴薯瓊脂上幾乎不長。這種水黴要用黑麥瓊脂，在那裡長得很慢。', true);
-    if (d === 'rot') return R('Creamy, shiny bacterial colonies, and the agar around them goes soft.', '奶油色、有光澤的細菌菌落，周圍的瓊脂變軟了。', true);
+    // Agar is a seaweed sugar, not pectin, so a pectin-digesting bacterium cannot soften it. Clinics streak soft rot
+    // samples on crystal violet pectate (CVP) medium, which is set with pectate: the colonies dig cup-shaped pits in it.
+    if (d === 'rot') return R('On the potato agar: creamy, shiny bacterial colonies, and nothing else to tell. Streaked on crystal violet pectate medium (set with pectate, the stuff plant cell walls are glued with), the colonies sink into cup-shaped pits as they digest it: a pectin-digesting soft rot bacterium.', '在馬鈴薯瓊脂上：奶油色、有光澤的細菌菌落，看不出更多。改劃在結晶紫果膠酸鹽培養基（用果膠酸鹽凝固，就是黏住植物細胞壁的成分）上，菌落一邊分解一邊陷成杯狀凹洞：這是會分解果膠的軟腐細菌。', true);
     if (d === 'rust') return R('Nothing grows. Rust fungi can only live on a living host plant.', '什麼都沒長。鏽菌只能活在活的寄主植物上。', false);
     return R('Nothing grows. A virus can only multiply inside living cells.', '什麼都沒長。病毒只能在活細胞裡繁殖。', false);
   }
   if (test === 'ooze') {
-    if (g === 'bacterium') return R('Milky streams pour out of the cut tissue into the water: bacteria. Soft rot confirmed.', '切開的組織流出乳白色的細流到水裡：細菌。確定是軟腐病。', true);
+    if (g === 'bacterium') return R('Milky streams pour out of the cut tissue into the water: bacteria. This shows a bacterial disease; the potato slice test or a pectate plate shows it is a soft rot.', '切開的組織流出乳白色的細流到水裡：細菌。這表示是細菌性病害；馬鈴薯切片測試或果膠酸鹽培養基能看出是軟腐。', true);
     return R('No streaming. It is not a bacterial disease.', '沒有細流。這不是細菌性病害。', false);
   }
   if (test === 'strip') {
     if (g === 'virus') return R('A second line appears on the strip: antibodies caught beet curly top virus.', '試紙出現第二條線：抗體抓到了甜菜捲頂病毒。', true);
     return R('Only the control line. No virus found.', '只有對照線。沒有找到病毒。', false);
+  }
+  if (test === 'slice') {
+    // A drop of macerated tissue on a fresh, surface-sterilised potato slice, kept moist and warm for a day or two.
+    if (d === 'rot') return R('After a day in a warm, moist box the potato slice under the drop has gone soft, creamy and rotten: the bacteria digest the pectin that holds plant cells together. A pectolytic soft rot bacterium.', '在溫暖潮濕的盒子裡放一天，滴到的馬鈴薯切片變軟、變成奶油狀腐爛：細菌分解了黏住植物細胞的果膠。這是會分解果膠的軟腐細菌。', true);
+    return R('The slice stays firm. Whatever this is, it does not rot potato tissue in a day.', '切片還是硬的。不管這是什麼，它不會在一天內讓馬鈴薯組織腐爛。', false);
   }
   return R('', '', false);
 }
