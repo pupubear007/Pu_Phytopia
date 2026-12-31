@@ -113,6 +113,9 @@ Plant clinic tab.
   with node_modules/three>` runs five minutes of ordinary game time instead.
 - `tools/fieldtrial_test.mjs`: runs hundreds of field trials of every crop and stage and checks that the check's yield,
   the coefficient of variation and the least significant difference land in realistic ranges (`node tools/fieldtrial_test.mjs`).
+- `tools/perf_test.mjs`: runs the game in headless Chrome and times the work in every frame in four scenes, one of
+  them a field of 9,216 plants (the stress test). `tools/mesh_test.mjs`: checks that redrawing only a chunk's crops
+  gives the same faces as meshing the whole chunk. `docs/performance.md` has the numbers and how to run both.
 - `tools/REMOVED.md`: what was taken out of Hedge Wizards.
 
 The numbers in `src/patho.js`, `src/breed.js`, `src/screening.js` and `src/fieldtrial.js` are game settings chosen for pace
