@@ -3551,7 +3551,13 @@ function colTop(x,z){const cx=Math.floor(x/VX.CS),cz=Math.floor(z/VX.CS),c=chunk
 const SKY1=[[1,0],[-1,0],[0,1],[0,-1]],SKY2=[[2,0],[-2,0],[0,2],[0,-2],[1,1],[1,-1],[-1,1],[-1,-1]];
 function bwSky(x,y,z){if(colTop(x,z)<=y)return 1;for(const [dx,dz] of SKY1)if(colTop(x+dx,z+dz)<=y)return .7;for(const [dx,dz] of SKY2)if(colTop(x+dx,z+dz)<=y)return .4;return 0}
 // lamps and cages: each chunk keeps a list, found when it is made and kept up to date as you build
-function bwScan(c){c.lamps=[];c.cages=[];c.circ=[];c.crops=[];c.hhs=[];const CS=VX.CS,top=Math.min(VX.Y0+VX.H,c.maxY+2);for(let y=VX.Y0;y<top;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const b=c.data[vidx(lx,y,lz)];
+// Which blocks the scan cares about: worked out for all 256 block ids at the start of each scan (the lists of lamps,
+// crops and so on can still be growing while the file loads), so the walk over a chunk's 30,000 or so blocks can pass
+// over stone, soil, air and water at a single look.
+const SCANK=new Uint8Array(256);
+function bwScan(c){c.lamps=[];c.cages=[];c.circ=[];c.crops=[];c.hhs=[];const CS=VX.CS,top=Math.min(VX.Y0+VX.H,c.maxY+2),data=c.data;
+ for(let b=0;b<256;b++)SCANK[b]=(b===BK.LAMP||LAMPX[b]||b===BK.GLOWCAP||b===BK.GLOWSTONE||b===BK.TORCH||b===BK.MAGMA||b===BK.LAVA||b===BK.CAGE||CIRC[b]||CROPS[b]||hhIsSoil(b))?1:0;
+ for(let y=VX.Y0;y<top;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const b=data[vidx(lx,y,lz)];if(SCANK[b]===0)continue;
  if(b===BK.LAMP||LAMPX[b]||b===BK.GLOWCAP||b===BK.GLOWSTONE||b===BK.TORCH||((b===BK.MAGMA||b===BK.LAVA)&&y+1<VX.Y0+VX.H&&c.data[vidx(lx,y+1,lz)]===BK.AIR))c.lamps.push([c.cx*CS+lx,y,c.cz*CS+lz]);else if(b===BK.CAGE)c.cages.push([c.cx*CS+lx,y,c.cz*CS+lz]);else if(CIRC[b])c.circ.push([c.cx*CS+lx,y,c.cz*CS+lz,b]);else if(CROPS[b])c.crops.push([c.cx*CS+lx,y,c.cz*CS+lz,b]);else if(hhIsSoil(b))c.hhs.push([c.cx*CS+lx,y,c.cz*CS+lz,b])}}
 function bwScanAt(c,x,y,z,b,cropOnly){const same=p=>p[0]===x&&p[1]===y&&p[2]===z;const hadL=c.lamps&&c.lamps.some(same);if(c.lamps){c.lamps=c.lamps.filter(p=>!same(p));if(b===BK.LAMP||LAMPX[b]||b===BK.GLOWCAP||b===BK.GLOWSTONE||b===BK.TORCH||b===BK.MAGMA||b===BK.LAVA)c.lamps.push([x,y,z])}
  if(c.cages){c.cages=c.cages.filter(p=>!same(p));if(b===BK.CAGE)c.cages.push([x,y,z])}
