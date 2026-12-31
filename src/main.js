@@ -3113,15 +3113,28 @@ function genChunk(cx,cz){const CS=VX.CS,data=new Uint8Array(CS*CS*VX.H),x0=cx*CS
  const c={cx,cz,data,dirty:true,maxY:my,hm:null};bwScan(c);return c}
 const BWE=new Map();   // chunk key -> Map(block index -> block): every block you dug or placed
 const ckey=(cx,cz)=>cx+','+cz;
-function chunkAt(cx,cz,make){let c=VX.chunks.get(ckey(cx,cz));if(!c&&make){c=genChunk(cx,cz);VX.chunks.set(ckey(cx,cz),c)}return c}
+// The chunk asked for last is remembered: blocks are nearly always read in runs from the same chunk (your body against
+// the ground, a plant looking for water, light for a crop), and finding a chunk by its text key each time was most of
+// the cost of reading a block. Anything that adds, replaces or drops a chunk forgets the remembered one.
+const VXC={cx:0,cz:0,c:null};
+{const M=VX.chunks,set=M.set,del=M.delete,clr=M.clear;M.set=function(k,v){VXC.c=null;return set.call(this,k,v)};M.delete=function(k){VXC.c=null;return del.call(this,k)};M.clear=function(){VXC.c=null;return clr.call(this)}}
+function chunkAt(cx,cz,make){if(VXC.c!==null&&VXC.cx===cx&&VXC.cz===cz)return VXC.c;let c=VX.chunks.get(ckey(cx,cz));if(!c&&make){c=genChunk(cx,cz);VX.chunks.set(ckey(cx,cz),c)}if(c){VXC.cx=cx;VXC.cz=cz;VXC.c=c}return c}
 function vget(x,y,z){if(y<VX.Y0||y>=VX.Y0+VX.H)return BK.AIR;const cx=Math.floor(x/VX.CS),cz=Math.floor(z/VX.CS),c=chunkAt(cx,cz,false);if(!c)return -1;return c.data[vidx(x-cx*VX.CS,y,z-cz*VX.CS)]}
 function vset(x,y,z,b){if(y<=VX.Y0||y>=VX.Y0+VX.H)return false;const cx=Math.floor(x/VX.CS),cz=Math.floor(z/VX.CS),c=chunkAt(cx,cz,true);const lx=x-cx*VX.CS,lz=z-cz*VX.CS;
- const i=vidx(lx,y,lz),k=ckey(cx,cz),old=c.data[i];c.data[i]=b;c.dirty=true;if(b&&y+1>c.maxY)c.maxY=y+1;let m=BWE.get(k);if(!m)BWE.set(k,m=new Map());const was=m.has(i)?m.get(i):-1;m.set(i,b);c.hm=null;bwScanAt(c,x,y,z,b);
+ const i=vidx(lx,y,lz),k=ckey(cx,cz),old=c.data[i];c.data[i]=b;
+ // a crop turning into another crop (growing a stage, falling sick) changes nothing but its own four faces: the land,
+ // the light and the neighbours' faces stay as they are, so only this chunk's crops are drawn again (bwMeshCrops)
+ const co=old!==b&&c.mT!=null&&cropFace(old)&&cropFace(b);if(co)c.cropDirty=true;else c.dirty=true;
+ if(b&&y+1>c.maxY)c.maxY=y+1;let m=BWE.get(k);if(!m)BWE.set(k,m=new Map());const was=m.has(i)?m.get(i):-1;m.set(i,b);if(!co)c.hm=null;bwScanAt(c,x,y,z,b,co);
  if(old!==b){const pk=pkey(x,y,z);if(SHAPED[b])BWC.meta.set(pk,{d:BWC.nextDir|0,...(BWC.nextDown?{down:1}:{})});else if(SHAPED[old])BWC.meta.delete(pk);if(SHAPED[old])bwShapeRemoved(x,y,z,old)}
  if(b===BK.AIR||b===BK.WATER)bwFallCheck(x,y+1,z);else if(b===BK.SAND||b===BK.GRAVEL)bwFallCheck(x,y,z);
  // faces on the chunk edge belong to the neighbour too
+ if(co)return true;
  if(lx===0)dirtyC(cx-1,cz);if(lx===VX.CS-1)dirtyC(cx+1,cz);if(lz===0)dirtyC(cx,cz-1);if(lz===VX.CS-1)dirtyC(cx,cz+1);return true}
 function dirtyC(cx,cz){const c=chunkAt(cx,cz,false);if(c)c.dirty=true}
+// a farm crop drawn as four upright faces that nothing else depends on: you can see and walk through it, it gives no
+// light, and it is not a shaped block or a circuit part. Only these go in a chunk's separate crop mesh.
+function cropFace(b){return !!CROPS[b]&&SEE[b]===1&&SOLID[b]===0&&!SHAPED[b]&&!CIRC[b]&&!LAMPX[b]&&b!==BK.LAMP&&b!==BK.WAYLIT&&b!==BK.WATER}
 const isSolid=(x,y,z)=>{const b=vget(x,y,z);return b<0?y<surfAt(x,z):SOLID[b]===1&&!(b===BK.RDOOR&&bwDoorOpen(x,y,z))};   // an open rune door lets you through
 // -- meshing: only the faces that touch something you can see through
 const FACES=[[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],.8,1],[[-1,0,0],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]],.8,1],[[0,1,0],[[0,1,1],[1,1,1],[1,1,0],[0,1,0]],1,0],
@@ -3540,11 +3553,12 @@ function bwSky(x,y,z){if(colTop(x,z)<=y)return 1;for(const [dx,dz] of SKY1)if(co
 // lamps and cages: each chunk keeps a list, found when it is made and kept up to date as you build
 function bwScan(c){c.lamps=[];c.cages=[];c.circ=[];c.crops=[];c.hhs=[];const CS=VX.CS,top=Math.min(VX.Y0+VX.H,c.maxY+2);for(let y=VX.Y0;y<top;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const b=c.data[vidx(lx,y,lz)];
  if(b===BK.LAMP||LAMPX[b]||b===BK.GLOWCAP||b===BK.GLOWSTONE||b===BK.TORCH||((b===BK.MAGMA||b===BK.LAVA)&&y+1<VX.Y0+VX.H&&c.data[vidx(lx,y+1,lz)]===BK.AIR))c.lamps.push([c.cx*CS+lx,y,c.cz*CS+lz]);else if(b===BK.CAGE)c.cages.push([c.cx*CS+lx,y,c.cz*CS+lz]);else if(CIRC[b])c.circ.push([c.cx*CS+lx,y,c.cz*CS+lz,b]);else if(CROPS[b])c.crops.push([c.cx*CS+lx,y,c.cz*CS+lz,b]);else if(hhIsSoil(b))c.hhs.push([c.cx*CS+lx,y,c.cz*CS+lz,b])}}
-function bwScanAt(c,x,y,z,b){const same=p=>p[0]===x&&p[1]===y&&p[2]===z;const hadL=c.lamps&&c.lamps.some(same);if(c.lamps){c.lamps=c.lamps.filter(p=>!same(p));if(b===BK.LAMP||LAMPX[b]||b===BK.GLOWCAP||b===BK.GLOWSTONE||b===BK.TORCH||b===BK.MAGMA||b===BK.LAVA)c.lamps.push([x,y,z])}
+function bwScanAt(c,x,y,z,b,cropOnly){const same=p=>p[0]===x&&p[1]===y&&p[2]===z;const hadL=c.lamps&&c.lamps.some(same);if(c.lamps){c.lamps=c.lamps.filter(p=>!same(p));if(b===BK.LAMP||LAMPX[b]||b===BK.GLOWCAP||b===BK.GLOWSTONE||b===BK.TORCH||b===BK.MAGMA||b===BK.LAVA)c.lamps.push([x,y,z])}
  if(c.cages){c.cages=c.cages.filter(p=>!same(p));if(b===BK.CAGE)c.cages.push([x,y,z])}
  if(c.crops){c.crops=c.crops.filter(p=>!same(p));if(CROPS[b])c.crops.push([x,y,z,b])}
  if(c.hhs){c.hhs=c.hhs.filter(p=>!same(p));if(hhIsSoil(b))c.hhs.push([x,y,z,b])}
  if(c.circ){const was=c.circ.some(same);c.circ=c.circ.filter(p=>!same(p));if(CIRC[b])c.circ.push([x,y,z,b]);if(was||CIRC[b])circChanged(x,y,z,b)}
+ if(cropOnly)return;   // a crop changing stage is neither a roof nor a lamp
  // a roof or a lamp changes the light of the chunks round it
  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const n=VX.chunks.get(ckey(c.cx+i,c.cz+j));if(n&&(hadL||b===BK.LAMP||(Math.abs(x-(c.cx+i)*VX.CS-7.5)<10&&Math.abs(z-(c.cz+j)*VX.CS-7.5)<10)))n.dirty=true}}
 function bwLampsNear(cx,cz){const out=[];for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const c=VX.chunks.get(ckey(cx+i,cz+j));if(c&&c.lamps)out.push(...c.lamps)}return out}
@@ -3912,7 +3926,11 @@ const BWF={t:0};
 function bwFarmTick(dt){BWF.t-=dt;if(BWF.t>0)return;BWF.t=1;const P=player.pos,cx0=Math.floor(P.x/VX.CS),cz0=Math.floor(P.z/VX.CS);
  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){const ch=VX.chunks.get(ckey(cx0+i,cz0+j));if(!ch||!ch.crops)continue;
   for(const p of [...ch.crops]){const [x,y,z,b]=p,c=CROPS[b];if(!c||c[1]>=3)continue;if(!hhFarm(vget(x,y-1,z)))continue;
-   const lit=Math.max(Math.round(15*bwSky(x,y,z)),bwLampLevel(x,y,z));if(lit<9)continue;if(Math.random()<(bwHydrated(x,y-1,z)?1/25:1/50))bwGrow(x,y,z,1)}}}
+   const lit=Math.max(Math.round(15*bwSky(x,y,z)),bwLampLevel(x,y,z));if(lit<9)continue;
+   // the roll comes first: under 1/50 the plant grows either way, from 1/25 up it never does, and only in between
+   // does water within 4 blocks decide. The same plants grow as before; the search for water (162 blocks) now runs
+   // for about 1 plant in 50 instead of every plant every second.
+   const roll=Math.random();if(roll<1/50||(roll<1/25&&bwHydrated(x,y-1,z)))bwGrow(x,y,z,1)}}}
 // -- using what you hold: sowing, bone meal, filling bottles, eating and drinking, throwing
 function bwWaterAhead(){const o=camera.position,d=new V3();camera.getWorldDirection(d);const reach=o.distanceTo(player.pos)+5;
  for(let t=0;t<reach;t+=.25){const q=o.clone().addScaledVector(d,t),b=vget(Math.floor(q.x),Math.floor(q.y),Math.floor(q.z));if(b===BK.WATER)return true;if(b>0&&SOLID[b])return false}return false}
@@ -4456,11 +4474,44 @@ function FA(n){return {a:new Float32Array(n),n:0}}
 function FAneed(f,k){if(f.n+k>f.a.length){const b=new Float32Array(Math.max(f.a.length*2,f.n+k));b.set(f.a);f.a=b}}
 function IA(n){return {a:new Uint32Array(n),n:0}}
 function IAneed(f,k){if(f.n+k>f.a.length){const b=new Uint32Array(Math.max(f.a.length*2,f.n+k));b.set(f.a);f.a=b}}
-const MBUF=[0,1].map(()=>({P:FA(1<<15),N:FA(1<<15),U:FA(1<<14),C:FA(1<<15),B:FA(1<<13),S:FA(1<<13),I:IA(1<<14)}));
+const MBUF=[0,1,2].map(()=>({P:FA(1<<15),N:FA(1<<15),U:FA(1<<14),C:FA(1<<15),B:FA(1<<13),S:FA(1<<13),I:IA(1<<14)}));   // land, water, farm crops
 // per face direction: the corner order, its two side axes, and each corner's tile coordinate
 const FMETA=FACES.map(([n,vs,sh,ti])=>{const t1=n[0]?[0,1,0]:[1,0,0],t2=n[2]?[0,1,0]:[0,0,1];
  const uv=vs.map((v,k)=>{const q=[[0,0],[0,1],[1,1],[1,0]][k];return n[1]===0?[k===0||k===1?0:1,k===1||k===2?1:0]:q});
  const d=vs.map(v=>[(t1[0]?v[0]:t1[1]?v[1]:v[2])?1:-1,(t2[0]?v[0]:t2[1]?v[1]:v[2])?1:-1]);return {n,vs,sh,ti,t1,t2,uv,d}});
+// -- one farm crop: four upright faces set in from the block's sides (what the general loop below drew for a crop,
+//    kept in one place so the full mesher and the crop-only pass cannot drift apart)
+function meshCrop(B,b,lx,y,lz,wx0,wz0,skyAt,lampAt){const D=BDEF[b],sw=SWAY[b],glow=BIO_GLOW[b];
+ let tr=1+(hsh(wx0*7+y,wz0*3-y,611)-.5)*.1*STYLE.jit,tg=tr,tb=tr;
+ if(TINT_GREEN[b]===1){const w=vnJ(wx0*.025,wz0*.025,612)-.5,d=vnJ(wx0*.11,wz0*.11,613)-.5;tr+=w*.22+d*.06;tg+=w*.08+d*.04;tb-=w*.22}
+ for(let fi=0;fi<6;fi++){const F=FMETA[fi],n=F.n;if(n[1]!==0)continue;const ax=lx+n[0],az=lz+n[2];
+  const base=B.P.n/3;FAneed(B.P,12);FAneed(B.N,12);FAneed(B.U,8);FAneed(B.C,12);FAneed(B.B,4);FAneed(B.S,4);IAneed(B.I,6);
+  const tile=D[2+F.ti],lam=glow?glow:lampAt?lampAt(ax,y,az):0,L=F.sh*(.07+.93*skyAt(ax,y,az))*AO_K[3];
+  const ix=n[0]?(n[0]>0?-.28:.28):0,iz=n[2]?(n[2]>0?-.28:.28):0;
+  for(let k=0;k<4;k++){const v=F.vs[k];
+   let o=B.P.n;B.P.a[o]=wx0+v[0]+ix;B.P.a[o+1]=y+v[1];B.P.a[o+2]=wz0+v[2]+iz;B.P.n+=3;
+   o=B.N.n;B.N.a[o]=n[0];B.N.a[o+1]=n[1];B.N.a[o+2]=n[2];B.N.n+=3;
+   const uw=tileUV(tile,F.uv[k][0],F.uv[k][1]);o=B.U.n;B.U.a[o]=uw[0];B.U.a[o+1]=uw[1];B.U.n+=2;
+   o=B.C.n;B.C.a[o]=L*tr;B.C.a[o+1]=L*tg;B.C.a[o+2]=L*tb;B.C.n+=3;B.B.a[B.B.n++]=lam;B.S.a[B.S.n++]=sw===2?(v[1]===1?2:0):sw}
+  const I=B.I.a,o=B.I.n;I[o]=base;I[o+1]=base+1;I[o+2]=base+2;I[o+3]=base;I[o+4]=base+2;I[o+5]=base+3;B.I.n+=6}}
+// a mesh from one set of buffers (null when it is empty)
+function bwMk(B,mat){if(!B.I.n)return null;const g=new THREE.BufferGeometry(),sl=(f,k)=>new THREE.BufferAttribute(f.a.slice(0,f.n),k);
+ g.setAttribute('position',sl(B.P,3));g.setAttribute('normal',sl(B.N,3));g.setAttribute('uv',sl(B.U,2));g.setAttribute('color',sl(B.C,3));g.setAttribute('blight',sl(B.B,1));g.setAttribute('sway',sl(B.S,1));
+ g.setIndex(new THREE.BufferAttribute(B.I.a.slice(0,B.I.n),1));g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=mat===VXMAT&&!!VX.castSh;return m}
+// -- only the crops of a chunk, drawn again after one of them changed stage. It uses the sky and lamp light the last
+//    full meshing worked out (c.mT, c.mL), which a crop changing stage cannot alter, and walks the crops in the same
+//    order as the full mesher, so the result is the same mesh a full meshing would give. About 256 crops at most,
+//    against the 25,000 or so blocks a full meshing looks at.
+function bwMeshCrops(c){const ms=VX.meshes.get(ckey(c.cx,c.cz));if(!ms||!c.mT||c.dirty){c.dirty=true;c.cropDirty=false;return}
+ const CS=VX.CS,Y0=VX.Y0,x0=c.cx*CS,z0=c.cz*CS,PD=MSH.PD,W=CS+2*PD,LP=MSH.LP,LW=CS+2*LP,tops=c.mT,ML=c.mL,B=MBUF[2];
+ const skyAt=(x,y,z)=>{const T=(dx,dz)=>tops[(z+dz+PD)*W+x+dx+PD]<=y;if(T(0,0))return 1;if(T(1,0)||T(-1,0)||T(0,1)||T(0,-1))return .7;
+  if(T(2,0)||T(-2,0)||T(0,2)||T(0,-2)||T(1,1)||T(1,-1)||T(-1,1)||T(-1,-1))return .4;return 0};
+ const lampAt=ML?(x,y,z)=>y<Y0||y>=ML.yMax?0:ML.LG[((y-Y0)*LW+(z+LP))*LW+(x+LP)]/10:null;
+ B.P.n=B.N.n=B.U.n=B.C.n=B.B.n=B.S.n=B.I.n=0;
+ const cells=[];for(const p of c.crops){const lx=p[0]-x0,lz=p[2]-z0,y=p[1];if(y>=c.mTopY)continue;const b=c.data[((y-Y0)*CS+lz)*CS+lx];if(cropFace(b))cells.push(((y-Y0)*CS+lz)*CS+lx)}
+ cells.sort((a,b)=>a-b);
+ for(const i of cells){const lx=i%CS,lz=(i/CS|0)%CS,y=(i/(CS*CS)|0)+Y0;meshCrop(B,c.data[i],lx,y,lz,x0+lx,z0+lz,skyAt,lampAt)}
+ if(ms[2]){scene.remove(ms[2]);ms[2].geometry.dispose()}ms[2]=bwMk(B,VXMAT);if(ms[2])scene.add(ms[2]);c.cropDirty=false}
 function bwMeshFast(c){bwSwayInit();const CS=VX.CS,H=VX.H,Y0=VX.Y0,x0=c.cx*CS,z0=c.cz*CS;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])chunkAt(c.cx+dx,c.cz+dz,true);
  const yTop=Math.min(Y0+H,c.maxY||Y0+H),yMax=Math.min(Y0+H,yTop+1);
  // the 3 × 3 chunks round this one (missing ones read as open air)
@@ -4484,6 +4535,8 @@ function bwMeshFast(c){bwSwayInit();const CS=VX.CS,H=VX.H,Y0=VX.Y0,x0=c.cx*CS,z0
    for(const [dx,dy,dz,st] of [[1,0,0,S1],[-1,0,0,-S1],[0,0,1,SZ],[0,0,-1,-SZ],[0,1,0,SY],[0,-1,0,-SY]]){const nx=x+dx,ny=y+dy,nz=z+dz;if(nx<-LP||nx>=CS+LP||nz<-LP||nz>=CS+LP||ny<Y0||ny>=yMax)continue;const j=i+st;if(LG[j]>=l-1)continue;
     const b=raw(nx,ny,nz);if(b&&!SEE[b]&&b!==BK.WATER)continue;LG[j]=l-1;q[qt++]=j}}
   var lampAt=(x,y,z)=>y<Y0||y>=yMax?0:LG[li(x,y,z)]/10}
+ // kept for bwMeshCrops: the column tops always (800 bytes), the lamp light only where there are crops to light
+ c.mT=tops;c.mTopY=yTop;c.mL=LG&&c.crops&&c.crops.length?{LG,yMax}:null;
  const solidAO=b=>b>0&&!SEE[b]&&SOLID[b]===1;
  // colour variation, worked out once per column for grass and leaves
  const gW=new Float32Array(CS*CS).fill(NaN),gD=new Float32Array(CS*CS);
@@ -4493,6 +4546,7 @@ function bwMeshFast(c){bwSwayInit();const CS=VX.CS,H=VX.H,Y0=VX.Y0,x0=c.cx*CS,z0
   const wx0=x0+lx,wz0=z0+lz;let tj=-1,green=TINT_GREEN[b]===1;
   if(SHAPED[b]){const sky=skyAt(lx,y,lz),lam=BIO_GLOW[b]||(LG?lampAt(lx,y,lz):0),lit6=FMETA.map(F=>F.sh*(.07+.93*sky)),tint=1+(hsh(wx0*7+y,wz0*3-y,611)-.5)*.1*STYLE.jit;
    meshShape(MBUF[0],b,lx,y,lz,wx0,wz0,shapeBoxes(b,wx0,y,wz0,false,(X,Y,Z)=>get(X-x0,Y,Z-z0)),get,lit6,lam,tint);continue}
+  if(cropFace(b)){meshCrop(MBUF[2],b,lx,y,lz,wx0,wz0,skyAt,LG?lampAt:null);continue}   // farm crops: their own mesh (see bwMeshCrops)
   for(let fi=0;fi<6;fi++){const F=FMETA[fi],n=F.n,ax=lx+n[0],ay=y+n[1],az=lz+n[2];const nbb=get(ax,ay,az);
    if(crop){if(n[1]!==0)continue}else if(water){if(nbb!==BK.AIR)continue}else{if(!SEE[nbb]||nbb===b)continue}
    const B=MBUF[water?1:0],base=B.P.n/3;FAneed(B.P,12);FAneed(B.N,12);FAneed(B.U,8);FAneed(B.C,12);FAneed(B.B,4);FAneed(B.S,4);IAneed(B.I,6);
@@ -4510,11 +4564,8 @@ function bwMeshFast(c){bwSwayInit();const CS=VX.CS,H=VX.H,Y0=VX.Y0,x0=c.cx*CS,z0
      a=s1&&s2?0:3-(s1+s2+cc)}ao[k]=a;
     const L=lit*AO_K[a];o=B.C.n;B.C.a[o]=L*tr;B.C.a[o+1]=L*tg;B.C.a[o+2]=L*tb;B.C.n+=3;B.B.a[B.B.n++]=lam;B.S.a[B.S.n++]=sw===2?(v[1]===1?2:0):sw}
    const I=B.I.a;let o=B.I.n;if(ao[0]+ao[2]<ao[1]+ao[3]){I[o]=base+1;I[o+1]=base+2;I[o+2]=base+3;I[o+3]=base+1;I[o+4]=base+3;I[o+5]=base}else{I[o]=base;I[o+1]=base+1;I[o+2]=base+2;I[o+3]=base;I[o+4]=base+2;I[o+5]=base+3}B.I.n+=6}}
- const mk=(B,mat)=>{if(!B.I.n)return null;const g=new THREE.BufferGeometry(),sl=(f,k)=>new THREE.BufferAttribute(f.a.slice(0,f.n),k);
-  g.setAttribute('position',sl(B.P,3));g.setAttribute('normal',sl(B.N,3));g.setAttribute('uv',sl(B.U,2));g.setAttribute('color',sl(B.C,3));g.setAttribute('blight',sl(B.B,1));g.setAttribute('sway',sl(B.S,1));
-  g.setIndex(new THREE.BufferAttribute(B.I.a.slice(0,B.I.n),1));g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=mat===VXMAT&&!!VX.castSh;return m};
  const old=VX.meshes.get(ckey(c.cx,c.cz));if(old){for(const m of old)if(m){scene.remove(m);m.geometry.dispose()}}
- const ms=[mk(MBUF[0],VXMAT),mk(MBUF[1],VXWATER)];for(const m of ms)if(m)scene.add(m);VX.meshes.set(ckey(c.cx,c.cz),ms);c.dirty=false}
+ const ms=[bwMk(MBUF[0],VXMAT),bwMk(MBUF[1],VXWATER),bwMk(MBUF[2],VXMAT)];for(const m of ms)if(m)scene.add(m);VX.meshes.set(ckey(c.cx,c.cz),ms);c.dirty=false;c.cropDirty=false}
 // -- a coarse 3D noise grid for one chunk: sampled every `st` blocks, blended in between
 function noiseGrid(x0,z0,yLo,yHi,st,fields){const CS=VX.CS,nx=CS/st+1,ny=Math.ceil((yHi-yLo)/st)+2,nf=fields.length,g=new Float32Array(nf*nx*nx*ny);
  for(let f=0;f<nf;f++){const [fx,fy,fz,sd]=fields[f];for(let j=0;j<ny;j++)for(let k=0;k<nx;k++)for(let i=0;i<nx;i++){const x=x0+i*st,y=yLo+j*st,z=z0+k*st;g[((f*ny+j)*nx+k)*nx+i]=vn3(x*fx,y*fy,z*fz,sd)}}
@@ -4529,7 +4580,7 @@ const STREAM={order:null,R:-1};
 function bwStream(pcx,pcz,R,t0){if(STREAM.R!==R){STREAM.R=R;STREAM.order=[];for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const d=i*i+j*j;if(d<=R*R+1)STREAM.order.push([i,j,d])}STREAM.order.sort((a,b)=>a[2]-b[2])}
  const budget=Math.max(1.5,Math.min(6,1000/dynTarget()*.3));let did=0;
  for(const [i,j] of STREAM.order){if(did&&performance.now()-t0>budget)break;const cx=pcx+i,cz=pcz+j,k=ckey(cx,cz),c=VX.chunks.get(k);
-  if(c&&VX.meshes.has(k)&&!c.dirty)continue;
+  if(c&&VX.meshes.has(k)&&!c.dirty){if(c.cropDirty)bwMeshCrops(c);continue}   // crops alone: cheap, so it does not count against this frame's share
   if(!c){chunkAt(cx,cz,true);did++;continue}
   let miss=null;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])if(!VX.chunks.get(ckey(cx+dx,cz+dz))){miss=[cx+dx,cz+dz];break}
   if(miss){chunkAt(miss[0],miss[1],true);did++;continue}
@@ -4906,9 +4957,12 @@ function applyPixelRatio(){renderer.setPixelRatio(Math.max(.4,Math.min(devicePix
 //    8 tiles across and 16 down, any tile size (16, 32, 64…). Export the current one from Preferences, repaint it, load it back.
 const STYLE={jit:0};
 function bwClassicAtlas(src,T){const C=72,P=4,N=64,W=8*C,H=32*C,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;
- for(let ti=0;ti<256;ti++){const sx=(ti%8)*T,sy=(ti>>3)*T,ox=(ti%8)*C,oy=(ti>>3)*C;g.drawImage(src,sx,sy,T,T,ox+P,oy+P,N,N);
-  // copy the tile's own edge outwards, so far-off blocks do not pick up their neighbours' colours
-  g.drawImage(cv,ox+P,oy+P,1,N,ox,oy+P,P,N);g.drawImage(cv,ox+P+N-1,oy+P,1,N,ox+P+N,oy+P,P,N);g.drawImage(cv,ox,oy+P,C,1,ox,oy,C,P);g.drawImage(cv,ox,oy+P+N-1,C,1,ox,oy+P+N,C,P)}
+ for(let ti=0;ti<256;ti++){const sx=(ti%8)*T,sy=(ti>>3)*T,ox=(ti%8)*C,oy=(ti>>3)*C,e=T-1;g.drawImage(src,sx,sy,T,T,ox+P,oy+P,N,N);
+  // the tile's own edge carried outwards, so far-off blocks do not pick up their neighbours' colours. Each strip
+  // and corner is drawn from the source tile's edge pixels. (It used to be copied from this canvas onto itself,
+  // 1,024 times; a canvas copied onto itself is first copied whole, which made this the slowest step of starting up.)
+  g.drawImage(src,sx,sy,1,T,ox,oy+P,P,N);g.drawImage(src,sx+e,sy,1,T,ox+P+N,oy+P,P,N);g.drawImage(src,sx,sy,T,1,ox+P,oy,N,P);g.drawImage(src,sx,sy+e,T,1,ox+P,oy+P+N,N,P);
+  g.drawImage(src,sx,sy,1,1,ox,oy,P,P);g.drawImage(src,sx+e,sy,1,1,ox+P+N,oy,P,P);g.drawImage(src,sx,sy+e,1,1,ox,oy+P+N,P,P);g.drawImage(src,sx+e,sy+e,1,1,ox+P+N,oy+P+N,P,P)}
  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapLinearFilter;tex.generateMipmaps=true;
  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return {tex,cv,W,H}}
 const TEXPACK={img:null,T:16};
