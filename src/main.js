@@ -4542,7 +4542,12 @@ function bwMeshFast(c){bwSwayInit();const CS=VX.CS,H=VX.H,Y0=VX.Y0,x0=c.cx*CS,z0
  const gW=new Float32Array(CS*CS).fill(NaN),gD=new Float32Array(CS*CS);
  for(const B of MBUF){B.P.n=B.N.n=B.U.n=B.C.n=B.B.n=B.S.n=B.I.n=0}
  const ao=[3,3,3,3];
- for(let y=Y0;y<yTop;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const b=pad[pi(lx,y,lz)];if(!b||CIRC[b])continue;const D=BDEF[b],water=b===BK.WATER,crop=!!CROPS[b]||PLANT[b]===1;
+ const WW=W*W;
+ for(let y=Y0;y<yTop;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const p0=pi(lx,y,lz),b=pad[p0];if(!b||CIRC[b])continue;
+  // buried blocks (most of a chunk): with nothing see-through on any of the six sides no face is drawn, so stop here.
+  // Crops, plants and shaped blocks draw themselves whatever is beside them, so they go on. (Below the bottom is bedrock.)
+  if(!SEE[pad[p0+1]]&&!SEE[pad[p0-1]]&&!SEE[pad[p0+W]]&&!SEE[pad[p0-W]]&&!SEE[pad[p0+WW]]&&(y===Y0||!SEE[pad[p0-WW]])&&!CROPS[b]&&PLANT[b]!==1&&!SHAPED[b])continue;
+  const D=BDEF[b],water=b===BK.WATER,crop=!!CROPS[b]||PLANT[b]===1;
   const wx0=x0+lx,wz0=z0+lz;let tj=-1,green=TINT_GREEN[b]===1;
   if(SHAPED[b]){const sky=skyAt(lx,y,lz),lam=BIO_GLOW[b]||(LG?lampAt(lx,y,lz):0),lit6=FMETA.map(F=>F.sh*(.07+.93*sky)),tint=1+(hsh(wx0*7+y,wz0*3-y,611)-.5)*.1*STYLE.jit;
    meshShape(MBUF[0],b,lx,y,lz,wx0,wz0,shapeBoxes(b,wx0,y,wz0,false,(X,Y,Z)=>get(X-x0,Y,Z-z0)),get,lit6,lam,tint);continue}
